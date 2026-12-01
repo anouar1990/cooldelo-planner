@@ -411,11 +411,14 @@ const styles = StyleSheet.create({
     },
     previewArea: {
         width: '100%',
-        aspectRatio: 1,
+        aspectRatio: 4 / 3,
+        maxHeight: 540,
         backgroundColor: '#111317',
         justifyContent: 'center',
         alignItems: 'center',
-        borderBottomWidth: 1,
+        padding: 12,
+        borderRadius: 16,
+        borderWidth: 1,
         borderColor: COLORS.border,
     },
     previewImage: {

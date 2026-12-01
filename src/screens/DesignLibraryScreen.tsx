@@ -27,9 +27,13 @@ const COLORS = {
 };
 
 const CATEGORIES = [
-  'All', 'Wall Art', 'Signs', 'Boxes', 'Lamps', 'Earrings', 'Christmas', 'Ramadan', 'Eid',
-  'Home Decor', 'Kitchen', 'Furniture', 'Kids', 'Business Signs', 'Animals', 'Vehicles',
-  'Industrial', '3D Layered Art', 'DXF', 'SVG', 'AI'
+  'All',
+  '3D Layered Art',
+  'Home Decor & Signs',
+  'Seasonal & Occasions',
+  'Jewelry & Earrings',
+  'Boxes & Living Hinges',
+  'General Laser Packs',
 ];
 
 const FILE_TYPES = ['All', 'svg', 'dxf', 'pdf', 'png', 'ai'];
@@ -92,7 +96,7 @@ export default function DesignLibraryScreen() {
             >
                 <View style={styles.thumbnailContainer}>
                     {item.thumbnail_url ? (
-                        <Image source={{ uri: item.thumbnail_url }} style={styles.thumbnail} resizeMode="cover" />
+                        <Image source={{ uri: item.thumbnail_url }} style={styles.thumbnail} resizeMode="contain" />
                     ) : (
                         <View style={styles.placeholderThumbnail}>
                             <FileType2 color={COLORS.textSub} size={32} />
@@ -231,6 +235,35 @@ export default function DesignLibraryScreen() {
                     key={numColumns} // Force re-render on orientation change
                     contentContainerStyle={styles.listContent}
                     showsVerticalScrollIndicator={false}
+                    onEndReached={() => {
+                        if (hasMore && !loading) fetchDesigns(false);
+                    }}
+                    onEndReachedThreshold={0.4}
+                    ListFooterComponent={
+                        hasMore ? (
+                            <View style={{ paddingVertical: 20, alignItems: 'center' }}>
+                                {loading ? (
+                                    <ActivityIndicator size="small" color={COLORS.primary} />
+                                ) : (
+                                    <TouchableOpacity
+                                        style={{
+                                            backgroundColor: COLORS.surface,
+                                            borderColor: COLORS.border,
+                                            borderWidth: 1,
+                                            borderRadius: 10,
+                                            paddingHorizontal: 18,
+                                            paddingVertical: 10,
+                                        }}
+                                        onPress={() => fetchDesigns(false)}
+                                    >
+                                        <Text style={{ color: COLORS.text, fontSize: 13, fontWeight: '700' }}>
+                                            Load More Designs
+                                        </Text>
+                                    </TouchableOpacity>
+                                )}
+                            </View>
+                        ) : null
+                    }
                 />
             )}
 
@@ -324,7 +357,15 @@ const styles = StyleSheet.create({
 
     listContent: { paddingHorizontal: 12, paddingBottom: 40 },
     card: { flex: 1, margin: 6, backgroundColor: COLORS.surface, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, overflow: 'hidden' },
-    thumbnailContainer: { aspectRatio: 1, width: '100%', backgroundColor: '#181A26', position: 'relative' },
+    thumbnailContainer: {
+        aspectRatio: 4 / 3,
+        width: '100%',
+        backgroundColor: '#14161D',
+        position: 'relative',
+        justifyContent: 'center',
+        alignItems: 'center',
+        overflow: 'hidden',
+    },
     thumbnail: { width: '100%', height: '100%' },
     placeholderThumbnail: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     favBtn: { position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 16, padding: 6 },
