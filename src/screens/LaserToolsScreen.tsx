@@ -540,8 +540,8 @@ export default function LaserToolsScreen() {
     // =========================================================================
     const handleDownloadSvg = () => {
         if (activeTab === 'birdhouse') {
-            if (!user || !isPro) {
-                setShowProModal(true);
+            if (!user) {
+                if (typeof window !== 'undefined') window.location.href = 'https://app.0machine.com';
                 return;
             }
             triggerFileDownload(`0machine_birdhouse_${Date.now()}.svg`, birdhouseData.svgString, 'image/svg+xml');
@@ -575,8 +575,8 @@ export default function LaserToolsScreen() {
 
     const handleDownloadDxf = () => {
         if (activeTab === 'birdhouse') {
-            if (!user || !isPro) {
-                setShowProModal(true);
+            if (!user) {
+                if (typeof window !== 'undefined') window.location.href = 'https://app.0machine.com';
                 return;
             }
             triggerFileDownload(`0machine_birdhouse_${Date.now()}.dxf`, birdhouseData.dxfString, 'application/dxf');
@@ -592,8 +592,8 @@ export default function LaserToolsScreen() {
     };
 
     const handleCopyDxf = () => {
-        if (activeTab === 'birdhouse' && (!user || !isPro)) {
-            setShowProModal(true);
+        if (activeTab === 'birdhouse' && !user) {
+            if (typeof window !== 'undefined') window.location.href = 'https://app.0machine.com';
             return;
         }
         const dxfStr = activeTab === 'birdhouse'
@@ -995,10 +995,15 @@ export default function LaserToolsScreen() {
                             <View style={styles.controlGroup}>
                                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                                     <Text style={[styles.cardTitle, { color: colors.text }]}>Birdhouse Ornament</Text>
-                                    {!isPro && (
+                                    {!user ? (
                                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(254,119,51,0.15)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 99 }}>
                                             <Lock size={10} color={C.primary} />
-                                            <Text style={{ fontSize: 10, fontWeight: '800', color: C.primary }}>PRO EXPORT</Text>
+                                            <Text style={{ fontSize: 10, fontWeight: '800', color: C.primary }}>SIGN UP FREE</Text>
+                                        </View>
+                                    ) : (
+                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(177,250,99,0.15)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 99 }}>
+                                            <Check size={10} color="#B1FA63" />
+                                            <Text style={{ fontSize: 10, fontWeight: '800', color: '#B1FA63' }}>UNLOCKED</Text>
                                         </View>
                                     )}
                                 </View>
