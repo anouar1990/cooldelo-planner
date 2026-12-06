@@ -5,12 +5,14 @@ import {
 } from 'react-native';
 import {
     Sliders, Download, Grid, Box, RefreshCw, Zap,
-    Layers, Copy, Check, Info, FileCode, Wrench, ShieldCheck
+    Layers, Copy, Check, Info, FileCode, Wrench, ShieldCheck, Home, Lock
 } from 'lucide-react-native';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
+import { useAuth } from '../hooks/useAuth';
 import { useSubscription } from '../hooks/useSubscription';
 import { DesktopRecommendedView } from '../components/DesktopRecommendedView';
+import { ProUpgradeModal } from '../components/ProUpgradeModal';
 import {
     generateDxfString,
     triggerFileDownload,
@@ -19,6 +21,14 @@ import {
     TextEntity,
     PolylineEntity
 } from '../lib/dxf-generator';
+import {
+    calculateBirdhouseCad,
+    renderBirdhouseIsometricSvg,
+    UPPER_STYLES,
+    ROOF_EDGE_STYLES,
+    ENTRANCE_STYLES,
+    BASE_STYLES,
+} from '../lib/birdhouse-engine';
 
 const C = {
     bg: '#111317', surface: '#1A1D21', surface2: '#23262C',
@@ -27,11 +37,12 @@ const C = {
     red: '#EF4444', text: '#FFFFFF', sub: '#8B95A8',
 };
 
-type ToolTab = 'matrix' | 'box' | 'hinge';
+type ToolTab = 'matrix' | 'box' | 'hinge' | 'birdhouse';
 
 export default function LaserToolsScreen() {
     const { t } = useLanguage();
     const { colors } = useTheme();
+    const { user } = useAuth();
     const { isPro } = useSubscription();
     const { width } = useWindowDimensions();
     const isMobile = width < 768;
@@ -39,6 +50,7 @@ export default function LaserToolsScreen() {
     const [activeTab, setActiveTab] = useState<ToolTab>('matrix');
     const [copied, setCopied] = useState(false);
     const [bypassDesktopNotice, setBypassDesktopNotice] = useState(false);
+    const [showProModal, setShowProModal] = useState(false);
 
     // ==========================================
     // 1. KERF & TEST MATRIX STATE
@@ -72,6 +84,32 @@ export default function LaserToolsScreen() {
     const [cutLength, setCutLength] = useState('18');
     const [cutSpacing, setCutSpacing] = useState('3.5');
     const [lineGap, setLineGap] = useState('2.5');
+
+    // ==========================================
+    // 4. BIRDHOUSE ORNAMENT GENERATOR STATE
+    // ==========================================
+    const [bhThick, setBhThick] = useState('3.0');
+    const [bhSize, setBhSize] = useState('42.5');
+    const [bhBumps, setBhBumps] = useState(false);
+    const [bhBumpDia, setBhBumpDia] = useState('0.6');
+    const [bhKerfOn, setBhKerfOn] = useState(false);
+    const [bhKerf, setBhKerf] = useState('0.10');
+    const [bhUpper, setBhUpper] = useState('classic_bevel');
+    const [bhRoof, setBhRoof] = useState('classic');
+    const [bhEntrance, setBhEntrance] = useState('circle');
+    const [bhBase, setBhBase] = useState('classic');
+    const [bhViewMode, setBhViewMode] = useState<'3d' | 'sheet'>('3d');
+    const [bhExplode, setBhExplode] = useState(0);
+    const [bhYaw, setBhYaw] = useState(-32);
+    const [bhShowModifiers, setBhShowModifiers] = useState(false);
+    const [bhWidth, setBhWidth] = useState('');
+    const [bhDepth, setBhDepth] = useState('');
+    const [bhUpperSlot, setBhUpperSlot] = useState('');
+    const [bhOverhang, setBhOverhang] = useState('');
+    const [bhSideH, setBhSideH] = useState('');
+    const [bhSideV, setBhSideV] = useState('');
+    const [bhEntDia, setBhEntDia] = useState('');
+    const [bhEntY, setBhEntY] = useState('');
 
     // =========================================================================
     // MATRIX GEOMETRY & GENERATION
@@ -464,13 +502,51 @@ export default function LaserToolsScreen() {
         };
     }, [hingeW, hingeH, cutLength, cutSpacing, lineGap]);
 
+    const birdhouseData = useMemo(() => {
+        const optNum = (s: string) => (s.trim() !== '' && !Number.isNaN(parseFloat(s)) ? parseFloat(s) : null);
+        return calculateBirdhouseCad({
+            thicknessMm: parseFloat(bhThick) || 3,
+            modelSizeMm: parseFloat(bhSize) || 42.5,
+            bodyWidthMm: optNum(bhWidth),
+            modelDepthMm: optNum(bhDepth),
+            upperSlotHeightMm: optNum(bhUpperSlot),
+            roofExtensionMm: optNum(bhOverhang),
+            sideHorizontalMm: optNum(bhSideH),
+            wallShoulderYMm: optNum(bhSideV),
+            entranceDiaMm: optNum(bhEntDia),
+            entranceYMm: optNum(bhEntY),
+            addPressFitBumps: bhBumps,
+            bumpDiameterMm: parseFloat(bhBumpDia) || 0.6,
+            addKerfCompensation: bhKerfOn,
+            kerfMm: parseFloat(bhKerf) || 0.1,
+            upperStyle: bhUpper,
+            roofStyle: bhRoof,
+            entranceStyle: bhEntrance,
+            baseStyle: bhBase,
+        });
+    }, [bhThick, bhSize, bhWidth, bhDepth, bhUpperSlot, bhOverhang, bhSideH, bhSideV, bhEntDia, bhEntY, bhBumps, bhBumpDia, bhKerfOn, bhKerf, bhUpper, bhRoof, bhEntrance, bhBase]);
+
     // Current active geometry
-    const activeGeometry = activeTab === 'matrix' ? matrixData : activeTab === 'box' ? boxData : hingeData;
+    const activeGeometry = activeTab === 'matrix'
+        ? matrixData
+        : activeTab === 'box'
+            ? boxData
+            : activeTab === 'hinge'
+                ? hingeData
+                : birdhouseData;
 
     // =========================================================================
     // SVG & DXF EXPORT HANDLERS
     // =========================================================================
     const handleDownloadSvg = () => {
+        if (activeTab === 'birdhouse') {
+            if (!user || !isPro) {
+                setShowProModal(true);
+                return;
+            }
+            triggerFileDownload(`0machine_birdhouse_${Date.now()}.svg`, birdhouseData.svgString, 'image/svg+xml');
+            return;
+        }
         const { lines, polylines, texts, width: w, height: h } = activeGeometry;
         const svgLines = lines.map(l =>
             `<line x1="${l.x1.toFixed(2)}" y1="${l.y1.toFixed(2)}" x2="${l.x2.toFixed(2)}" y2="${l.y2.toFixed(2)}" stroke="${l.layer === 'CUT' ? '#EF4444' : '#3B82F6'}" stroke-width="0.3"/>`
@@ -498,6 +574,14 @@ export default function LaserToolsScreen() {
     };
 
     const handleDownloadDxf = () => {
+        if (activeTab === 'birdhouse') {
+            if (!user || !isPro) {
+                setShowProModal(true);
+                return;
+            }
+            triggerFileDownload(`0machine_birdhouse_${Date.now()}.dxf`, birdhouseData.dxfString, 'application/dxf');
+            return;
+        }
         const dxfStr = generateDxfString({
             lines: activeGeometry.lines,
             polylines: activeGeometry.polylines,
@@ -508,11 +592,17 @@ export default function LaserToolsScreen() {
     };
 
     const handleCopyDxf = () => {
-        const dxfStr = generateDxfString({
-            lines: activeGeometry.lines,
-            polylines: activeGeometry.polylines,
-            texts: activeGeometry.texts
-        });
+        if (activeTab === 'birdhouse' && (!user || !isPro)) {
+            setShowProModal(true);
+            return;
+        }
+        const dxfStr = activeTab === 'birdhouse'
+            ? birdhouseData.dxfString
+            : generateDxfString({
+                lines: activeGeometry.lines,
+                polylines: activeGeometry.polylines,
+                texts: activeGeometry.texts
+            });
         if (typeof navigator !== 'undefined' && navigator.clipboard) {
             navigator.clipboard.writeText(dxfStr);
             setCopied(true);
@@ -598,6 +688,16 @@ export default function LaserToolsScreen() {
                     <Layers size={16} color={activeTab === 'hinge' ? C.primary : C.sub} />
                     <Text style={[styles.tabBtnText, activeTab === 'hinge' && styles.tabBtnTextActive]}>
                         Living Hinge Pattern
+                    </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={[styles.tabBtn, activeTab === 'birdhouse' && styles.tabBtnActive]}
+                    onPress={() => setActiveTab('birdhouse')}
+                >
+                    <Home size={16} color={activeTab === 'birdhouse' ? C.primary : C.sub} />
+                    <Text style={[styles.tabBtnText, activeTab === 'birdhouse' && styles.tabBtnTextActive]}>
+                        Birdhouse Ornament
                     </Text>
                 </TouchableOpacity>
             </View>
@@ -891,6 +991,288 @@ export default function LaserToolsScreen() {
                             </View>
                         )}
 
+                        {activeTab === 'birdhouse' && (
+                            <View style={styles.controlGroup}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                                    <Text style={[styles.cardTitle, { color: colors.text }]}>Birdhouse Ornament</Text>
+                                    {!isPro && (
+                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(254,119,51,0.15)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 99 }}>
+                                            <Lock size={10} color={C.primary} />
+                                            <Text style={{ fontSize: 10, fontWeight: '800', color: C.primary }}>PRO EXPORT</Text>
+                                        </View>
+                                    )}
+                                </View>
+                                <Text style={styles.fieldDesc}>
+                                    9-part interlocking ornament with 36 decorative hanger, roof, entrance & base styles ({birdhouseData.summary.totalHeightMm}×{birdhouseData.summary.totalWidthMm}×{birdhouseData.summary.totalDepthMm} mm).
+                                </Text>
+
+                                <View style={styles.modeToggleRow}>
+                                    <TouchableOpacity
+                                        style={[styles.modeToggleBtn, bhViewMode === '3d' && styles.modeToggleBtnActive]}
+                                        onPress={() => setBhViewMode('3d')}
+                                    >
+                                        <Text style={[styles.modeToggleText, bhViewMode === '3d' && styles.modeToggleTextActive]}>3D Assembly</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity
+                                        style={[styles.modeToggleBtn, bhViewMode === 'sheet' && styles.modeToggleBtnActive]}
+                                        onPress={() => setBhViewMode('sheet')}
+                                    >
+                                        <Text style={[styles.modeToggleText, bhViewMode === 'sheet' && styles.modeToggleTextActive]}>1:1 Cut Sheet</Text>
+                                    </TouchableOpacity>
+                                </View>
+
+                                {bhViewMode === '3d' && (
+                                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                                        {[
+                                            { label: 'Assembled', val: 0 },
+                                            { label: 'Exploded', val: 55 },
+                                        ].map((m) => (
+                                            <TouchableOpacity
+                                                key={m.label}
+                                                onPress={() => setBhExplode(m.val)}
+                                                style={{
+                                                    flex: 1,
+                                                    paddingVertical: 6,
+                                                    borderRadius: 6,
+                                                    alignItems: 'center',
+                                                    backgroundColor: bhExplode === m.val ? 'rgba(177,250,99,0.18)' : 'rgba(255,255,255,0.04)',
+                                                    borderWidth: 1,
+                                                    borderColor: bhExplode === m.val ? '#B1FA63' : 'rgba(255,255,255,0.08)',
+                                                }}
+                                            >
+                                                <Text style={{ fontSize: 11, fontWeight: '700', color: bhExplode === m.val ? '#B1FA63' : C.sub }}>{m.label}</Text>
+                                            </TouchableOpacity>
+                                        ))}
+                                        <TouchableOpacity
+                                            onPress={() => setBhYaw((y) => (y + 45) % 360)}
+                                            style={{
+                                                paddingHorizontal: 10,
+                                                paddingVertical: 6,
+                                                borderRadius: 6,
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                backgroundColor: 'rgba(255,255,255,0.04)',
+                                                borderWidth: 1,
+                                                borderColor: 'rgba(255,255,255,0.08)',
+                                            }}
+                                        >
+                                            <Text style={{ fontSize: 11, fontWeight: '700', color: C.text }}>Rotate 45°</Text>
+                                        </TouchableOpacity>
+                                    </View>
+                                )}
+
+                                <Text style={styles.sectionHeader}>Material & Scale (mm)</Text>
+                                <View style={styles.inputRow}>
+                                    <View style={styles.inputWrap}>
+                                        <Text style={styles.inputLabel}>Thickness (mm)</Text>
+                                        <TextInput
+                                            style={[styles.input, { color: colors.text, borderColor: colors.border }]}
+                                            value={bhThick}
+                                            onChangeText={setBhThick}
+                                            keyboardType="numeric"
+                                        />
+                                    </View>
+                                    <View style={styles.inputWrap}>
+                                        <Text style={styles.inputLabel}>Model Size (min {birdhouseData.summary.minSizeMm})</Text>
+                                        <TextInput
+                                            style={[styles.input, { color: colors.text, borderColor: colors.border }]}
+                                            value={bhSize}
+                                            onChangeText={setBhSize}
+                                            keyboardType="numeric"
+                                        />
+                                    </View>
+                                </View>
+
+                                <TouchableOpacity
+                                    onPress={() => setBhShowModifiers(!bhShowModifiers)}
+                                    style={{
+                                        paddingVertical: 7,
+                                        paddingHorizontal: 10,
+                                        borderRadius: 6,
+                                        backgroundColor: 'rgba(177,250,99,0.12)',
+                                        borderWidth: 1,
+                                        borderColor: 'rgba(177,250,99,0.35)',
+                                        flexDirection: 'row',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                    }}
+                                >
+                                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#B1FA63' }}>
+                                        6 Spatial Modifiers (Width · Depth · Overhang · Side Angle · Entrance)
+                                    </Text>
+                                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#B1FA63' }}>
+                                        {bhShowModifiers ? '−' : '+'}
+                                    </Text>
+                                </TouchableOpacity>
+
+                                {bhShowModifiers && (
+                                    <View style={{ gap: 8, padding: 8, borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.2)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)' }}>
+                                        <View style={styles.inputRow}>
+                                            <View style={styles.inputWrap}>
+                                                <Text style={styles.inputLabel}>Body Width ({birdhouseData.summary.bodyWidthMm}mm)</Text>
+                                                <TextInput style={[styles.input, { color: colors.text, borderColor: colors.border }]} placeholder={String(birdhouseData.summary.bodyWidthMm)} placeholderTextColor="#64748B" value={bhWidth} onChangeText={setBhWidth} keyboardType="numeric" />
+                                            </View>
+                                            <View style={styles.inputWrap}>
+                                                <Text style={styles.inputLabel}>Model Depth ({birdhouseData.summary.modelDepthMm}mm)</Text>
+                                                <TextInput style={[styles.input, { color: colors.text, borderColor: colors.border }]} placeholder={String(birdhouseData.summary.modelDepthMm)} placeholderTextColor="#64748B" value={bhDepth} onChangeText={setBhDepth} keyboardType="numeric" />
+                                            </View>
+                                        </View>
+                                        <View style={styles.inputRow}>
+                                            <View style={styles.inputWrap}>
+                                                <Text style={styles.inputLabel}>Upper Slot H ({birdhouseData.summary.upperSlotHeightMm}mm)</Text>
+                                                <TextInput style={[styles.input, { color: colors.text, borderColor: colors.border }]} placeholder={String(birdhouseData.summary.upperSlotHeightMm)} placeholderTextColor="#64748B" value={bhUpperSlot} onChangeText={setBhUpperSlot} keyboardType="numeric" />
+                                            </View>
+                                            <View style={styles.inputWrap}>
+                                                <Text style={styles.inputLabel}>Roof Overhang ({birdhouseData.summary.roofExtensionMm}mm)</Text>
+                                                <TextInput style={[styles.input, { color: colors.text, borderColor: colors.border }]} placeholder={String(birdhouseData.summary.roofExtensionMm)} placeholderTextColor="#64748B" value={bhOverhang} onChangeText={setBhOverhang} keyboardType="numeric" />
+                                            </View>
+                                        </View>
+                                        <View style={styles.inputRow}>
+                                            <View style={styles.inputWrap}>
+                                                <Text style={styles.inputLabel}>Side Angle H ({birdhouseData.summary.sideHorizontalMm}mm)</Text>
+                                                <TextInput style={[styles.input, { color: colors.text, borderColor: colors.border }]} placeholder={String(birdhouseData.summary.sideHorizontalMm)} placeholderTextColor="#64748B" value={bhSideH} onChangeText={setBhSideH} keyboardType="numeric" />
+                                            </View>
+                                            <View style={styles.inputWrap}>
+                                                <Text style={styles.inputLabel}>Side Angle V ({birdhouseData.summary.wallShoulderYMm}mm)</Text>
+                                                <TextInput style={[styles.input, { color: colors.text, borderColor: colors.border }]} placeholder={String(birdhouseData.summary.wallShoulderYMm)} placeholderTextColor="#64748B" value={bhSideV} onChangeText={setBhSideV} keyboardType="numeric" />
+                                            </View>
+                                        </View>
+                                        <View style={styles.inputRow}>
+                                            <View style={styles.inputWrap}>
+                                                <Text style={styles.inputLabel}>Entrance Dia ({birdhouseData.summary.entranceDiaMm}mm)</Text>
+                                                <TextInput style={[styles.input, { color: colors.text, borderColor: colors.border }]} placeholder={String(birdhouseData.summary.entranceDiaMm)} placeholderTextColor="#64748B" value={bhEntDia} onChangeText={setBhEntDia} keyboardType="numeric" />
+                                            </View>
+                                            <View style={styles.inputWrap}>
+                                                <Text style={styles.inputLabel}>Entrance H ({birdhouseData.summary.entranceYMm}mm)</Text>
+                                                <TextInput style={[styles.input, { color: colors.text, borderColor: colors.border }]} placeholder={String(birdhouseData.summary.entranceYMm)} placeholderTextColor="#64748B" value={bhEntY} onChangeText={setBhEntY} keyboardType="numeric" />
+                                            </View>
+                                        </View>
+                                    </View>
+                                )}
+
+                                <TouchableOpacity style={styles.checkboxRow} onPress={() => setBhBumps(!bhBumps)}>
+                                    <View style={[styles.checkbox, bhBumps && styles.checkboxActive]}>
+                                        {bhBumps && <Check size={12} color="#111317" />}
+                                    </View>
+                                    <Text style={[styles.checkboxLabel, { color: colors.text }]}>Add Press-Fit Friction Bumps ({bhBumpDia}mm)</Text>
+                                </TouchableOpacity>
+
+                                <TouchableOpacity style={styles.checkboxRow} onPress={() => setBhKerfOn(!bhKerfOn)}>
+                                    <View style={[styles.checkbox, bhKerfOn && styles.checkboxActive]}>
+                                        {bhKerfOn && <Check size={12} color="#111317" />}
+                                    </View>
+                                    <Text style={[styles.checkboxLabel, { color: colors.text }]}>Add Kerf Compensation ({bhKerf}mm)</Text>
+                                </TouchableOpacity>
+
+                                {(bhBumps || bhKerfOn) && (
+                                    <View style={styles.inputRow}>
+                                        {bhBumps && (
+                                            <View style={styles.inputWrap}>
+                                                <Text style={styles.inputLabel}>Bump Dia (mm)</Text>
+                                                <TextInput
+                                                    style={[styles.input, { color: colors.text, borderColor: colors.border }]}
+                                                    value={bhBumpDia}
+                                                    onChangeText={setBhBumpDia}
+                                                    keyboardType="numeric"
+                                                />
+                                            </View>
+                                        )}
+                                        {bhKerfOn && (
+                                            <View style={styles.inputWrap}>
+                                                <Text style={styles.inputLabel}>Kerf Offset (mm)</Text>
+                                                <TextInput
+                                                    style={[styles.input, { color: colors.text, borderColor: colors.border }]}
+                                                    value={bhKerf}
+                                                    onChangeText={setBhKerf}
+                                                    keyboardType="numeric"
+                                                />
+                                            </View>
+                                        )}
+                                    </View>
+                                )}
+
+                                <Text style={styles.sectionHeader}>Upper Hanger Style</Text>
+                                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                                    {UPPER_STYLES.map((opt) => (
+                                        <TouchableOpacity
+                                            key={opt.id}
+                                            onPress={() => setBhUpper(opt.id)}
+                                            style={{
+                                                paddingHorizontal: 8,
+                                                paddingVertical: 5,
+                                                borderRadius: 6,
+                                                backgroundColor: bhUpper === opt.id ? 'rgba(254,119,51,0.2)' : 'rgba(0,0,0,0.25)',
+                                                borderWidth: 1,
+                                                borderColor: bhUpper === opt.id ? C.primary : 'rgba(255,255,255,0.08)',
+                                            }}
+                                        >
+                                            <Text style={{ fontSize: 10, fontWeight: '700', color: bhUpper === opt.id ? C.primary : C.sub }}>{opt.label}</Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
+
+                                <Text style={styles.sectionHeader}>Roof Edge Style</Text>
+                                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                                    {ROOF_EDGE_STYLES.map((opt) => (
+                                        <TouchableOpacity
+                                            key={opt.id}
+                                            onPress={() => setBhRoof(opt.id)}
+                                            style={{
+                                                paddingHorizontal: 8,
+                                                paddingVertical: 5,
+                                                borderRadius: 6,
+                                                backgroundColor: bhRoof === opt.id ? 'rgba(254,119,51,0.2)' : 'rgba(0,0,0,0.25)',
+                                                borderWidth: 1,
+                                                borderColor: bhRoof === opt.id ? C.primary : 'rgba(255,255,255,0.08)',
+                                            }}
+                                        >
+                                            <Text style={{ fontSize: 10, fontWeight: '700', color: bhRoof === opt.id ? C.primary : C.sub }}>{opt.label}</Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
+
+                                <Text style={styles.sectionHeader}>Entrance Cutout & Ring</Text>
+                                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                                    {ENTRANCE_STYLES.map((opt) => (
+                                        <TouchableOpacity
+                                            key={opt.id}
+                                            onPress={() => setBhEntrance(opt.id)}
+                                            style={{
+                                                paddingHorizontal: 8,
+                                                paddingVertical: 5,
+                                                borderRadius: 6,
+                                                backgroundColor: bhEntrance === opt.id ? 'rgba(254,119,51,0.2)' : 'rgba(0,0,0,0.25)',
+                                                borderWidth: 1,
+                                                borderColor: bhEntrance === opt.id ? C.primary : 'rgba(255,255,255,0.08)',
+                                            }}
+                                        >
+                                            <Text style={{ fontSize: 10, fontWeight: '700', color: bhEntrance === opt.id ? C.primary : C.sub }}>{opt.label}</Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
+
+                                <Text style={styles.sectionHeader}>Base Plate Style</Text>
+                                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                                    {BASE_STYLES.map((opt) => (
+                                        <TouchableOpacity
+                                            key={opt.id}
+                                            onPress={() => setBhBase(opt.id)}
+                                            style={{
+                                                paddingHorizontal: 8,
+                                                paddingVertical: 5,
+                                                borderRadius: 6,
+                                                backgroundColor: bhBase === opt.id ? 'rgba(254,119,51,0.2)' : 'rgba(0,0,0,0.25)',
+                                                borderWidth: 1,
+                                                borderColor: bhBase === opt.id ? C.primary : 'rgba(255,255,255,0.08)',
+                                            }}
+                                        >
+                                            <Text style={{ fontSize: 10, fontWeight: '700', color: bhBase === opt.id ? C.primary : C.sub }}>{opt.label}</Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
+                            </View>
+                        )}
+
                         {/* Copy DXF to Clipboard */}
                         <TouchableOpacity style={styles.copyBtn} onPress={handleCopyDxf}>
                             {copied ? <Check size={14} color={C.green} /> : <Copy size={14} color={C.sub} />}
@@ -934,7 +1316,9 @@ export default function LaserToolsScreen() {
                                         overflow: 'auto',
                                     }}
                                     dangerouslySetInnerHTML={{
-                                        __html: `
+                                        __html: activeTab === 'birdhouse' && bhViewMode === '3d'
+                                            ? renderBirdhouseIsometricSvg(birdhouseData, bhYaw, bhExplode)
+                                            : `
                                             <svg viewBox="0 0 ${activeGeometry.width} ${activeGeometry.height}" style="width: 100%; max-height: 440px; background: #0E1014; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06); filter: drop-shadow(0 10px 25px rgba(0,0,0,0.5));">
                                                 ${activeGeometry.polylines.map(p => {
                                                     const pts = p.points.map(pt => `${pt.x},${pt.y}`).join(' ');
@@ -980,6 +1364,12 @@ export default function LaserToolsScreen() {
 
                 </View>
             </ScrollView>
+
+            <ProUpgradeModal
+                visible={showProModal}
+                onClose={() => setShowProModal(false)}
+                featureName="Birdhouse Ornament CAD Generator"
+            />
         </SafeAreaView>
     );
 }
