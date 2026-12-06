@@ -86,6 +86,7 @@ export interface BirdhousePart {
     name: string;
     outer: Point[];
     holes: Point[][];
+    flatRotRad?: number;
     sheetOffset: Point;
     assembled: {
         pos: [number, number, number];
@@ -479,7 +480,7 @@ export function calculateBirdhouseCad(cfg: BirdhouseConfig): BirdhouseCadResult 
     ]));
     const frontHole = buildEntrance(cfg.entranceStyle, 0, entranceY, entranceDia, true);
     const frameInner = buildEntrance(cfg.entranceStyle, 0, 0, entranceDia, true);
-    const frameOuter = ensureCCW(offsetPoly(buildEntrance(cfg.entranceStyle, 0, 0, entranceDia, false), T));
+    const frameOuter = buildEntrance(cfg.entranceStyle, 0, 0, entranceDia + T * 2.0, false);
 
     const baseMargin = Math.max(T * 1.35, bodyWidth * 0.09);
     const baseW = bottomWidth + 2 * baseMargin;
@@ -582,47 +583,103 @@ export function calculateBirdhouseCad(cfg: BirdhouseConfig): BirdhouseCadResult 
         { id: 'upper_hanger', name: 'Ridge Hanger', outer: upperOuter, holes: upperHoles, assembled: { pos: [-T * 0.5, yAtSpineSide, 0], basis: [[0, 0, -1], [0, 1, 0], [1, 0, 0]], explodeDir: [0, 1.45, 0] } },
     ];
 
-    // Shelf-pack 9 parts on 2D sheet
-    const gap = Math.max(5, T * 1.5);
-    const bboxes = rawParts.map((p) => {
+    // Unfolded Birdhouse Cross-Net 1:1 Layout
+    const flatRotById: Record<string, number> = {
+        base: 0,
+        front_wall: 0,
+        back_wall: Math.PI,
+        entrance_frame: 0,
+        left_side: Math.PI * 0.5,
+        right_side: -Math.PI * 0.5,
+        left_roof: -Math.PI * 0.5,
+        right_roof: Math.PI * 0.5,
+        upper_hanger: 0,
+    };
+    const rot2D = (pt: Point, ang: number): Point => {
+        if (!ang) return { x: pt.x, y: pt.y };
+        const c = Math.cos(ang), s = Math.sin(ang);
+        return { x: pt.x * c - pt.y * s, y: pt.x * s + pt.y * c };
+    };
+    const getBB = (pts: Point[]) => {
         let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        p.outer.forEach((pt) => {
+        pts.forEach((pt) => {
             if (pt.x < minX) minX = pt.x;
             if (pt.y < minY) minY = pt.y;
             if (pt.x > maxX) maxX = pt.x;
             if (pt.y > maxY) maxY = pt.y;
         });
-        return { minX, minY, maxX, maxY, w: maxX - minX, h: maxY - minY };
-    });
-    const totalArea = bboxes.reduce((s, b) => s + (b.w + gap) * (b.h + gap), 0);
-    const rowMaxW = Math.max(Math.sqrt(totalArea) * 1.3, Math.max(...bboxes.map((b) => b.w)) + gap * 2);
+        return { minX, minY, maxX, maxY, w: maxX - minX, h: maxY - minY, cx: (minX + maxX) * 0.5, cy: (minY + maxY) * 0.5 };
+    };
 
-    let cx = gap, cy = gap, rowH = 0, sheetW = 0;
+    const gap = Math.max(4.5, T * 1.5);
+    const rbb: Record<string, ReturnType<typeof getBB>> = Object.fromEntries(
+        rawParts.map((p) => {
+            const ang = flatRotById[p.id] || 0;
+            return [p.id, getBB(p.outer.map((pt) => rot2D(pt, ang)))];
+        })
+    );
+
+    const netOrigins: Record<string, Point> = {};
+    netOrigins.base = { x: -rbb.base.cx, y: -rbb.base.cy };
+    const baseHalfW = rbb.base.w * 0.5;
+    const baseHalfH = rbb.base.h * 0.5;
+
+    netOrigins.front_wall = { x: -rbb.front_wall.cx, y: baseHalfH + gap - rbb.front_wall.minY };
+    const fwCenterY = netOrigins.front_wall.y + rbb.front_wall.cy;
+    netOrigins.back_wall = { x: -rbb.back_wall.cx, y: -baseHalfH - gap - rbb.back_wall.maxY };
+
+    netOrigins.left_side = { x: -baseHalfW - gap - rbb.left_side.maxX, y: -rbb.left_side.cy };
+    const lsMinX = netOrigins.left_side.x + rbb.left_side.minX;
+    netOrigins.left_roof = { x: lsMinX - gap - rbb.left_roof.maxX, y: -rbb.left_roof.cy };
+
+    netOrigins.right_side = { x: baseHalfW + gap - rbb.right_side.minX, y: -rbb.right_side.cy };
+    const rsMaxX = netOrigins.right_side.x + rbb.right_side.maxX;
+    netOrigins.right_roof = { x: rsMaxX + gap - rbb.right_roof.minX, y: -rbb.right_roof.cy };
+
+    const leftWingTopY = Math.max(baseHalfH, rbb.left_side.h * 0.5, rbb.left_roof.h * 0.5);
+    netOrigins.entrance_frame = {
+        x: -rbb.front_wall.w * 0.5 - gap - rbb.entrance_frame.maxX,
+        y: Math.max(leftWingTopY + gap - rbb.entrance_frame.minY, fwCenterY - rbb.entrance_frame.cy),
+    };
+    const rightWingTopY = Math.max(baseHalfH, rbb.right_side.h * 0.5, rbb.right_roof.h * 0.5);
+    netOrigins.upper_hanger = {
+        x: rbb.front_wall.w * 0.5 + gap - rbb.upper_hanger.minX,
+        y: Math.max(rightWingTopY + gap - rbb.upper_hanger.minY, fwCenterY - rbb.upper_hanger.cy),
+    };
+
+    let netMinX = Infinity, netMinY = Infinity, netMaxX = -Infinity, netMaxY = -Infinity;
+    rawParts.forEach((p) => {
+        const b = rbb[p.id];
+        const o = netOrigins[p.id];
+        netMinX = Math.min(netMinX, o.x + b.minX);
+        netMinY = Math.min(netMinY, o.y + b.minY);
+        netMaxX = Math.max(netMaxX, o.x + b.maxX);
+        netMaxY = Math.max(netMaxY, o.y + b.maxY);
+    });
+
+    const sheetPad = Math.max(6, T * 2.0);
+    const shiftX = -netMinX + sheetPad;
+    const shiftY = -netMinY + sheetPad;
+    const sheetW = netMaxX - netMinX + sheetPad * 2;
+    const sheetH = netMaxY - netMinY + sheetPad * 2;
+
     const polylines: PolylineEntity[] = [];
     const texts: TextEntity[] = [];
-    const parts: BirdhousePart[] = rawParts.map((part, i) => {
-        const bb = bboxes[i];
-        if (cx > gap && cx + bb.w + gap > rowMaxW) {
-            cx = gap;
-            cy += rowH + gap + 4;
-            rowH = 0;
-        }
-        const ox = cx - bb.minX;
-        const oy = cy - bb.minY;
-        cx += bb.w + gap;
-        rowH = Math.max(rowH, bb.h);
-        sheetW = Math.max(sheetW, cx);
-        return { ...part, sheetOffset: { x: ox, y: oy } };
+    const parts: BirdhousePart[] = rawParts.map((part) => {
+        const rotRad = flatRotById[part.id] || 0;
+        const ox = netOrigins[part.id].x + shiftX;
+        const oy = netOrigins[part.id].y + shiftY;
+        return { ...part, flatRotRad: rotRad, sheetOffset: { x: ox, y: oy } };
     });
-    const sheetH = cy + rowH + gap + 6;
 
     const k = addKerf ? kerfMm : 0;
-    const svgGroups: string[] = [];
+    const innerHolePaths: string[] = [];
+    const outerCutPaths: string[] = [];
     const dxfLines: string[] = [
         '0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1009', '9', '$INSUNITS', '70', '4', '0', 'ENDSEC',
         '0', 'SECTION', '2', 'TABLES', '0', 'TABLE', '2', 'LAYER', '70', '2',
-        '0', 'LAYER', '2', 'HOLES', '70', '0', '62', '1', '6', 'CONTINUOUS',
-        '0', 'LAYER', '2', 'OUTER_CUT', '70', '0', '62', '7', '6', 'CONTINUOUS',
+        '0', 'LAYER', '2', 'HOLES', '70', '0', '62', '5', '6', 'CONTINUOUS',
+        '0', 'LAYER', '2', 'OUTER_CUT', '70', '0', '62', '1', '6', 'CONTINUOUS',
         '0', 'ENDTAB', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES',
     ];
 
@@ -632,54 +689,50 @@ export function calculateBirdhouseCad(cfg: BirdhouseConfig): BirdhouseCadResult 
         dxfLines.push('0', 'SEQEND', '8', layer);
     };
 
-    parts.forEach((part, idx) => {
+    const toPath = (pts: Point[]) => pts.map((p, j) => `${j === 0 ? 'M' : 'L'}${p.x.toFixed(4)} ${p.y.toFixed(4)}`).join(' ') + ' Z';
+
+    parts.forEach((part) => {
         const ox = part.sheetOffset.x;
         const oy = part.sheetOffset.y;
-        const expOuter = (k ? ensureCCW(offsetPoly(ensureCCW(part.outer), k)) : part.outer).map((p) => ({
-            x: p.x + ox,
-            y: sheetH - (p.y + oy),
-        }));
-        const expHoles = part.holes.map((h) =>
-            (k ? ensureCW(offsetPoly(ensureCCW(h), -k)) : h).map((p) => ({
-                x: p.x + ox,
-                y: sheetH - (p.y + oy),
-            }))
+        const rot = part.flatRotRad || 0;
+        const rotOuter = (k ? ensureCCW(offsetPoly(ensureCCW(part.outer), k)) : part.outer).map((p) => rot2D(p, rot));
+        const rotHoles = part.holes.map((h) =>
+            (k ? ensureCW(offsetPoly(ensureCCW(h), -k)) : h).map((p) => rot2D(p, rot))
         );
+
+        const expOuter = rotOuter.map((p) => ({ x: p.x + ox, y: sheetH - (p.y + oy) }));
+        const expHoles = rotHoles.map((h) => h.map((p) => ({ x: p.x + ox, y: sheetH - (p.y + oy) })));
 
         expHoles.forEach((hPts) => {
-            polylines.push({ points: [...hPts, hPts[0]], closed: true, layer: 'CUT' });
-            pushDxfPoly(hPts.map((p) => ({ x: p.x, y: sheetH - p.y })), 'HOLES', 1);
+            polylines.push({ points: [...hPts, hPts[0]], closed: true, layer: 'ENGRAVE' });
+            pushDxfPoly(hPts.map((p) => ({ x: p.x, y: sheetH - p.y })), 'HOLES', 5);
+            innerHolePaths.push(`    <path fill="none" stroke="#0066FF" stroke-width="0.2" d="${toPath(hPts)}" />`);
         });
         polylines.push({ points: [...expOuter, expOuter[0]], closed: true, layer: 'CUT' });
-        pushDxfPoly(expOuter.map((p) => ({ x: p.x, y: sheetH - p.y })), 'OUTER_CUT', 7);
+        pushDxfPoly(expOuter.map((p) => ({ x: p.x, y: sheetH - p.y })), 'OUTER_CUT', 1);
+        outerCutPaths.push(`    <path fill="none" stroke="#FF0000" stroke-width="0.22" d="${toPath(expOuter)}" />`);
 
-        const bb = bboxes[idx];
+        const bb = rbb[part.id];
         texts.push({
-            x: ox + bb.minX + 1,
-            y: sheetH - (oy + bb.minY - 2.6),
+            x: ox + bb.cx - part.name.length * 0.65,
+            y: sheetH - (oy + bb.minY - 2.4),
             text: part.name,
-            height: 2.3,
+            height: 2.2,
             layer: 'ENGRAVE',
         });
-
-        const toPath = (pts: Point[]) => pts.map((p, j) => `${j === 0 ? 'M' : 'L'}${p.x.toFixed(4)} ${p.y.toFixed(4)}`).join(' ') + ' Z';
-        svgGroups.push(
-            `  <g id="BIRDHOUSE_PART_0${idx + 1}" data-name="${part.name}">\n` +
-            expHoles.map((h) => `    <path class="hole-contour" d="${toPath(h)}" />`).join('\n') +
-            (expHoles.length ? '\n' : '') +
-            `    <path class="outer-contour" d="${toPath(expOuter)}" />\n  </g>`
-        );
     });
 
     dxfLines.push('0', 'ENDSEC', '0', 'EOF');
 
-    const svgString = `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="${sheetW.toFixed(3)}mm" height="${sheetH.toFixed(3)}mm" viewBox="0 0 ${sheetW.toFixed(3)} ${sheetH.toFixed(3)}" shape-rendering="geometricPrecision">
-  <style>
-    .hole-contour { fill: none; stroke: #ff0000; stroke-width: 0.1; stroke-linejoin: round; }
-    .outer-contour { fill: none; stroke: #000000; stroke-width: 0.1; stroke-linejoin: round; }
-  </style>
-${svgGroups.join('\n')}
+    const svgString = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="${sheetW.toFixed(3)}mm" height="${sheetH.toFixed(3)}mm" viewBox="0 0 ${sheetW.toFixed(3)} ${sheetH.toFixed(3)}" shape-rendering="geometricPrecision">
+  <!-- 0Machine Parametric 3D Birdhouse Ornament Cutting Plan -->
+  <g id="INNER_CUTS_01" inkscape:label="C01 - Inner Slots and Holes" fill="none" stroke="#0066FF" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round">
+${innerHolePaths.join('\n')}
+  </g>
+  <g id="OUTER_CUTS_02" inkscape:label="C02 - Outer Cut Perimeters" fill="none" stroke="#FF0000" stroke-width="0.22" stroke-linecap="round" stroke-linejoin="round">
+${outerCutPaths.join('\n')}
+  </g>
 </svg>`;
 
     const partById = Object.fromEntries(rawParts.map((p) => [p.id, p]));
