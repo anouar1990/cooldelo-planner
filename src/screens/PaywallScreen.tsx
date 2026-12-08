@@ -10,6 +10,8 @@ import {
     Wrench, Clock, RefreshCw, Scissors, FileText, ChevronRight, Star
 } from 'lucide-react-native';
 import { useSubscription, BillingCycle } from '../hooks/useSubscription';
+import { usePaymentGateways } from '../hooks/usePaymentGateways';
+import { PaymentGatewaySelector } from '../components/PaymentGatewaySelector';
 import { useLanguage } from '../context/LanguageContext';
 
 const C = {
@@ -35,6 +37,7 @@ const HERO_IMAGE_SOURCE = Platform.OS === 'web'
 export default function PaywallScreen() {
     const navigation = useNavigation();
     const { createCheckoutSession, checkoutLoading, applyPromoCode, refetch, subscription } = useSubscription();
+    const { gateways, selectedGateway, setSelectedGateway } = usePaymentGateways();
     const { t } = useLanguage();
 
     const [cycle, setCycle] = useState<BillingCycle>('annual');
@@ -80,7 +83,7 @@ export default function PaywallScreen() {
     };
 
     const handleCheckout = () => {
-        createCheckoutSession(selectedPlan, cycle);
+        createCheckoutSession(selectedPlan, cycle, selectedGateway);
     };
 
     return (
@@ -281,6 +284,15 @@ export default function PaywallScreen() {
                             "0machine paid for itself on my very first 50-piece sign batch. The nesting engine alone saved us over $200 in acrylic sheet scrap."
                         </Text>
                         <Text style={styles.testimonialAuthor}>— Marc D., Apex Custom Laser Studio</Text>
+                    </View>
+
+                    {/* Dynamic Payment Method Selector (renders when >1 gateway is enabled in /admin) */}
+                    <View style={{ paddingHorizontal: 18 }}>
+                        <PaymentGatewaySelector
+                            gateways={gateways}
+                            selectedGateway={selectedGateway}
+                            onSelect={setSelectedGateway}
+                        />
                     </View>
 
                     {/* Promo Code Accordion */}

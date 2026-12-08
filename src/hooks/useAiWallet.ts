@@ -3,6 +3,7 @@ import { Linking, Alert, Platform } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { useAuth } from './useAuth';
 import { trackEvent } from '../lib/analytics';
+import { getBillingApiBaseUrl, PaymentGatewayId } from './usePaymentGateways';
 
 export type AiPackageId = 'pack_100' | 'pack_300' | 'pack_700';
 
@@ -142,7 +143,10 @@ export function useAiWallet() {
     };
   }, [user, fetchWallet]);
 
-  const startRecharge = async (packageId: AiPackageId = 'pack_300') => {
+  const startRecharge = async (
+    packageId: AiPackageId = 'pack_300',
+    provider: PaymentGatewayId = 'stripe'
+  ) => {
     if (!user) {
       Alert.alert('Sign In Required', 'Please sign in or create an account to recharge your AI credits.');
       return;
@@ -150,16 +154,15 @@ export function useAiWallet() {
 
     try {
       setRechargeLoading(true);
-      trackEvent('ai_wallet_recharge_click', { packageId, userId: user.id });
+      trackEvent('ai_wallet_recharge_click', { packageId, userId: user.id, provider });
 
-      const apiUrl = Platform.OS === 'web' && typeof window !== 'undefined'
-        ? '/api/checkout-session'
-        : 'https://0machine.com/api/checkout-session';
+      const apiUrl = `${getBillingApiBaseUrl()}/api/checkout-session`;
 
       const response = await fetch(apiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          provider,
           type: 'ai_recharge',
           mode: 'payment',
           packageId,

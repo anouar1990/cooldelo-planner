@@ -3,6 +3,7 @@ import { Linking, Alert, Platform } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { useAuth } from './useAuth';
 import { trackEvent } from '../lib/analytics';
+import { getBillingApiBaseUrl, PaymentGatewayId } from './usePaymentGateways';
 
 export type PlanType = 'free' | 'starter' | 'pro';
 export type BillingCycle = 'monthly' | 'annual';
@@ -158,10 +159,14 @@ export function useSubscription() {
     }
   };
 
-  const createCheckoutSession = async (targetPlan: 'starter' | 'pro', cycle: BillingCycle = 'monthly') => {
+  const createCheckoutSession = async (
+    targetPlan: 'starter' | 'pro',
+    cycle: BillingCycle = 'monthly',
+    provider: PaymentGatewayId = 'stripe'
+  ) => {
     try {
       setCheckoutLoading(true);
-      trackEvent('checkout_initiated', { plan: targetPlan, cycle });
+      trackEvent('checkout_initiated', { plan: targetPlan, cycle, provider });
 
       let fallbackBaseUrl = STRIPE_PAYMENT_LINKS.STARTER_MONTHLY;
       let priceId = STRIPE_PRICES.STARTER_MONTHLY;
@@ -184,20 +189,22 @@ export function useSubscription() {
       const directFallbackUrl = `${fallbackBaseUrl}${emailParam}`;
 
       if (!user) {
+        if (provider !== 'stripe') {
+          Alert.alert('Sign In Required', 'Please sign in to your 0Machine account first to pay with this method.');
+          return;
+        }
         openUrlSafe(directFallbackUrl);
         return;
       }
 
       try {
-        let checkoutApiUrl = '/api/checkout-session';
-        if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location.port === '8081') {
-          checkoutApiUrl = 'http://localhost:3000/api/checkout-session';
-        }
+        const checkoutApiUrl = `${getBillingApiBaseUrl()}/api/checkout-session`;
 
         const res = await fetch(checkoutApiUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            provider,
             priceId,
             userId: user.id,
             userEmail: user.email,
@@ -213,7 +220,12 @@ export function useSubscription() {
           return;
         }
 
-        // Fallback to Supabase edge function if local route unreached
+        if (provider !== 'stripe') {
+          Alert.alert('Payment Gateway Error', data?.error || `Could not open ${provider.toUpperCase()} checkout.`);
+          return;
+        }
+
+        // Fallback to Supabase edge function if local route unreached (Stripe only)
         const { data: fnData, error: fnError } = await supabase.functions.invoke('create-checkout-session', {
           body: { priceId, userId: user.id, userEmail: user.email, plan: targetPlan, cycle, trialPeriodDays: 3 },
         });
@@ -223,7 +235,11 @@ export function useSubscription() {
         } else {
           openUrlSafe(directFallbackUrl);
         }
-      } catch (invokeErr) {
+      } catch (invokeErr: any) {
+        if (provider !== 'stripe') {
+          Alert.alert('Checkout Error', invokeErr?.message || `Unable to connect to ${provider.toUpperCase()} checkout.`);
+          return;
+        }
         console.warn('Checkout API fallback to direct Stripe link:', invokeErr);
         openUrlSafe(directFallbackUrl);
       }
@@ -243,10 +259,7 @@ export function useSubscription() {
     try {
       setCheckoutLoading(true);
 
-      let portalApiUrl = '/api/customer-portal';
-      if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location.port === '8081') {
-        portalApiUrl = 'http://localhost:3000/api/customer-portal';
-      }
+      const portalApiUrl = `${getBillingApiBaseUrl()}/api/customer-portal`;
 
       const res = await fetch(portalApiUrl, {
         method: 'POST',

@@ -8,6 +8,8 @@ import {
   Wrench, Scissors, FileText, ChevronRight, Star
 } from 'lucide-react-native';
 import { useSubscription, BillingCycle } from '../hooks/useSubscription';
+import { usePaymentGateways } from '../hooks/usePaymentGateways';
+import { PaymentGatewaySelector } from './PaymentGatewaySelector';
 
 interface ProUpgradeModalProps {
   visible: boolean;
@@ -125,6 +127,7 @@ export function ProUpgradeModal({
 }: ProUpgradeModalProps) {
   const { width } = useWindowDimensions();
   const { createCheckoutSession, checkoutLoading, applyPromoCode, refetch } = useSubscription();
+  const { gateways, selectedGateway, setSelectedGateway } = usePaymentGateways();
   const isDesktop = width > 768;
 
   const [cycle, setCycle] = useState<BillingCycle>('annual');
@@ -172,7 +175,7 @@ export function ProUpgradeModal({
   };
 
   const handleCheckout = () => {
-    createCheckoutSession(selectedPlan, cycle);
+    createCheckoutSession(selectedPlan, cycle, selectedGateway);
   };
 
   if (!visible) return null;
@@ -405,6 +408,13 @@ export function ProUpgradeModal({
                 <Text style={styles.restoreStatusText}>{restoreStatus}</Text>
               </View>
             ) : null}
+
+            {/* Dynamic Payment Method Selector (renders when >1 gateway is enabled in /admin) */}
+            <PaymentGatewaySelector
+              gateways={gateways}
+              selectedGateway={selectedGateway}
+              onSelect={setSelectedGateway}
+            />
 
             {/* Main Action-Oriented CTA */}
             <TouchableOpacity

@@ -6,6 +6,8 @@ import {
 import { Sparkles, Lock, ExternalLink, Zap, ArrowRight, ShieldCheck, Coins } from 'lucide-react-native';
 import { useSubscription } from '../hooks/useSubscription';
 import { useAiWallet } from '../hooks/useAiWallet';
+import { usePaymentGateways } from '../hooks/usePaymentGateways';
+import { PaymentGatewaySelector } from '../components/PaymentGatewaySelector';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { ProUpgradeModal } from '../components/ProUpgradeModal';
@@ -16,6 +18,7 @@ const STUDIO_URL = '/nest?tool=laserai';
 export default function LaserAiScreen() {
     const { isPro, isStarter } = useSubscription();
     const { balance, startRecharge, rechargeLoading } = useAiWallet();
+    const { gateways, selectedGateway, setSelectedGateway } = usePaymentGateways();
     const { colors } = useTheme();
     const { t } = useLanguage();
     const { width } = useWindowDimensions();
@@ -72,6 +75,12 @@ export default function LaserAiScreen() {
                             </View>
                         </View>
 
+                        <PaymentGatewaySelector
+                            gateways={gateways}
+                            selectedGateway={selectedGateway}
+                            onSelect={setSelectedGateway}
+                        />
+
                         <View style={{ width: '100%', gap: 10, marginTop: 4 }}>
                             <TouchableOpacity 
                                 style={styles.upgradeBtn} 
@@ -85,7 +94,7 @@ export default function LaserAiScreen() {
 
                             <TouchableOpacity 
                                 style={[styles.upgradeBtn, { backgroundColor: '#B1FA63' }]} 
-                                onPress={() => startRecharge('pack_100')}
+                                onPress={() => startRecharge('pack_100', selectedGateway)}
                                 activeOpacity={0.85}
                                 disabled={rechargeLoading}
                             >
