@@ -6,7 +6,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Search, Filter, Download, FileType2, X, Lock, Zap, Library, Heart, TrendingUp, Sparkles } from 'lucide-react-native';
-import { useDesignLibrary, Design } from '../hooks/useDesignLibrary';
+import { useDesignLibrary, Design, isFreeSampleDesign } from '../hooks/useDesignLibrary';
 import { AssetDetailsModal } from '../components/AssetDetailsModal';
 import { useAuth } from '../hooks/useAuth';
 import { useSubscription } from '../hooks/useSubscription';
@@ -26,8 +26,20 @@ const COLORS = {
     gold: '#F59E0B',
 };
 
+const ADMIN_EMAILS = new Set([
+  'admin@0machine.com',
+  'anouarkharbache@gmail.com',
+  'cooldelodxf@gmail.com',
+  'jocasisto@gmail.com',
+  'anwarreal120@gmail.com',
+  'admin@cooldelo.com',
+  'anouar@cooldelo.com',
+  'anouar.kharbache@gmail.com',
+]);
+
 const CATEGORIES = [
   'All',
+  '★ Free Samples',
   '3D Layered Art',
   'Home Decor & Signs',
   'Seasonal & Occasions',
@@ -57,7 +69,9 @@ export default function DesignLibraryScreen() {
     const [favorites, setFavorites] = useState<Set<string>>(new Set());
     const [activeTab, setActiveTab] = useState<'all' | 'trending' | 'featured'>('all');
     const { session } = useAuth();
-    const isAdmin = session?.user?.user_metadata?.is_admin === true || session?.user?.user_metadata?.is_admin === 'true';
+    const isAdmin = Boolean(
+        session?.user?.email && ADMIN_EMAILS.has(session.user.email.toLowerCase().trim())
+    );
     const [showAdminModal, setShowAdminModal] = useState(false);
 
     useEffect(() => {
@@ -75,7 +89,8 @@ export default function DesignLibraryScreen() {
     };
 
     const handleSelectDesign = (design: Design) => {
-        if (isFree) {
+        const isFreeSample = isFreeSampleDesign(design);
+        if (isFree && !isFreeSample) {
             setShowProModal(true);
             return;
         }
@@ -85,8 +100,8 @@ export default function DesignLibraryScreen() {
     const renderDesignCard = ({ item }: { item: Design }) => {
         const isFav = favorites.has(item.id);
         const downloadCount = item.downloads_count ?? Math.floor(Math.abs(item.id.charCodeAt(0) * 12) % 450 + 15);
-        const isPremium = (item as any).is_premium ?? true;
-        const isLocked = isFree && isPremium;
+        const isFreeSample = isFreeSampleDesign(item);
+        const isLocked = isFree && !isFreeSample;
 
         return (
             <TouchableOpacity 
@@ -110,7 +125,11 @@ export default function DesignLibraryScreen() {
                         <Heart size={16} color={isFav ? COLORS.primary : '#FFF'} fill={isFav ? COLORS.primary : 'transparent'} />
                     </TouchableOpacity>
 
-                    {isLocked ? (
+                    {isFreeSample ? (
+                        <View style={styles.freeSampleBadge}>
+                            <Text style={styles.freeSampleText}>★ FREE SAMPLE</Text>
+                        </View>
+                    ) : isLocked ? (
                         <View style={styles.lockBadge}>
                             <Lock size={12} color="#FFF" />
                             <Text style={styles.lockText}>PRO</Text>
@@ -207,14 +226,27 @@ export default function DesignLibraryScreen() {
             <View style={styles.categoriesContainer}>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoriesScroll}>
                     {CATEGORIES.map(cat => {
-                        const isSelected = (cat === 'All' && !selectedCategory) || selectedCategory === cat;
+                        const catValue = cat === 'All' ? null : cat === '★ Free Samples' ? '__free__' : cat;
+                        const isSelected = (cat === 'All' && !selectedCategory) || selectedCategory === catValue;
                         return (
                             <TouchableOpacity
                                 key={cat}
-                                style={[styles.catChip, isSelected && styles.activeCatChip]}
-                                onPress={() => setSelectedCategory(cat === 'All' ? null : cat)}
+                                style={[
+                                    styles.catChip,
+                                    cat === '★ Free Samples' && !isSelected && styles.freeCatChip,
+                                    isSelected && styles.activeCatChip,
+                                ]}
+                                onPress={() => setSelectedCategory(catValue)}
                             >
-                                <Text style={[styles.catChipText, isSelected && styles.activeCatChipText]}>{cat}</Text>
+                                <Text
+                                    style={[
+                                        styles.catChipText,
+                                        cat === '★ Free Samples' && !isSelected && styles.freeCatChipText,
+                                        isSelected && styles.activeCatChipText,
+                                    ]}
+                                >
+                                    {cat}
+                                </Text>
                             </TouchableOpacity>
                         );
                     })}
@@ -351,8 +383,10 @@ const styles = StyleSheet.create({
     categoriesContainer: { marginBottom: 12 },
     categoriesScroll: { paddingHorizontal: 16, gap: 8 },
     catChip: { backgroundColor: COLORS.surface, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 6, borderWidth: 1, borderColor: COLORS.border },
+    freeCatChip: { backgroundColor: 'rgba(177, 250, 99, 0.12)', borderColor: 'rgba(177, 250, 99, 0.35)' },
     activeCatChip: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
     catChipText: { fontSize: 12, color: COLORS.textSub, fontWeight: '600' },
+    freeCatChipText: { color: '#B1FA63', fontWeight: '800' },
     activeCatChipText: { color: '#FFF', fontWeight: '700' },
 
     listContent: { paddingHorizontal: 12, paddingBottom: 40 },
@@ -373,6 +407,8 @@ const styles = StyleSheet.create({
     fileTypeText: { fontSize: 9, fontWeight: '800', color: COLORS.primary },
     lockBadge: { position: 'absolute', bottom: 8, left: 8, backgroundColor: COLORS.primary, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2, flexDirection: 'row', alignItems: 'center', gap: 4 },
     lockText: { fontSize: 9, fontWeight: '900', color: '#FFF' },
+    freeSampleBadge: { position: 'absolute', bottom: 8, left: 8, backgroundColor: '#B1FA63', borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },
+    freeSampleText: { fontSize: 9, fontWeight: '900', color: '#0B0D13' },
 
     cardInfo: { padding: 10 },
     cardTitle: { fontSize: 13, fontWeight: '700', color: COLORS.text, marginBottom: 4 },

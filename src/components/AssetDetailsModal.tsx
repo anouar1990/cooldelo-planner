@@ -5,7 +5,7 @@ import {
     Alert
 } from 'react-native';
 import { X, Download, FileType2, Tag, Calendar, LayoutGrid, Edit3, Trash2 } from 'lucide-react-native';
-import { Design, useDesignLibrary } from '../hooks/useDesignLibrary';
+import { Design, useDesignLibrary, isFreeSampleDesign } from '../hooks/useDesignLibrary';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
 import { useSubscription } from '../hooks/useSubscription';
@@ -30,14 +30,29 @@ const COLORS = {
     text: '#F1F5F9',
 };
 
+const ADMIN_EMAILS = new Set([
+    'admin@0machine.com',
+    'anouarkharbache@gmail.com',
+    'cooldelodxf@gmail.com',
+    'jocasisto@gmail.com',
+    'anwarreal120@gmail.com',
+    'admin@cooldelo.com',
+    'anouar@cooldelo.com',
+    'anouar.kharbache@gmail.com',
+]);
+
 export function AssetDetailsModal({ design, visible, onClose, onRefresh }: Props) {
     const { incrementDownload } = useDesignLibrary();
-    const { isPro, isTrial } = useSubscription();
+    const { isPro, isStarter, isTrial } = useSubscription();
+    const isFreeSample = isFreeSampleDesign(design);
+    const canDownloadDesign = isFreeSample || ((isPro || isStarter) && !isTrial);
     const [downloading, setDownloading] = useState(false);
     const [showEditModal, setShowEditModal] = useState(false);
     const [showProModal, setShowProModal] = useState(false);
     const { session } = useAuth();
-    const isAdmin = session?.user?.user_metadata?.is_admin === true || session?.user?.user_metadata?.is_admin === 'true';
+    const isAdmin = Boolean(
+        session?.user?.email && ADMIN_EMAILS.has(session.user.email.toLowerCase().trim())
+    );
     const { width } = useWindowDimensions();
     const isDesktop = width > 768;
 
@@ -65,7 +80,7 @@ export function AssetDetailsModal({ design, visible, onClose, onRefresh }: Props
     }
 
     const handleDirectDownload = async (url: string) => {
-        if (!isPro || isTrial) {
+        if (!canDownloadDesign) {
             setShowProModal(true);
             return;
         }
@@ -128,7 +143,7 @@ export function AssetDetailsModal({ design, visible, onClose, onRefresh }: Props
     };
 
     const handleDownload = async () => {
-        if (!isPro) {
+        if (!canDownloadDesign) {
             setShowProModal(true);
             return;
         }
@@ -216,6 +231,11 @@ export function AssetDetailsModal({ design, visible, onClose, onRefresh }: Props
                         {/* Details Area */}
                         <View style={[styles.detailsArea, isDesktop && { flex: 1, paddingLeft: 32 }]}>
                             <View style={styles.titleSection}>
+                                {isFreeSample && (
+                                    <View style={{ alignSelf: 'flex-start', backgroundColor: 'rgba(177,250,99,0.16)', borderColor: 'rgba(177,250,99,0.4)', borderWidth: 1, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, marginBottom: 8 }}>
+                                        <Text style={{ color: '#B1FA63', fontSize: 10, fontWeight: '900' }}>★ FREE COMMERCIAL SAMPLE — READY TO CUT</Text>
+                                    </View>
+                                )}
                                 <Text style={styles.title}>{design.title}</Text>
                                 {design.description && (
                                     <Text style={styles.description}>{design.description}</Text>

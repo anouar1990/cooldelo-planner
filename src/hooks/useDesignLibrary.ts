@@ -17,6 +17,12 @@ export interface Design {
     updated_at: string;
 }
 
+export function isFreeSampleDesign(design?: Design | null): boolean {
+    if (!design) return false;
+    if ((design as any).is_premium === false) return true;
+    return Array.isArray(design.tags) && design.tags.some((t) => String(t).toLowerCase() === 'free');
+}
+
 interface DesignLibraryState {
     designs: Design[];
     loading: boolean;
@@ -88,7 +94,9 @@ export const useDesignLibrary = create<DesignLibraryState>((set, get) => ({
                 // Search title or tags (assuming GIN index on tags)
                 query = query.or(`title.ilike.%${state.searchQuery}%,tags.cs.{${state.searchQuery}}`);
             }
-            if (state.selectedCategory) {
+            if (state.selectedCategory === '__free__') {
+                query = query.contains('tags', ['free']);
+            } else if (state.selectedCategory) {
                 query = query.eq('category', state.selectedCategory);
             }
             if (state.selectedFileType) {
@@ -115,8 +123,24 @@ export const useDesignLibrary = create<DesignLibraryState>((set, get) => ({
 
             if (error) throw error;
 
-            const fetchedDesigns = data as Design[];
+            let fetchedDesigns = (data as Design[]) || [];
             const hasMore = count !== null ? start + fetchedDesigns.length < count : fetchedDesigns.length === ITEMS_PER_PAGE;
+
+            // Pin Free Sample packs to the top row on initial browse so Free users discover them immediately
+            if (reset && !state.selectedCategory && !state.searchQuery && !state.selectedFileType) {
+                const { data: freeRows } = await supabase
+                    .from('designs')
+                    .select('*')
+                    .contains('tags', ['free'])
+                    .limit(10);
+                if (Array.isArray(freeRows) && freeRows.length > 0) {
+                    const freeIds = new Set(freeRows.map((f) => f.id));
+                    fetchedDesigns = [
+                        ...(freeRows as Design[]),
+                        ...fetchedDesigns.filter((d) => !freeIds.has(d.id)),
+                    ];
+                }
+            }
 
             set((prev) => ({
                 designs: reset ? fetchedDesigns : [...prev.designs, ...fetchedDesigns],
