@@ -97,14 +97,23 @@
                     </svg>
                     <span>Pause</span>
                 </button>
-                <button class="btn-export" id="exportBtn" title="Export ready-to-cut SVG file">
+                <button class="btn-export" id="exportBtn" title="Export ready-to-cut LightBurn/Laser SVG file">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                         stroke-width="2.2">
                         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                         <polyline points="7 10 12 15 17 10"></polyline>
                         <line x1="12" y1="15" x2="12" y2="3"></line>
                     </svg>
-                    <span>Export</span>
+                    <span>Export SVG</span>
+                </button>
+                <button class="btn-secondary" id="exportDxfBtn" title="Export ready-to-cut AutoCAD/Ruida DXF file">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.2">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                    <span>Export DXF</span>
                 </button>
             </div>
         </header>
@@ -394,10 +403,10 @@
                             </div>
                             <select class="input-field" id="materialSelect">
                                 <option value="mdf">Wood / MDF / Plywood</option>
-                                <option value="acrylic">Acrylic / Plexiglass</option>
-                                <option value="steel" selected>Mild Steel (Acier doux S235)</option>
-                                <option value="inox">Stainless Steel (Inox 304)</option>
-                                <option value="aluminum">Aluminum (Alu 5083)</option>
+                                <option value="acrylic">Acrylic / Plexiglass (PMMA)</option>
+                                <option value="steel" selected>Mild Steel (A36 / S235)</option>
+                                <option value="inox">Stainless Steel (304)</option>
+                                <option value="aluminum">Aluminum (5083 / 6061)</option>
                                 <option value="brass">Brass / Copper</option>
                             </select>
                         </div>
@@ -496,15 +505,14 @@
                             </div>
                         </div>
 
-                        <!-- Cost & Devis Quick Bar -->
+                        <!-- Cost & Quote Quick Bar (Pure USD $) -->
                         <div class="devis-preview-box">
-                            <div class="devis-preview-title">
-                                <span>Est. Job Cost</span>
-                                <span class="savings-pill" id="devisSavingsPill">Saved: 0 MAD</span>
+                            <div class="devis-preview-title" style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                                <span>Est. Job Cost (USD)</span>
+                                <span class="savings-pill" id="devisSavingsPill">Saved: $0.00</span>
                             </div>
-                            <div class="devis-preview-val" id="devisTotalMAD">0 <span
-                                    style="font-size:12px;font-weight:500;">DH</span></div>
-                            <div class="devis-preview-sub" id="devisUnitPart">0 MAD / part</div>
+                            <div class="devis-preview-val" id="devisTotalMAD">$0.00</div>
+                            <div class="devis-preview-sub" id="devisUnitPart">$0.00 / part</div>
                             <button class="btn-secondary" id="printDevisBtn"
                                 style="width: 100%; margin-top: 10px; font-size: 12px; padding: 8px;">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -515,7 +523,7 @@
                                     </path>
                                     <rect x="6" y="14" width="12" height="8"></rect>
                                 </svg>
-                                Print Official Devis (PDF)
+                                Print Job Quote (PDF)
                             </button>
                         </div>
                     </div>
@@ -955,14 +963,14 @@
     </div>
 
     <!-- Scripts -->
-    <script src="/nest/engine/clipper.js?v=25"></script>
-    <script src="/nest/engine/geometry.js?v=25"></script>
-    <script src="/nest/engine/dxf-parser.js?v=25"></script>
-    <script src="/nest/engine/svg-importer.js?v=25"></script>
-    <script src="/nest/engine/cost-calculator.js?v=25"></script>
-    <script src="/nest/engine/nester.js?v=25"></script>
-    <script src="/nest/engine/laser-ai.js?v=25"></script>
-    <script src="/nest/app.js?v=25"></script>
+    <script src="/nest/engine/clipper.js?v=27"></script>
+    <script src="/nest/engine/geometry.js?v=27"></script>
+    <script src="/nest/engine/dxf-parser.js?v=27"></script>
+    <script src="/nest/engine/svg-importer.js?v=27"></script>
+    <script src="/nest/engine/cost-calculator.js?v=27"></script>
+    <script src="/nest/engine/nester.js?v=27"></script>
+    <script src="/nest/engine/laser-ai.js?v=27"></script>
+    <script src="/nest/app.js?v=27"></script>
 </body>
 
 </html>

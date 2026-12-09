@@ -96,11 +96,60 @@
             return [0, 90, 180, 270];
         }
 
-        // Expand input parts into individual instances based on quantity
-        expandInstances() {
+        // Extract currently locked placements from bestResult so Auto-Nest & Repack keep them fixed
+        extractLockedPlacementsBySheet() {
+            const lockedMap = new Map();
+            const lockedCountsByPartId = new Map();
+            const lockedCountsByName = new Map();
+
+            if (!this.bestResult || !Array.isArray(this.bestResult.sheets)) {
+                return { lockedMap, lockedCountsByPartId, lockedCountsByName, totalLocked: 0 };
+            }
+
+            let totalLocked = 0;
+            this.bestResult.sheets.forEach((sheet, sIdx) => {
+                if (!sheet || !Array.isArray(sheet.placements)) return;
+                const lockedOnSheet = sheet.placements.filter(p => p && p.locked);
+                if (lockedOnSheet.length > 0) {
+                    lockedMap.set(sIdx, lockedOnSheet.map(p => {
+                        const clonedPoly = GeometryUtil.translatePolygon(p.polygon, 0, 0);
+                        return Object.assign({}, p, {
+                            polygon: clonedPoly,
+                            bounds: GeometryUtil.getBounds(clonedPoly),
+                            locked: true
+                        });
+                    }));
+                    lockedOnSheet.forEach(lp => {
+                        totalLocked++;
+                        if (lp.partId) {
+                            lockedCountsByPartId.set(lp.partId, (lockedCountsByPartId.get(lp.partId) || 0) + 1);
+                        } else if (lp.name) {
+                            lockedCountsByName.set(lp.name, (lockedCountsByName.get(lp.name) || 0) + 1);
+                        }
+                    });
+                }
+            });
+
+            return { lockedMap, lockedCountsByPartId, lockedCountsByName, totalLocked };
+        }
+
+        // Expand input parts into individual instances based on quantity (excluding locked instances when provided)
+        expandInstances(lockedInfo = null) {
             const instances = [];
+            const skipByPartId = lockedInfo ? new Map(lockedInfo.lockedCountsByPartId) : null;
+            const skipByName = lockedInfo ? new Map(lockedInfo.lockedCountsByName) : null;
+
             this.parts.forEach(part => {
-                for (let q = 0; q < part.quantity; q++) {
+                let toSkip = 0;
+                if (skipByPartId && skipByPartId.get(part.id) > 0) {
+                    toSkip = Math.min(part.quantity, skipByPartId.get(part.id));
+                    skipByPartId.set(part.id, skipByPartId.get(part.id) - toSkip);
+                } else if (skipByName && skipByName.get(part.name) > 0) {
+                    toSkip = Math.min(part.quantity, skipByName.get(part.name));
+                    skipByName.set(part.name, skipByName.get(part.name) - toSkip);
+                }
+
+                for (let q = toSkip; q < part.quantity; q++) {
                     instances.push({
                         instanceId: `${part.id}_${q}`,
                         partId: part.id,
@@ -192,22 +241,68 @@
         }
 
         // Heuristic Packing for a specific ordering and rotation set
-        evaluateSequence(instances) {
+        evaluateSequence(instances, lockedInfo = null) {
             const { sheetWidth, sheetHeight, spacing, margin, stepSize } = this.config;
             const halfSpacing = (spacing || 0) / 2;
             const allowedRotations = this.getRotationAngles();
 
-            const sheets = [{
-                id: 1,
-                width: sheetWidth,
-                height: sheetHeight,
-                placements: [],
-                availableHoles: [],
-                bounds: { minX: sheetWidth, minY: sheetHeight, maxX: 0, maxY: 0 }
-            }];
+            const maxLockedSheetIdx = lockedInfo && lockedInfo.lockedMap && lockedInfo.lockedMap.size > 0
+                ? Math.max(...Array.from(lockedInfo.lockedMap.keys()))
+                : 0;
 
+            const sheets = [];
             let totalPlacedArea = 0;
             let partsInHolesCount = 0;
+
+            for (let sIdx = 0; sIdx <= maxLockedSheetIdx; sIdx++) {
+                const sheetObj = {
+                    id: sIdx + 1,
+                    width: sheetWidth,
+                    height: sheetHeight,
+                    placements: [],
+                    availableHoles: [],
+                    bounds: { minX: sheetWidth, minY: sheetHeight, maxX: 0, maxY: 0 }
+                };
+
+                const preLocked = lockedInfo && lockedInfo.lockedMap ? (lockedInfo.lockedMap.get(sIdx) || []) : [];
+                preLocked.forEach(lp => {
+                    const offsetPoly = halfSpacing > 0 && GeometryUtil.offsetPolygon
+                        ? (GeometryUtil.offsetPolygon(lp.polygon, halfSpacing)[0] || lp.polygon)
+                        : lp.polygon;
+                    const seeded = Object.assign({}, lp, {
+                        offsetPolygon: offsetPoly,
+                        collisionPolygon: lp.polygon,
+                        collisionOffsetPoly: offsetPoly,
+                        locked: true
+                    });
+                    sheetObj.placements.push(seeded);
+                    totalPlacedArea += (seeded.area || 0);
+                    if (seeded.isInsideHole) partsInHolesCount++;
+
+                    if (seeded.bounds) {
+                        sheetObj.bounds.minX = Math.min(sheetObj.bounds.minX, seeded.bounds.minX);
+                        sheetObj.bounds.minY = Math.min(sheetObj.bounds.minY, seeded.bounds.minY);
+                        sheetObj.bounds.maxX = Math.max(sheetObj.bounds.maxX, seeded.bounds.maxX);
+                        sheetObj.bounds.maxY = Math.max(sheetObj.bounds.maxY, seeded.bounds.maxY);
+                    }
+
+                    if (seeded.polygon && seeded.polygon.holes && seeded.polygon.holes.length > 0) {
+                        seeded.polygon.holes.forEach((hPoly, hIdx) => {
+                            sheetObj.availableHoles.push({
+                                parentInstanceId: seeded.instanceId,
+                                parentPartId: seeded.partId,
+                                holeIndex: hIdx,
+                                polygon: hPoly,
+                                bounds: GeometryUtil.getBounds(hPoly),
+                                nestedPlacements: []
+                            });
+                        });
+                    }
+                });
+
+                sheets.push(sheetObj);
+            }
+
             const unplaced = [];
 
             for (let i = 0; i < instances.length; i++) {
@@ -403,11 +498,12 @@
             const sheetCapacity = sheets.length * (sheetWidth * sheetHeight);
             const globalEfficiency = sheetCapacity > 0 ? (totalPlacedArea / sheetCapacity) * 100 : 0;
             const compactEfficiency = totalUsedSheetArea > 0 ? (totalPlacedArea / totalUsedSheetArea) * 100 : 0;
+            const lockedCount = lockedInfo ? (lockedInfo.totalLocked || 0) : 0;
 
             return {
                 sheets: sheets,
-                totalPlaced: instances.length - unplaced.length,
-                totalItems: instances.length,
+                totalPlaced: lockedCount + (instances.length - unplaced.length),
+                totalItems: lockedCount + instances.length,
                 partsInHoles: partsInHolesCount,
                 unplaced: unplaced,
                 totalPlacedArea: totalPlacedArea,
@@ -567,26 +663,47 @@
             return bestCandidate;
         }
 
-        // Run full optimization loop
+        // Fast synchronous greedy pack respecting any locked placements (<25ms)
+        packGreedyRespectingLocks() {
+            const lockedInfo = this.extractLockedPlacementsBySheet();
+            const instances = this.expandInstances(lockedInfo).sort((a, b) => b.area - a.area);
+            if (instances.length === 0 && lockedInfo.totalLocked === 0) {
+                this.bestResult = null;
+                return null;
+            }
+            const result = this.evaluateSequence(instances, lockedInfo);
+            this.finalizeBestResult(result);
+            this.bestResult = result;
+            return result;
+        }
+
+        // Run full optimization loop (preserving any locked placements on the sheet)
         async startNesting() {
             this.isNesting = true;
             this.currentIteration = 0;
             const startTime = performance.now();
 
-            let instances = this.expandInstances();
-            if (instances.length === 0) {
+            const lockedInfo = this.extractLockedPlacementsBySheet();
+            let instances = this.expandInstances(lockedInfo);
+            if (instances.length === 0 && lockedInfo.totalLocked === 0) {
                 this.isNesting = false;
                 return null;
             }
 
             // 1. Initial Greedy Solution: Sort by area descending (largest parts first)
             instances.sort((a, b) => b.area - a.area);
-            let bestResult = this.evaluateSequence(instances);
+            let bestResult = this.evaluateSequence(instances, lockedInfo);
             bestResult.durationMs = Math.round(performance.now() - startTime);
             this.bestResult = bestResult;
 
             if (this.onProgress) {
                 this.onProgress(bestResult, 0);
+            }
+
+            if (instances.length <= 1) {
+                this.finalizeBestResult(this.bestResult);
+                this.isNesting = false;
+                return this.bestResult;
             }
 
             // Yield to browser event loop immediately after greedy pass
@@ -602,20 +719,18 @@
                 // Clone and mutate instance sequence
                 const mutated = instances.slice(0);
                 if (Math.random() < this.config.mutationRate) {
-                    // Swap two random elements
                     const idx1 = Math.floor(Math.random() * mutated.length);
                     const idx2 = Math.floor(Math.random() * mutated.length);
                     const temp = mutated[idx1];
                     mutated[idx1] = mutated[idx2];
                     mutated[idx2] = temp;
                 } else {
-                    // Small local shift
                     const idx = Math.floor(Math.random() * (mutated.length - 1));
                     const item = mutated.splice(idx, 1)[0];
                     mutated.splice(idx + 1, 0, item);
                 }
 
-                const candidate = this.evaluateSequence(mutated);
+                const candidate = this.evaluateSequence(mutated, lockedInfo);
 
                 // Higher placed count OR better efficiency on same sheet count
                 const isBetter = (candidate.totalPlaced > bestResult.totalPlaced) ||
@@ -662,42 +777,128 @@
             this.isNesting = false;
         }
 
-        // Export result as clean Production SVG
+        // Export result as clean LightBurn / RDWorks / xTool Hairline Production SVG (1:1 mm, fill="none")
         exportSVG(sheetIndex = 0) {
             if (!this.bestResult || !this.bestResult.sheets[sheetIndex]) return null;
             const sheet = this.bestResult.sheets[sheetIndex];
             const { width, height, placements } = sheet;
 
             let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}mm" height="${height}mm">\n`;
-            svg += `  <!-- 0machine Nesting Engine Export: Sheet ${sheet.id} -->\n`;
-            svg += `  <rect x="0" y="0" width="${width}" height="${height}" fill="#0A0C12" stroke="#FE7733" stroke-width="1.5" />\n`;
+            svg += `  <!-- 0machine CAM Nesting Export: Sheet ${sheet.id} (${width}x${height}mm) - Hairline Cut Ready -->\n`;
 
+            // Layer 1: Inner Hole Cutouts FIRST (#FF0000 Red Hairline — inside-first laser cut order)
+            svg += `  <g id="CUT_INNER" fill="none" stroke="#FF0000" stroke-width="0.2" stroke-linejoin="round">\n`;
             placements.forEach(p => {
-                svg += `  <g id="${p.instanceId}" data-part="${p.partId}" data-in-hole="${!!p.isInsideHole}">\n`;
-                if (p.polygon.holes && p.polygon.holes.length > 0) {
-                    let d = `M ` + p.polygon.map(pt => `${pt.x.toFixed(2)} ${pt.y.toFixed(2)}`).join(' L ') + ` Z `;
-                    p.polygon.holes.forEach(hole => {
-                        d += `M ` + hole.map(pt => `${pt.x.toFixed(2)} ${pt.y.toFixed(2)}`).join(' L ') + ` Z `;
+                if (p.polygon && p.polygon.holes && p.polygon.holes.length > 0) {
+                    p.polygon.holes.forEach((hole, hIdx) => {
+                        if (hole && hole.length >= 3) {
+                            const holePts = hole.map(pt => `${pt.x.toFixed(3)},${pt.y.toFixed(3)}`).join(' ');
+                            svg += `    <polygon id="${p.instanceId}_hole_${hIdx}" points="${holePts}" />\n`;
+                        }
                     });
-                    svg += `    <path d="${d}" fill-rule="evenodd" fill="${p.color}" fill-opacity="0.25" stroke="${p.color}" stroke-width="1.2" />\n`;
-                } else {
-                    const pointsStr = p.polygon.map(pt => `${pt.x.toFixed(2)},${pt.y.toFixed(2)}`).join(' ');
-                    svg += `    <polygon points="${pointsStr}" fill="${p.color}" fill-opacity="0.25" stroke="${p.color}" stroke-width="1.2" />\n`;
                 }
-                svg += `  </g>\n`;
             });
+            svg += `  </g>\n`;
 
+            // Layer 2: Outer Part Perimeters (#FF0000 Red Hairline, fill="none")
+            svg += `  <g id="CUT_OUTER" fill="none" stroke="#FF0000" stroke-width="0.2" stroke-linejoin="round">\n`;
+            placements.forEach(p => {
+                if (p.polygon && p.polygon.length >= 3) {
+                    const pointsStr = p.polygon.map(pt => `${pt.x.toFixed(3)},${pt.y.toFixed(3)}`).join(' ');
+                    svg += `    <polygon id="${p.instanceId}" data-part="${p.partId}" data-in-hole="${!!p.isInsideHole}" points="${pointsStr}" />\n`;
+                }
+            });
+            svg += `  </g>\n`;
+
+            // Layer 3: Optional Common-Line Shared Edges (#00E5FF Cyan Layer)
             if (sheet.sharedSegments && sheet.sharedSegments.length > 0) {
-                svg += `  <!-- 0machine Common-Line Laser Twin Cuts -->\n`;
-                svg += `  <g id="common-line-cuts" stroke="#38BDF8" stroke-width="1.8">\n`;
+                svg += `  <g id="COMMON_LINE_CUTS" fill="none" stroke="#00E5FF" stroke-width="0.2" stroke-linecap="round">\n`;
                 sheet.sharedSegments.forEach(seg => {
-                    svg += `    <line x1="${seg.p1.x.toFixed(2)}" y1="${seg.p1.y.toFixed(2)}" x2="${seg.p2.x.toFixed(2)}" y2="${seg.p2.y.toFixed(2)}" />\n`;
+                    svg += `    <line x1="${seg.p1.x.toFixed(3)}" y1="${seg.p1.y.toFixed(3)}" x2="${seg.p2.x.toFixed(3)}" y2="${seg.p2.y.toFixed(3)}" />\n`;
                 });
                 svg += `  </g>\n`;
             }
 
             svg += `</svg>`;
             return svg;
+        }
+
+        // Export full nested sheet as AutoCAD R2000 / LightBurn / Ruida ASCII DXF (1:1 mm LWPOLYLINE)
+        exportDXF(sheetIndex = 0) {
+            if (!this.bestResult || !this.bestResult.sheets[sheetIndex]) return null;
+            const sheet = this.bestResult.sheets[sheetIndex];
+            const { width, height, placements } = sheet;
+
+            const lines = [
+                '0', 'SECTION',
+                '2', 'HEADER',
+                '9', '$ACADVER', '1', 'AC1015',
+                '9', '$INSUNITS', '70', '4',
+                '9', '$MEASUREMENT', '70', '1',
+                '9', '$EXTMIN', '10', '0.0', '20', '0.0', '30', '0.0',
+                '9', '$EXTMAX', '10', width.toFixed(3), '20', height.toFixed(3), '30', '0.0',
+                '0', 'ENDSEC',
+                '0', 'SECTION',
+                '2', 'TABLES',
+                '0', 'TABLE',
+                '2', 'LAYER',
+                '70', '3',
+                '0', 'LAYER', '2', 'CUT_INNER', '70', '0', '62', '1', '6', 'CONTINUOUS',
+                '0', 'LAYER', '2', 'CUT_OUTER', '70', '0', '62', '1', '6', 'CONTINUOUS',
+                '0', 'LAYER', '2', 'COMMON_LINE', '70', '0', '62', '4', '6', 'CONTINUOUS',
+                '0', 'ENDTAB',
+                '0', 'ENDSEC',
+                '0', 'SECTION',
+                '2', 'ENTITIES'
+            ];
+
+            const appendClosedLwPolyline = (pts, layerName) => {
+                if (!pts || pts.length < 3) return;
+                lines.push(
+                    '0', 'LWPOLYLINE',
+                    '8', layerName,
+                    '90', String(pts.length),
+                    '70', '1'
+                );
+                pts.forEach(pt => {
+                    const cadX = Number(pt.x).toFixed(4);
+                    const cadY = Number(height - pt.y).toFixed(4);
+                    lines.push('10', cadX, '20', cadY);
+                });
+            };
+
+            // 1. Inner holes first (CUT_INNER — inside-first laser cut sequence)
+            placements.forEach(p => {
+                if (p.polygon && p.polygon.holes && p.polygon.holes.length > 0) {
+                    p.polygon.holes.forEach(hole => appendClosedLwPolyline(hole, 'CUT_INNER'));
+                }
+            });
+
+            // 2. Outer cut contours (CUT_OUTER)
+            placements.forEach(p => {
+                if (p.polygon && p.polygon.length >= 3) {
+                    appendClosedLwPolyline(p.polygon, 'CUT_OUTER');
+                }
+            });
+
+            // 3. Common-line shared segments (COMMON_LINE)
+            if (sheet.sharedSegments && sheet.sharedSegments.length > 0) {
+                sheet.sharedSegments.forEach(seg => {
+                    lines.push(
+                        '0', 'LINE',
+                        '8', 'COMMON_LINE',
+                        '10', Number(seg.p1.x).toFixed(4),
+                        '20', Number(height - seg.p1.y).toFixed(4),
+                        '30', '0.0',
+                        '11', Number(seg.p2.x).toFixed(4),
+                        '21', Number(height - seg.p2.y).toFixed(4),
+                        '31', '0.0'
+                    );
+                });
+            }
+
+            lines.push('0', 'ENDSEC', '0', 'EOF');
+            return lines.join('\n');
         }
     }
 

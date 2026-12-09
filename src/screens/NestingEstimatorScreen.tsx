@@ -194,7 +194,7 @@ export default function NestingEstimatorScreen() {
                         if (Platform.OS === 'web') {
                             window.open(nestUrl, '_blank');
                         } else {
-                            Linking.openURL('https://planner.0machine.ai' + nestUrl);
+                            Linking.openURL('https://app.0machine.com' + nestUrl);
                         }
                     }}
                     activeOpacity={0.85}

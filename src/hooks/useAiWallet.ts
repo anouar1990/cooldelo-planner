@@ -186,7 +186,7 @@ export function useAiWallet() {
           userEmail: user.email,
           redirectOrigin: Platform.OS === 'web' && typeof window !== 'undefined'
             ? window.location.origin
-            : 'https://planner.0machine.ai',
+            : 'https://app.0machine.com',
         }),
       });
 

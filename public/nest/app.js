@@ -125,6 +125,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const stopBtn = document.getElementById('stopBtn');
     const resetBtn = document.getElementById('resetBtn');
     const exportBtn = document.getElementById('exportBtn');
+    const exportDxfBtn = document.getElementById('exportDxfBtn');
     const statusPill = document.getElementById('statusPill');
     const statusText = document.getElementById('statusText');
 
@@ -175,7 +176,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const useHolesToggle = document.getElementById('useHolesToggle');
     const commonLineToggle = document.getElementById('commonLineToggle');
 
-    // Cost Calculator & Devis Elements
+    // Cost Calculator & Quote Elements (Always USD $)
     const costCalc = new CostCalculator();
     const materialSelect = document.getElementById('materialSelect');
     const thicknessSelect = document.getElementById('thicknessSelect');
@@ -183,6 +184,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const devisTotalMAD = document.getElementById('devisTotalMAD');
     const devisUnitPart = document.getElementById('devisUnitPart');
     const printDevisBtn = document.getElementById('printDevisBtn');
+    const activeCurrency = 'USD';
 
     // HUD Elements
     const hudEfficiency = document.getElementById('hudEfficiency');
@@ -261,16 +263,25 @@ document.addEventListener('DOMContentLoaded', () => {
             const w = Math.round(p.bounds ? p.bounds.width : 0);
             const h = Math.round(p.bounds ? p.bounds.height : 0);
             if (selectedPartDims) selectedPartDims.textContent = `${w} × ${h} mm`;
-            if (selectedPartX) selectedPartX.value = Math.round(p.x);
-            if (selectedPartY) selectedPartY.value = Math.round(p.y);
+            if (selectedPartX) {
+                selectedPartX.value = Math.round(p.x);
+                selectedPartX.disabled = !!p.locked;
+            }
+            if (selectedPartY) {
+                selectedPartY.value = Math.round(p.y);
+                selectedPartY.disabled = !!p.locked;
+            }
             if (selectedPartRotationVal) selectedPartRotationVal.textContent = `${Math.round(p.rotation || 0)}°`;
             if (selectedPartLockToggle) selectedPartLockToggle.checked = !!p.locked;
+            if (rotatePartBtn) rotatePartBtn.disabled = !!p.locked;
+            if (toolbarRotateBtn) toolbarRotateBtn.disabled = !!p.locked;
 
             // Highlight rotation button
             const curRot = Math.round(p.rotation || 0) % 360;
             document.querySelectorAll('.rot-quick-btn').forEach(btn => {
                 const deg = parseInt(btn.dataset.deg);
                 btn.classList.toggle('active', deg === curRot);
+                btn.disabled = !!p.locked;
             });
 
             // Mini SVG Preview in Inspector
@@ -317,6 +328,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const sheet = nester.bestResult && nester.bestResult.sheets && nester.bestResult.sheets[currentSheetIndex];
         const p = (sheet && sheet.placements && selectedSheetPlacementIndex >= 0) ? sheet.placements[selectedSheetPlacementIndex] : null;
         if (!p || !p.polygon || p.polygon.length < 3) return;
+        if (p.locked) {
+            if (statusText) statusText.textContent = '🔒 Part is locked on sheet — unlock to rotate.';
+            return;
+        }
 
         const cx = (p.bounds.minX + p.bounds.maxX) / 2;
         const cy = (p.bounds.minY + p.bounds.maxY) / 2;
@@ -355,8 +370,14 @@ document.addEventListener('DOMContentLoaded', () => {
         p.rotation = ((p.rotation || 0) + deltaDeg + 360) % 360;
         p.x = minX;
         p.y = minY;
+        const halfSp = (nester.config.spacing || 0) / 2;
+        p.collisionPolygon = p.polygon;
+        p.offsetPolygon = (halfSp > 0 && GeometryUtil.offsetPolygon)
+            ? (GeometryUtil.offsetPolygon(p.polygon, halfSp)[0] || p.polygon)
+            : p.polygon;
+        p.collisionOffsetPoly = p.offsetPolygon;
 
-        checkPlacementCollision(p, currentSheet);
+        checkPlacementCollision(p, sheet);
         renderInspector();
         draw();
     }
@@ -415,12 +436,16 @@ document.addEventListener('DOMContentLoaded', () => {
             const sheet = nester.bestResult && nester.bestResult.sheets && nester.bestResult.sheets[currentSheetIndex];
             const p = (sheet && sheet.placements && selectedSheetPlacementIndex >= 0) ? sheet.placements[selectedSheetPlacementIndex] : null;
             if (p) {
+                if (p.locked) {
+                    e.target.value = Math.round(p.x);
+                    return;
+                }
                 const dx = newX - p.x;
                 p.x += dx;
                 p.polygon.forEach(pt => pt.x += dx);
                 if (p.polygon.holes) p.polygon.holes.forEach(h => h.forEach(pt => pt.x += dx));
                 if (p.bounds) { p.bounds.minX += dx; p.bounds.maxX += dx; }
-                checkPlacementCollision(p, currentSheet);
+                checkPlacementCollision(p, sheet);
                 draw();
             }
         });
@@ -432,12 +457,16 @@ document.addEventListener('DOMContentLoaded', () => {
             const sheet = nester.bestResult && nester.bestResult.sheets && nester.bestResult.sheets[currentSheetIndex];
             const p = (sheet && sheet.placements && selectedSheetPlacementIndex >= 0) ? sheet.placements[selectedSheetPlacementIndex] : null;
             if (p) {
+                if (p.locked) {
+                    e.target.value = Math.round(p.y);
+                    return;
+                }
                 const dy = newY - p.y;
                 p.y += dy;
                 p.polygon.forEach(pt => pt.y += dy);
                 if (p.polygon.holes) p.polygon.holes.forEach(h => h.forEach(pt => pt.y += dy));
                 if (p.bounds) { p.bounds.minY += dy; p.bounds.maxY += dy; }
-                checkPlacementCollision(p, currentSheet);
+                checkPlacementCollision(p, sheet);
                 draw();
             }
         });
@@ -449,12 +478,26 @@ document.addEventListener('DOMContentLoaded', () => {
             const p = (sheet && sheet.placements && selectedSheetPlacementIndex >= 0) ? sheet.placements[selectedSheetPlacementIndex] : null;
             if (p) {
                 p.locked = e.target.checked;
+                renderInspector();
                 draw();
             }
         });
     }
 
-    // Collision & Boundary Checker
+    // Helper: check if innerPoly sits completely inside any cutout hole of hostPoly
+    function isNestedCleanlyInsideAnyHole(innerPoly, hostPoly) {
+        if (!innerPoly || !hostPoly || !Array.isArray(hostPoly.holes) || hostPoly.holes.length === 0) {
+            return false;
+        }
+        for (let h = 0; h < hostPoly.holes.length; h++) {
+            if (GeometryUtil.isPolygonInsidePolygon(innerPoly, hostPoly.holes[h])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Collision & Boundary Checker (Hole-aware — prevents false positives on parts nested inside cutouts)
     function checkPlacementCollision(p, sheet) {
         const margin = nester.config.margin || 8;
         const sw = nester.config.sheetWidth || 1000;
@@ -462,7 +505,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         let outOfBounds = false;
         if (p.bounds) {
-            if (p.bounds.minX < margin || p.bounds.minY < margin || p.bounds.maxX > sw - margin || p.bounds.maxY > sh - margin) {
+            if (p.bounds.minX < margin - 1e-3 || p.bounds.minY < margin - 1e-3 || p.bounds.maxX > sw - margin + 1e-3 || p.bounds.maxY > sh - margin + 1e-3) {
                 outOfBounds = true;
             }
         }
@@ -478,7 +521,17 @@ document.addEventListener('DOMContentLoaded', () => {
                         continue;
                     }
                 }
-                if (GeometryUtil.intersectPolygons && GeometryUtil.intersectPolygons(p.polygon, other.polygon)) {
+                // Exempt valid Hole-in-Hole placements where one part sits completely inside the other's cutout hole
+                if (
+                    isNestedCleanlyInsideAnyHole(p.polygon, other.polygon) ||
+                    isNestedCleanlyInsideAnyHole(other.polygon, p.polygon)
+                ) {
+                    continue;
+                }
+                const intersects = GeometryUtil.clipperIntersect
+                    ? GeometryUtil.clipperIntersect(p.polygon, other.polygon)
+                    : GeometryUtil.doPolygonsIntersect(p.polygon, other.polygon);
+                if (intersects) {
                     overlaps = true;
                     break;
                 }
@@ -543,6 +596,31 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // Fast <25ms greedy repack preserving locked parts & updating HUD/Devis/Canvas immediately
+    function repackLayoutInstant() {
+        try {
+            const result = nester.packGreedyRespectingLocks
+                ? nester.packGreedyRespectingLocks()
+                : null;
+            updateSheetPagination();
+            if (result) {
+                updateDevis(result);
+                if (hudEfficiency) hudEfficiency.innerHTML = `${result.compactEfficiency}<span>%</span>`;
+                if (hudPlaced) hudPlaced.textContent = `${result.totalPlaced} / ${result.totalItems}`;
+                if (hudSharedCut) hudSharedCut.innerHTML = `${result.sharedCutMm || 0} mm`;
+            } else {
+                updateDevis(null);
+                if (hudEfficiency) hudEfficiency.innerHTML = `0<span>%</span>`;
+                if (hudPlaced) hudPlaced.textContent = '0 / 0';
+                if (hudSharedCut) hudSharedCut.innerHTML = `0 mm`;
+            }
+            renderInspector();
+            draw();
+        } catch (err) {
+            console.warn('Instant repack warning:', err);
+        }
+    }
+
     // Sheet Preset Size Buttons
     document.querySelectorAll('.preset-size-btn').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -554,8 +632,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 nester.setConfig({ sheetWidth: w, sheetHeight: h });
                 document.querySelectorAll('.preset-size-btn').forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
+                repackLayoutInstant();
                 fitToView();
-                updateDevis();
             }
         });
     });
@@ -752,9 +830,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (hitIdx >= 0) {
                 selectedSheetPlacementIndex = hitIdx;
-                isDraggingPart = true;
+                const hitPart = sheet.placements[hitIdx];
+                isDraggingPart = !(hitPart && hitPart.locked);
+                if (hitPart && hitPart.locked && statusText) {
+                    statusText.textContent = '🔒 Part position is locked on sheet';
+                }
                 dragStartSheetPt = { x: sheetPt.x, y: sheetPt.y };
                 hasCollision = false;
+                if (hitPart) checkPlacementCollision(hitPart, sheet);
                 renderInspector();
                 renderPartsList();
                 draw();
@@ -944,7 +1027,7 @@ document.addEventListener('DOMContentLoaded', () => {
             emptyPartsState.style.display = (nester.parts.length === 0) ? 'flex' : 'none';
         }
 
-        // Qty buttons
+        // Qty buttons (immediately sync canvas layout)
         partsListEl.querySelectorAll('.qty-btn').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 e.stopPropagation();
@@ -955,29 +1038,37 @@ document.addEventListener('DOMContentLoaded', () => {
                 } else if (action === 'dec' && nester.parts[idx].quantity > 0) {
                     nester.parts[idx].quantity--;
                 }
+                selectedSheetPlacementIndex = -1;
                 renderPartsList();
+                repackLayoutInstant();
             });
         });
 
-        // Delete buttons
+        // Delete buttons (remove only the deleted part and immediately re-pack remaining parts)
         partsListEl.querySelectorAll('.part-delete-btn').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 const idx = parseInt(btn.dataset.index);
                 if (idx >= 0 && idx < nester.parts.length) {
+                    const removedPart = nester.parts[idx];
                     nester.parts.splice(idx, 1);
                     nester.stopNesting();
-                    nester.bestResult = null;
-                    currentSheetIndex = 0;
+                    // Also remove any locked placements belonging to the deleted design
+                    if (removedPart && nester.bestResult && Array.isArray(nester.bestResult.sheets)) {
+                        nester.bestResult.sheets.forEach(sh => {
+                            if (sh && Array.isArray(sh.placements)) {
+                                sh.placements = sh.placements.filter(
+                                    pl => pl.partId !== removedPart.id && pl.name !== removedPart.name
+                                );
+                            }
+                        });
+                    }
                     selectedSheetPlacementIndex = -1;
-                    updateSheetPagination();
-                    if (hudEfficiency) hudEfficiency.innerHTML = `0<span>%</span>`;
-                    if (hudPlaced) hudPlaced.textContent = '0 / 0';
-                    if (hudSharedCut) hudSharedCut.innerHTML = `0<span>mm</span>`;
-                    updateDevis(null);
-                    renderInspector();
+                    hasCollision = false;
+                    const collisionBadge = document.getElementById('canvasCollisionWarning');
+                    if (collisionBadge) collisionBadge.style.display = 'none';
                     renderPartsList();
-                    draw();
+                    repackLayoutInstant();
                 }
             });
         });
@@ -1211,12 +1302,13 @@ document.addEventListener('DOMContentLoaded', () => {
             totalPlacedArea,
             totalPartsCount,
             totalPerimeterMm,
-            sharedCutMm
+            sharedCutMm,
+            currency: activeCurrency
         });
 
-        if (devisSavingsPill) devisSavingsPill.textContent = `Saved: ${quote.savedMoneyMAD} MAD`;
-        if (devisTotalMAD) devisTotalMAD.innerHTML = `${quote.totalCostMAD} <span style="font-size: 12px; font-weight: 500;">DH</span>`;
-        if (devisUnitPart) devisUnitPart.textContent = `${quote.unitPricePerPart} MAD / part`;
+        if (devisSavingsPill) devisSavingsPill.textContent = `Saved: ${quote.formattedSaved}`;
+        if (devisTotalMAD) devisTotalMAD.textContent = quote.formattedTotal;
+        if (devisUnitPart) devisUnitPart.textContent = `${quote.formattedUnit} / part`;
     }
 
     // Real-time Progress Callback
@@ -1250,16 +1342,16 @@ document.addEventListener('DOMContentLoaded', () => {
     if (sheetWidthInput) {
         sheetWidthInput.addEventListener('change', (e) => {
             nester.setConfig({ sheetWidth: parseInt(e.target.value) || 1000 });
+            repackLayoutInstant();
             fitToView();
-            updateDevis();
         });
     }
 
     if (sheetHeightInput) {
         sheetHeightInput.addEventListener('change', (e) => {
             nester.setConfig({ sheetHeight: parseInt(e.target.value) || 600 });
+            repackLayoutInstant();
             fitToView();
-            updateDevis();
         });
     }
 
@@ -1378,7 +1470,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Export SVG
+    // Export Hairline Production SVG
     exportBtn.addEventListener('click', () => {
         if (!nester.bestResult || !nester.bestResult.sheets || nester.bestResult.sheets.length === 0) {
             alert('Please run nesting before exporting.');
@@ -1398,6 +1490,29 @@ document.addEventListener('DOMContentLoaded', () => {
         a.click();
         URL.revokeObjectURL(url);
     });
+
+    // Export Full Nested Sheet as AutoCAD/Ruida DXF (1:1 mm)
+    if (exportDxfBtn) {
+        exportDxfBtn.addEventListener('click', () => {
+            if (!nester.bestResult || !nester.bestResult.sheets || nester.bestResult.sheets.length === 0) {
+                alert('Please run nesting before exporting.');
+                return;
+            }
+            const sheetIdx = Math.min(currentSheetIndex, nester.bestResult.sheets.length - 1);
+            const dxfContent = nester.exportDXF ? nester.exportDXF(sheetIdx) : null;
+            if (!dxfContent) {
+                alert('Please run nesting before exporting.');
+                return;
+            }
+            const blob = new Blob([dxfContent], { type: 'application/dxf' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `0machine_nest_sheet${sheetIdx + 1}_${Date.now()}.dxf`;
+            a.click();
+            URL.revokeObjectURL(url);
+        });
+    }
 
     // SVG Drag & Drop File Upload
     const dropzone = document.getElementById('dropzone');
@@ -1468,6 +1583,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         renderPartsList();
+        repackLayoutInstant();
         fitToView();
     }
 
@@ -1519,6 +1635,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                     if (added > 0) {
                         renderPartsList();
+                        repackLayoutInstant();
                         fitToView();
                         return;
                     }
@@ -1566,6 +1683,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (added > 0) {
             renderPartsList();
+            repackLayoutInstant();
             fitToView();
         } else {
             alert('No valid 2D shapes found in this SVG.');
@@ -1612,6 +1730,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const laserAiEngine = new LaserAiEngine();
     let currentLaserPart = null;
     let currentUploadedImage = null;
+    let currentActivePreset = 'eagle';
     let activeAiMode = 'standard';
 
     const laserAiModal = document.getElementById('laserAiModal');
@@ -1687,12 +1806,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const exportLaserSvgBtn = document.getElementById('exportLaserSvgBtn');
     const exportLaserDxfBtn = document.getElementById('exportLaserDxfBtn');
 
-    // Open/Close Modal
+    // Open/Close Modal (Loads instant free CAD preset on first open — NEVER burns paid AI credits on open!)
     function openLaserAiModal() {
         if (!laserAiModal) return;
         laserAiModal.classList.add('active');
         if (!currentLaserPart) {
-            triggerAiGeneration();
+            currentActivePreset = 'eagle';
+            triggerAiGeneration({ preset: 'eagle' });
         } else {
             renderStudioPreview(currentLaserPart);
         }
@@ -1720,7 +1840,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (urlParams.get('tool') === 'laserai' || urlParams.get('modal') === 'ai') {
             if (laserAiModal) {
                 laserAiModal.classList.add('standalone-mode');
-                laserAiModal.classList.add('active');
+                openLaserAiModal();
             }
         }
     } catch (e) {
@@ -1757,20 +1877,26 @@ document.addEventListener('DOMContentLoaded', () => {
         aiTraceSection.style.display = 'flex';
     });
 
-    // Laser Mode Selection
+    // Laser Mode Selection (Re-renders local image trace or free offline preset; NEVER auto-bills paid AI endpoint)
     document.querySelectorAll('.mode-card').forEach(card => {
         card.addEventListener('click', () => {
             document.querySelectorAll('.mode-card').forEach(c => c.classList.remove('active'));
             card.classList.add('active');
             activeAiMode = card.getAttribute('data-mode') || 'standard';
-            triggerAiGeneration();
+            if (currentUploadedImage) {
+                triggerImageTrace();
+            } else if (currentActivePreset) {
+                triggerAiGeneration({ preset: currentActivePreset });
+            }
         });
     });
 
-    // Preset Pills
+    // Preset Pills (Free instant offline parametric CAD presets — 0 credits)
     document.querySelectorAll('.preset-pill').forEach(pill => {
         pill.addEventListener('click', () => {
             const preset = pill.getAttribute('data-preset');
+            currentActivePreset = preset || 'eagle';
+            currentUploadedImage = null;
             if (preset === 'eagle') {
                 aiPromptInput.value = 'Imperial eagle woodcut emblem';
                 setMode('standard');
@@ -1807,8 +1933,10 @@ document.addEventListener('DOMContentLoaded', () => {
         targetSizeVal.textContent = `${targetSizeSlider.value} mm`;
     });
     targetSizeSlider.addEventListener('change', () => {
-        if (currentLaserPart) {
-            triggerAiGeneration();
+        if (currentUploadedImage) {
+            triggerImageTrace();
+        } else if (currentActivePreset) {
+            triggerAiGeneration({ preset: currentActivePreset });
         }
     });
 
@@ -1851,6 +1979,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function handleTracerImage(file) {
         currentUploadedImage = file;
+        currentActivePreset = null;
         triggerImageTrace();
     }
 
@@ -1880,7 +2009,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (retryAiBtn) {
         retryAiBtn.addEventListener('click', () => {
             hideStudioError();
-            triggerAiGeneration();
+            triggerAiGeneration({ preset: currentActivePreset || null });
         });
     }
 
@@ -1934,7 +2063,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (generateLaserBtn) {
-        generateLaserBtn.addEventListener('click', () => triggerAiGeneration());
+        generateLaserBtn.addEventListener('click', () => {
+            currentActivePreset = null;
+            currentUploadedImage = null;
+            triggerAiGeneration({ preset: null });
+        });
     }
 
     function showStudioLoading(text) {
@@ -2141,7 +2274,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (statScoreLength) statScoreLength.textContent = `${part.stats.scoreLengthMm || 0} mm`;
         if (statContours) statContours.textContent = `${part.stats.closedContours || 1} Closed Loop${(part.stats.closedContours || 1) === 1 ? '' : 's'}`;
         if (statHoles) statHoles.textContent = `${part.stats.holesCount || 0} Cutout${(part.stats.holesCount || 0) === 1 ? '' : 's'}`;
-        if (statCost) statCost.textContent = `${part.stats.estCostMad || 0} MAD`;
+        if (statCost) {
+            const rawMad = Number(part.stats.estCostMad) || 0;
+            statCost.textContent = costCalc.formatMoney(rawMad * 0.10, 'USD');
+        }
     }
 
     // Add to Active Nesting Inventory & Auto-Pack
