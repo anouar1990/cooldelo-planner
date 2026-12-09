@@ -17,6 +17,8 @@ export interface Design {
     updated_at: string;
 }
 
+export const DESIGN_SEARCH_DEBOUNCE_MS = 300;
+
 export function isFreeSampleDesign(design?: Design | null): boolean {
     if (!design) return false;
     if ((design as any).is_premium === false) return true;
@@ -36,6 +38,7 @@ interface DesignLibraryState {
     
     // Actions
     setSearchQuery: (query: string) => void;
+    cancelPendingSearch: () => void;
     setSelectedCategory: (category: string | null) => void;
     setSelectedFileType: (type: string | null) => void;
     setSortBy: (sort: 'newest' | 'downloads' | 'alphabetical') => void;
@@ -44,6 +47,16 @@ interface DesignLibraryState {
 }
 
 const ITEMS_PER_PAGE = 50;
+
+let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+let latestFetchSeq = 0;
+
+function clearSearchDebounceTimer() {
+    if (searchDebounceTimer !== null) {
+        clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = null;
+    }
+}
 
 export const useDesignLibrary = create<DesignLibraryState>((set, get) => ({
     designs: [],
@@ -57,54 +70,75 @@ export const useDesignLibrary = create<DesignLibraryState>((set, get) => ({
     sortBy: 'newest',
 
     setSearchQuery: (query) => {
+        clearSearchDebounceTimer();
         set({ searchQuery: query, page: 0, hasMore: true });
-        get().fetchDesigns(true);
+        searchDebounceTimer = setTimeout(() => {
+            searchDebounceTimer = null;
+            get().fetchDesigns(true);
+        }, DESIGN_SEARCH_DEBOUNCE_MS);
+    },
+
+    cancelPendingSearch: () => {
+        clearSearchDebounceTimer();
     },
     
     setSelectedCategory: (category) => {
+        clearSearchDebounceTimer();
         set({ selectedCategory: category, page: 0, hasMore: true });
         get().fetchDesigns(true);
     },
     
     setSelectedFileType: (type) => {
+        clearSearchDebounceTimer();
         set({ selectedFileType: type, page: 0, hasMore: true });
         get().fetchDesigns(true);
     },
     
     setSortBy: (sort) => {
+        clearSearchDebounceTimer();
         set({ sortBy: sort, page: 0, hasMore: true });
         get().fetchDesigns(true);
     },
 
     fetchDesigns: async (reset = false) => {
         const state = get();
-        if (state.loading || (!reset && !state.hasMore)) return;
+        // Only guard incremental "Load More" calls; reset=true supersedes any older in-flight query
+        if (!reset && (state.loading || !state.hasMore)) return;
+
+        const requestSeq = ++latestFetchSeq;
+        const querySnapshot = {
+            searchQuery: state.searchQuery.trim(),
+            selectedCategory: state.selectedCategory,
+            selectedFileType: state.selectedFileType,
+            sortBy: state.sortBy,
+            currentPage: reset ? 0 : state.page,
+        };
 
         set({ loading: true, error: null });
 
         try {
-            const currentPage = reset ? 0 : state.page;
-            const start = currentPage * ITEMS_PER_PAGE;
+            const start = querySnapshot.currentPage * ITEMS_PER_PAGE;
             const end = start + ITEMS_PER_PAGE - 1;
 
             let query = supabase.from('designs').select('*', { count: 'exact' });
 
             // Apply filters
-            if (state.searchQuery) {
-                // Search title or tags (assuming GIN index on tags)
-                query = query.or(`title.ilike.%${state.searchQuery}%,tags.cs.{${state.searchQuery}}`);
+            if (querySnapshot.searchQuery) {
+                query = query.or(
+                    `title.ilike.%${querySnapshot.searchQuery}%,tags.cs.{${querySnapshot.searchQuery}}`
+                );
             }
-            if (state.selectedCategory === '__free__') {
+            if (querySnapshot.selectedCategory === '__free__') {
                 query = query.contains('tags', ['free']);
-            } else if (state.selectedCategory) {
-                query = query.eq('category', state.selectedCategory);
+            } else if (querySnapshot.selectedCategory) {
+                query = query.eq('category', querySnapshot.selectedCategory);
             }
-            if (state.selectedFileType) {
-                query = query.eq('file_type', state.selectedFileType);
+            if (querySnapshot.selectedFileType) {
+                query = query.eq('file_type', querySnapshot.selectedFileType);
             }
 
             // Apply sorting
-            switch (state.sortBy) {
+            switch (querySnapshot.sortBy) {
                 case 'newest':
                     query = query.order('created_at', { ascending: false });
                     break;
@@ -122,17 +156,27 @@ export const useDesignLibrary = create<DesignLibraryState>((set, get) => ({
             const { data, error, count } = await query;
 
             if (error) throw error;
+            if (requestSeq !== latestFetchSeq) return;
 
             let fetchedDesigns = (data as Design[]) || [];
-            const hasMore = count !== null ? start + fetchedDesigns.length < count : fetchedDesigns.length === ITEMS_PER_PAGE;
+            const hasMore =
+                count !== null
+                    ? start + fetchedDesigns.length < count
+                    : fetchedDesigns.length === ITEMS_PER_PAGE;
 
             // Pin Free Sample packs to the top row on initial browse so Free users discover them immediately
-            if (reset && !state.selectedCategory && !state.searchQuery && !state.selectedFileType) {
+            if (
+                reset &&
+                !querySnapshot.selectedCategory &&
+                !querySnapshot.searchQuery &&
+                !querySnapshot.selectedFileType
+            ) {
                 const { data: freeRows } = await supabase
                     .from('designs')
                     .select('*')
                     .contains('tags', ['free'])
                     .limit(10);
+                if (requestSeq !== latestFetchSeq) return;
                 if (Array.isArray(freeRows) && freeRows.length > 0) {
                     const freeIds = new Set(freeRows.map((f) => f.id));
                     fetchedDesigns = [
@@ -144,11 +188,12 @@ export const useDesignLibrary = create<DesignLibraryState>((set, get) => ({
 
             set((prev) => ({
                 designs: reset ? fetchedDesigns : [...prev.designs, ...fetchedDesigns],
-                page: currentPage + 1,
+                page: querySnapshot.currentPage + 1,
                 hasMore,
                 loading: false,
             }));
         } catch (err: any) {
+            if (requestSeq !== latestFetchSeq) return;
             console.error('Error fetching designs:', err);
             set({ error: err.message, loading: false });
         }

@@ -60,7 +60,7 @@ export default function DesignLibraryScreen() {
     const { 
         designs, loading, hasMore, searchQuery, 
         selectedCategory, selectedFileType,
-        setSearchQuery, setSelectedCategory, setSelectedFileType, 
+        setSearchQuery, cancelPendingSearch, setSelectedCategory, setSelectedFileType, 
         fetchDesigns 
     } = useDesignLibrary();
 
@@ -77,6 +77,9 @@ export default function DesignLibraryScreen() {
     useEffect(() => {
         fetchDesigns(true);
         trackEvent('pro_feature_viewed', { feature: 'design_library' });
+        return () => {
+            cancelPendingSearch();
+        };
     }, []);
 
     const toggleFavorite = (id: string) => {

@@ -31,8 +31,8 @@ import DesignLibraryScreen from './src/screens/DesignLibraryScreen';
 import AdminUploadScreen from './src/screens/AdminUploadScreen';
 import ClientsScreen from './src/screens/ClientsScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
-import { useAuth } from './src/hooks/useAuth';
-import { useSubscription } from './src/hooks/useSubscription';
+import { AuthProvider, useAuth } from './src/hooks/useAuth';
+import { SubscriptionProvider } from './src/hooks/useSubscription';
 import { ResponsiveTabBar } from './src/components/ResponsiveTabBar';
 import { LaserExpertBubble } from './src/components/LaserExpertBubble';
 import { ThemeProvider } from './src/context/ThemeContext';
@@ -129,9 +129,8 @@ function MainAppContent() {
   );
 }
 
-export default function App() {
+function AppShell() {
   const { session, loading } = useAuth();
-  const { isPro } = useSubscription();
   const { width } = useWindowDimensions();
   const isDesktop = width > 768;
   const navigationRef = useRef<any>(null);
@@ -206,6 +205,16 @@ export default function App() {
         </WorkshopProvider>
       </ThemeProvider>
     </LanguageProvider>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <SubscriptionProvider>
+        <AppShell />
+      </SubscriptionProvider>
+    </AuthProvider>
   );
 }
 

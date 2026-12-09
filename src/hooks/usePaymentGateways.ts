@@ -23,8 +23,11 @@ const DEFAULT_STRIPE_GATEWAY: PublicPaymentGateway = {
   supports_ai_credits: true,
 };
 
+const CLIENT_CACHE_TTL_MS = 60_000;
+
 let cachedGateways: PublicPaymentGateway[] | null = null;
 let cachedAtMs = 0;
+let inflightGatewaysPromise: Promise<PublicPaymentGateway[] | null> | null = null;
 
 export function getBillingApiBaseUrl(): string {
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
@@ -42,6 +45,30 @@ export function getBillingApiBaseUrl(): string {
   return 'https://www.0machine.com';
 }
 
+function fetchPublicGatewaysCoalesced(): Promise<PublicPaymentGateway[] | null> {
+  if (inflightGatewaysPromise) {
+    return inflightGatewaysPromise;
+  }
+
+  const url = `${getBillingApiBaseUrl()}/api/payment-gateways`;
+  inflightGatewaysPromise = fetch(url)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((json) => {
+      if (Array.isArray(json?.gateways) && json.gateways.length > 0) {
+        cachedGateways = json.gateways;
+        cachedAtMs = Date.now();
+        return json.gateways as PublicPaymentGateway[];
+      }
+      return null;
+    })
+    .catch(() => null)
+    .finally(() => {
+      inflightGatewaysPromise = null;
+    });
+
+  return inflightGatewaysPromise;
+}
+
 export function usePaymentGateways() {
   const [gateways, setGateways] = useState<PublicPaymentGateway[]>(
     cachedGateways || [DEFAULT_STRIPE_GATEWAY]
@@ -54,30 +81,18 @@ export function usePaymentGateways() {
   useEffect(() => {
     let mounted = true;
     const now = Date.now();
-    if (cachedGateways && now - cachedAtMs < 60_000) {
+    if (cachedGateways && now - cachedAtMs < CLIENT_CACHE_TTL_MS) {
       return;
     }
 
     setLoadingGateways(true);
-    const url = `${getBillingApiBaseUrl()}/api/payment-gateways`;
-
-    fetch(url)
-      .then((r) => r.json())
-      .then((json) => {
-        if (!mounted) return;
-        if (Array.isArray(json?.gateways) && json.gateways.length > 0) {
-          cachedGateways = json.gateways;
-          cachedAtMs = Date.now();
-          setGateways(json.gateways);
-          setSelectedGateway((prev) =>
-            json.gateways.some((g: PublicPaymentGateway) => g.id === prev)
-              ? prev
-              : json.gateways[0].id
-          );
-        }
-      })
-      .catch(() => {
-        // Fallback cleanly to Stripe
+    fetchPublicGatewaysCoalesced()
+      .then((list) => {
+        if (!mounted || !list) return;
+        setGateways(list);
+        setSelectedGateway((prev) =>
+          list.some((g: PublicPaymentGateway) => g.id === prev) ? prev : list[0].id
+        );
       })
       .finally(() => {
         if (mounted) setLoadingGateways(false);
