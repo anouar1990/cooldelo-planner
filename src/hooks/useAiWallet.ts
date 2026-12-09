@@ -154,7 +154,23 @@ export function useAiWallet() {
 
     try {
       setRechargeLoading(true);
-      trackEvent('ai_wallet_recharge_click', { packageId, userId: user.id, provider });
+      const selectedPkg =
+        AI_RECHARGE_PACKAGES.find((p) => p.id === packageId) || AI_RECHARGE_PACKAGES[1];
+      trackEvent('ai_wallet_recharge_click', {
+        packageId,
+        credits: selectedPkg.credits,
+        userId: user.id,
+        provider,
+      });
+      trackEvent('checkout_started', {
+        content_type: 'ai_credits',
+        packageId,
+        credits: selectedPkg.credits,
+        provider,
+        value: selectedPkg.amount,
+        amount: selectedPkg.amount,
+        currency: 'USD',
+      });
 
       const apiUrl = `${getBillingApiBaseUrl()}/api/checkout-session`;
 

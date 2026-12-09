@@ -1,6 +1,6 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
-import { trackPageView } from './src/lib/analytics';
+import { captureUTMs, trackEvent, trackPageView } from './src/lib/analytics';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar, View, StyleSheet, ActivityIndicator, Text, useWindowDimensions, Platform } from 'react-native';
@@ -32,7 +32,8 @@ import AdminUploadScreen from './src/screens/AdminUploadScreen';
 import ClientsScreen from './src/screens/ClientsScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import { AuthProvider, useAuth } from './src/hooks/useAuth';
-import { SubscriptionProvider } from './src/hooks/useSubscription';
+import { SubscriptionProvider, useSubscription } from './src/hooks/useSubscription';
+import { getBillingApiBaseUrl } from './src/hooks/usePaymentGateways';
 import { ResponsiveTabBar } from './src/components/ResponsiveTabBar';
 import { LaserExpertBubble } from './src/components/LaserExpertBubble';
 import { ThemeProvider } from './src/context/ThemeContext';
@@ -131,10 +132,112 @@ function MainAppContent() {
 
 function AppShell() {
   const { session, loading } = useAuth();
+  const { refetch: refreshSubscription } = useSubscription();
   const { width } = useWindowDimensions();
   const isDesktop = width > 768;
   const navigationRef = useRef<any>(null);
   const routeNameRef = useRef<string | undefined>(undefined);
+  const verifiedCheckoutSessionRef = useRef<string | null>(null);
+
+  // Capture ad attribution params (UTMs, fbclid, gclid) & verify post-Stripe Purchase conversions on return
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    captureUTMs();
+
+    const params = new URLSearchParams(window.location.search);
+    const csId = (params.get('session_id') || '').trim();
+    if (!csId || !/^cs_(?:test|live)_[A-Za-z0-9_]+$/.test(csId)) return;
+    if (verifiedCheckoutSessionRef.current === csId) return;
+    verifiedCheckoutSessionRef.current = csId;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const apiBase = getBillingApiBaseUrl();
+        for (let attempt = 0; attempt < 6 && !cancelled; attempt += 1) {
+          const res = await fetch(
+            `${apiBase}/api/verify-session?session_id=${encodeURIComponent(csId)}&purpose=conversion`
+          );
+          const data = await res.json().catch(() => null);
+
+          if (data?.isAiRecharge && data?.paid) {
+            const txId = data.transactionId || csId;
+            const amountUsd = typeof data.amountUsd === 'number' ? data.amountUsd : 10;
+            await trackEvent(
+              'ai_credits_purchased',
+              {
+                packageId: data.packageId || 'pack_100',
+                credits: data.credits || 100,
+                amount: amountUsd,
+                value: amountUsd,
+                currency: data.currency || 'USD',
+                transaction_id: txId,
+              },
+              `purchase_${txId}`
+            );
+            break;
+          }
+
+          if (data?.isPro) {
+            const txId = data.transactionId || csId;
+            const amountUsd = typeof data.amountUsd === 'number' ? data.amountUsd : 19;
+            await refreshSubscription();
+
+            if (data.isTrial || amountUsd === 0) {
+              await trackEvent(
+                'trial_started',
+                {
+                  plan: data.plan || 'pro',
+                  billing_cycle: data.cycle || 'monthly',
+                  value: 0,
+                  currency: data.currency || 'USD',
+                  transaction_id: txId,
+                },
+                `trial_${txId}`
+              );
+            } else {
+              await trackEvent(
+                'subscription_paid',
+                {
+                  plan: data.plan || 'pro',
+                  billing_cycle: data.cycle || 'monthly',
+                  amount: amountUsd,
+                  value: amountUsd,
+                  currency: data.currency || 'USD',
+                  transaction_id: txId,
+                },
+                `purchase_${txId}`
+              );
+            }
+            break;
+          }
+
+          await new Promise((r) => setTimeout(r, 2000));
+        }
+
+        // Clean post-checkout query params so refreshing dashboard does not re-poll
+        if (!cancelled && typeof window !== 'undefined' && window.history?.replaceState) {
+          const cleanUrl = new URL(window.location.href);
+          ['session_id', 'ai_recharge', 'credits', 'plan', 'provider'].forEach((k) =>
+            cleanUrl.searchParams.delete(k)
+          );
+          const nextPath =
+            cleanUrl.pathname === '/success' ? '/' : cleanUrl.pathname;
+          window.history.replaceState(
+            {},
+            document.title,
+            `${nextPath}${cleanUrl.search}${cleanUrl.hash}`
+          );
+        }
+      } catch (err) {
+        console.warn('[PostCheckoutConversion] Verification warning:', err);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshSubscription]);
 
   if (loading) {
     return (

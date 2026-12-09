@@ -250,7 +250,22 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
     ) => {
       try {
         setCheckoutLoading(true);
-        trackEvent('checkout_initiated', { plan: targetPlan, cycle, provider });
+        const expectedValue =
+          targetPlan === 'starter'
+            ? cycle === 'annual'
+              ? 79
+              : 9
+            : cycle === 'annual'
+            ? 149
+            : 19;
+        trackEvent('checkout_started', {
+          plan: targetPlan,
+          cycle,
+          provider,
+          value: expectedValue,
+          amount: expectedValue,
+          currency: 'USD',
+        });
 
         let fallbackBaseUrl = STRIPE_PAYMENT_LINKS.STARTER_MONTHLY;
         let priceId = STRIPE_PRICES.STARTER_MONTHLY;

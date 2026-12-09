@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { trackEvent } from '../lib/analytics';
 
 export interface AuthContextValue {
     session: Session | null;
@@ -105,6 +106,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setUser((prev) => (isSameUserSnapshot(prev, currentUser) ? prev : currentUser));
             if (currentUser) {
                 ensureUserProfileOnce(currentUser);
+
+                // Fire CompleteRegistration once for freshly created accounts (covers Google OAuth & email signups)
+                if (currentUser.created_at) {
+                    const createdMs = Date.parse(currentUser.created_at);
+                    if (Number.isFinite(createdMs) && Date.now() - createdMs <= 5 * 60 * 1000) {
+                        const authProvider =
+                            currentUser.app_metadata?.provider ||
+                            currentUser.identities?.[0]?.provider ||
+                            'email';
+                        trackEvent(
+                            'signup_completed',
+                            { method: authProvider, user_id: currentUser.id },
+                            `signup_completed_${currentUser.id}`
+                        );
+                    }
+                }
             }
             setLoading(false);
         },
@@ -256,6 +273,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }, []);
 
     const signInWithGoogle = useCallback(async () => {
+        trackEvent('signup_started', { method: 'google', source: 'app_oauth' });
         const origin =
             typeof window !== 'undefined' ? window.location.origin : 'https://app.0machine.com';
         const { error } = await supabase.auth.signInWithOAuth({

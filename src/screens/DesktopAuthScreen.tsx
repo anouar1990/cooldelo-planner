@@ -73,7 +73,12 @@ export default function DesktopAuthScreen() {
                         setEmailError(error.message || 'Signup failed. Please try again.');
                     }
                 } else {
-                    trackEvent('signup_completed', { method: 'email' });
+                    const createdUserId = data?.user?.id || data?.session?.user?.id;
+                    trackEvent(
+                        'signup_completed',
+                        { method: 'email', user_id: createdUserId || undefined },
+                        createdUserId ? `signup_completed_${createdUserId}` : undefined
+                    );
                     setPendingSessionData(data);
                     setShowTransition(true);
                 }
