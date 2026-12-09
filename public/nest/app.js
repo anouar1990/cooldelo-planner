@@ -2243,30 +2243,48 @@ document.addEventListener('DOMContentLoaded', () => {
     const confirmRechargeBtn = document.getElementById('confirmRechargeBtn');
     let selectedRechargePack = 'pack_300';
 
-    function getLoggedUserId() {
+    function getLoggedSessionInfo() {
         try {
             const sbKey = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
             if (sbKey) {
                 const parsed = JSON.parse(localStorage.getItem(sbKey) || '{}');
-                return parsed?.user?.id || null;
+                const userObj = parsed?.user || parsed?.currentSession?.user || null;
+                const accessToken = parsed?.access_token || parsed?.currentSession?.access_token || null;
+                return {
+                    userId: userObj?.id || null,
+                    userEmail: userObj?.email || null,
+                    accessToken
+                };
             }
         } catch (_) {}
-        return null;
+        return { userId: null, userEmail: null, accessToken: null };
+    }
+
+    function resolveBillingApiBase() {
+        const host = window.location.hostname;
+        if (host === 'localhost' || host === '127.0.0.1') {
+            return window.location.port === '3000' ? '' : 'http://localhost:3000';
+        }
+        if (host === 'www.0machine.com') {
+            return '';
+        }
+        return 'https://www.0machine.com';
     }
 
     async function fetchAiWalletBalance() {
-        const userId = getLoggedUserId();
-        if (!userId) {
-            if (aiWalletBalanceText) aiWalletBalanceText.textContent = '1 (Trial)';
+        const { userId, accessToken } = getLoggedSessionInfo();
+        if (!userId || !accessToken) {
+            if (aiWalletBalanceText) aiWalletBalanceText.textContent = '0';
             return;
         }
 
         try {
-            let apiUrl = '/api/ai-wallet?userId=' + encodeURIComponent(userId);
-            if (window.location.port === '8081') {
-                apiUrl = 'http://localhost:3000/api/ai-wallet?userId=' + encodeURIComponent(userId);
-            }
-            const res = await fetch(apiUrl);
+            const apiUrl = `${resolveBillingApiBase()}/api/ai-wallet`;
+            const res = await fetch(apiUrl, {
+                headers: {
+                    'Authorization': `Bearer ${accessToken}`
+                }
+            });
             if (res.ok) {
                 const data = await res.json();
                 const bal = data.wallet?.balance ?? 0;
@@ -2308,11 +2326,8 @@ document.addEventListener('DOMContentLoaded', () => {
             confirmRechargeBtn.disabled = true;
             confirmRechargeBtn.textContent = 'Initializing Stripe Checkout...';
             try {
-                const userId = getLoggedUserId();
-                let apiUrl = '/api/checkout-session';
-                if (window.location.port === '8081') {
-                    apiUrl = 'http://localhost:3000/api/checkout-session';
-                }
+                const { userId, userEmail } = getLoggedSessionInfo();
+                const apiUrl = `${resolveBillingApiBase()}/api/checkout-session`;
                 const res = await fetch(apiUrl, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -2321,6 +2336,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         mode: 'payment',
                         packageId: selectedRechargePack,
                         userId: userId || undefined,
+                        userEmail: userEmail || undefined,
                         redirectOrigin: window.location.origin
                     })
                 });

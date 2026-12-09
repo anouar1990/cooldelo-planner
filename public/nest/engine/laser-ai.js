@@ -168,56 +168,101 @@
             let responseImageUrl = null;
             let responseModel = null;
 
-            // Step 1: Call 0Machine Cloud CAM Vector API
-            try {
-                // Determine API endpoint based on host
-                let apiUrl = '/api/generate-svg';
-                if (typeof window !== 'undefined') {
-                    const host = window.location.hostname;
-                    if (host === 'localhost' || host === '127.0.0.1') {
-                        apiUrl = 'http://localhost:3000/api/generate-svg';
-                    } else if (host.endsWith('0machine.com')) {
-                        apiUrl = 'https://0machine.com/api/generate-svg';
-                    }
-                }
+            // Step 1: Call 0Machine Cloud CAM Vector API (Gate 1 Idempotent + Authenticated)
+            const mappedMode = mode === 'connected-stencil' ? 'stencil' :
+                               mode === 'keychain-medallion' ? 'keychain' :
+                               mode === 'layered-scene' ? 'layered' : 'cut-engrave';
 
-                // Extract authenticated user ID if present in storage
-                let userId = null;
+            const resolveCloudApiBase = () => {
+                if (typeof window === 'undefined') return 'https://www.0machine.com';
+                const host = window.location.hostname;
+                if (host === 'localhost' || host === '127.0.0.1') {
+                    return window.location.port === '3000' ? '' : 'http://localhost:3000';
+                }
+                if (host === 'www.0machine.com') {
+                    return '';
+                }
+                // Always target canonical www.0machine.com directly so CORS preflight OPTIONS never hits a 307 redirect
+                return 'https://www.0machine.com';
+            };
+
+            const extractSupabaseAccessToken = () => {
                 try {
                     const sbKey = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
                     if (sbKey) {
                         const parsed = JSON.parse(localStorage.getItem(sbKey) || '{}');
-                        userId = parsed?.user?.id || null;
+                        return parsed?.access_token || parsed?.currentSession?.access_token || null;
                     }
                 } catch (_) {}
+                return null;
+            };
 
-                const mappedMode = mode === 'connected-stencil' ? 'stencil' :
-                                   mode === 'keychain-medallion' ? 'keychain' :
-                                   mode === 'layered-scene' ? 'layered' : 'cut-engrave';
+            const idemStorageKey = `0machine_ai_idem_v2_${mappedMode}_${targetWidth}_${cleanPrompt.toLowerCase().slice(0, 120)}`;
+            const getOrCreateIdempotencyKey = () => {
+                if (options.idempotencyKey) return options.idempotencyKey;
+                try {
+                    const existing = sessionStorage.getItem(idemStorageKey);
+                    if (existing && /^[A-Za-z0-9._:-]{8,128}$/.test(existing)) {
+                        return existing;
+                    }
+                    const rand = (typeof crypto !== 'undefined' && crypto.randomUUID)
+                        ? crypto.randomUUID()
+                        : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+                    const created = `idem_${rand}`;
+                    sessionStorage.setItem(idemStorageKey, created);
+                    return created;
+                } catch (_) {
+                    return `idem_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+                }
+            };
+            const clearIdempotencyKey = () => {
+                try {
+                    sessionStorage.removeItem(idemStorageKey);
+                } catch (_) {}
+            };
+
+            try {
+                const apiBase = resolveCloudApiBase();
+                const apiUrl = `${apiBase}/api/generate-svg`;
+                const accessToken = extractSupabaseAccessToken();
+                const idempotencyKey = getOrCreateIdempotencyKey();
+
+                const headers = {
+                    'Content-Type': 'application/json',
+                    'Idempotency-Key': idempotencyKey
+                };
+                if (accessToken) {
+                    headers['Authorization'] = `Bearer ${accessToken}`;
+                }
 
                 const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 40000); // 40s resilient timeout
+                const timeoutId = setTimeout(() => controller.abort(), 50000);
 
-                const res = await fetch(apiUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        prompt: cleanPrompt,
-                        mode: mappedMode,
-                        targetWidthMm: targetWidth,
-                        userId: userId || undefined
-                    }),
-                    signal: controller.signal
-                });
-                clearTimeout(timeoutId);
+                let res;
+                try {
+                    res = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers,
+                        body: JSON.stringify({
+                            prompt: cleanPrompt,
+                            mode: mappedMode,
+                            targetWidthMm: targetWidth,
+                            idempotencyKey
+                        }),
+                        signal: controller.signal
+                    });
+                } finally {
+                    clearTimeout(timeoutId);
+                }
 
                 if (res.ok) {
                     const data = await res.json();
+                    clearIdempotencyKey();
                     if (data && data.success && data.svg) {
                         directSvg = data.svg;
                         responseImageUrl = data.imageUrl || null;
                         responseModel = data.model || null;
-                        console.log("[LaserAI] Successfully generated vector SVG from 0Machine Cloud CAM Engine (" + (responseModel || "0machine LaserAI") + ")! Remaining credits:", data.remainingCredits);
+                        console.log("[LaserAI] Generated vector SVG (" + (responseModel || "0machine LaserAI") + ", cached=" + Boolean(data.cached) + "). Remaining credits:", data.remainingCredits);
                         if (typeof window !== 'undefined' && data.remainingCredits !== undefined) {
                             window.dispatchEvent(new CustomEvent('ai-credits-updated', { detail: { remainingCredits: data.remainingCredits } }));
                         }
@@ -227,15 +272,53 @@
                 } else {
                     const errData = await res.json().catch(() => ({}));
                     apiErrorMsg = errData.error || `CAM API returned HTTP ${res.status}`;
-                    console.warn("[LaserAI] Cloud CAM API returned status:", res.status, apiErrorMsg);
+                    console.warn("[LaserAI] Cloud CAM API returned status:", res.status, errData.code || '', apiErrorMsg);
+
+                    // Gate 1: If generation is already in-flight under this idempotency key, poll read-only status without re-calling provider
+                    if (res.status === 409 && errData.code === 'GENERATION_IN_PROGRESS' && errData.referenceId && accessToken) {
+                        for (let poll = 0; poll < 8; poll++) {
+                            await new Promise(r => setTimeout(r, 2000));
+                            const pollRes = await fetch(
+                                `${apiBase}/api/ai-wallet?referenceId=${encodeURIComponent(errData.referenceId)}`,
+                                { headers: { 'Authorization': `Bearer ${accessToken}` } }
+                            ).catch(() => null);
+                            if (!pollRes || !pollRes.ok) continue;
+                            const pollJson = await pollRes.json().catch(() => null);
+                            const gen = pollJson?.generation;
+                            if (gen?.status === 'completed' && gen.result_svg) {
+                                clearIdempotencyKey();
+                                directSvg = gen.result_svg;
+                                responseImageUrl = gen.result_image_url || null;
+                                responseModel = '0machine-laserai-v2.0';
+                                apiErrorMsg = null;
+                                if (typeof window !== 'undefined' && pollJson.wallet?.balance !== undefined) {
+                                    window.dispatchEvent(new CustomEvent('ai-credits-updated', { detail: { remainingCredits: pollJson.wallet.balance } }));
+                                }
+                                break;
+                            }
+                            if (gen?.status === 'refunded' || gen?.status === 'manual_review') {
+                                clearIdempotencyKey();
+                                apiErrorMsg = gen.status === 'refunded'
+                                    ? 'Previous attempt failed and your credit was refunded. Click Retry to start a new generation.'
+                                    : 'Previous attempt timed out and was queued for credit verification.';
+                                break;
+                            }
+                        }
+                    } else if (errData.retryWithNewKey || res.status === 422 || res.status === 400) {
+                        // Terminal refunded / manual_review / payload-mismatch -> rotate idempotency key for next explicit retry
+                        clearIdempotencyKey();
+                    }
+
                     if (res.status === 402) {
+                        clearIdempotencyKey();
                         if (typeof window !== 'undefined') {
                             window.dispatchEvent(new CustomEvent('ai-credits-insufficient', { detail: errData }));
                         }
                     }
                 }
             } catch (apiErr) {
-                apiErrorMsg = apiErr.name === 'AbortError' ? "Request timed out after 25s." : apiErr.message;
+                // Keep idempotencyKey intact in sessionStorage on network/AbortError so clicking Retry safely hits Gate 1!
+                apiErrorMsg = apiErr.name === 'AbortError' ? "Request timed out after 50s." : apiErr.message;
                 console.warn("[LaserAI] Cloud CAM API skipped or unavailable:", apiErr.message);
             }
 
