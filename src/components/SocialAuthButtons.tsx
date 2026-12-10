@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
     },
     dividerText: {
         fontSize: 12,
-        color: '#4B5568',
+        color: '#94A3B8',
         fontWeight: '600',
         letterSpacing: 0.3,
     },

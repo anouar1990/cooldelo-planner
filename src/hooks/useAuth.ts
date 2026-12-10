@@ -20,8 +20,13 @@ export interface AuthContextValue {
         email: string,
         password: string,
         options?: { deferSession?: boolean }
-    ) => Promise<{ data: any; error: any }>;
+    ) => Promise<{ data: any; error: any; confirmationRequired?: boolean }>;
     signIn: (email: string, password: string) => Promise<{ error: any }>;
+    verifySignupOtp: (
+        email: string,
+        token: string
+    ) => Promise<{ data?: any; error: any }>;
+    resendConfirmation: (email: string) => Promise<{ error: any }>;
     signOut: () => Promise<void>;
     resetPassword: (email: string) => Promise<{ error: any }>;
     signInWithGoogle: () => Promise<{ error: any }>;
@@ -179,20 +184,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const signUp = useCallback(
         async (email: string, password: string, options?: { deferSession?: boolean }) => {
+            const cleanEmail = email.trim();
+            const origin =
+                typeof window !== 'undefined'
+                    ? window.location.origin
+                    : 'https://app.0machine.com';
             const { data, error } = await supabase.auth.signUp({
-                email,
+                email: cleanEmail,
                 password,
+                options: {
+                    emailRedirectTo: `${origin}/auth/callback`,
+                },
             });
 
             if (error) {
-                return { data, error };
+                return { data, error, confirmationRequired: false };
             }
 
             if (data?.session) {
                 if (!options?.deferSession) {
                     handleAuthSession(data.session);
                 }
-                return { data, error: null };
+                return { data, error: null, confirmationRequired: false };
             }
 
             // Supabase returns identities: [] if user ALREADY EXISTS in auth.users
@@ -206,32 +219,53 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                     error: new Error(
                         'An account with this email address already exists. Please sign in.'
                     ),
+                    confirmationRequired: false,
                 };
             }
 
-            // If session is null (e.g. "Confirm email" is ENABLED in Supabase Dashboard), try immediate sign in
-            const { data: signInData, error: signInError } =
-                await supabase.auth.signInWithPassword({ email, password });
-            if (!signInError && signInData?.session) {
-                if (!options?.deferSession) {
-                    handleAuthSession(signInData.session);
-                }
-                return { data: signInData, error: null };
+            // When email confirmation is enabled, session is null until OTP/email link verification
+            if (data?.user) {
+                return { data, error: null, confirmationRequired: true };
             }
 
-            if (signInError?.message?.toLowerCase().includes('email not confirmed')) {
-                return {
-                    data,
-                    error: new Error(
-                        "Email confirmation is enabled in your Supabase project. Please disable 'Confirm email' in Supabase Dashboard (Authentication -> Providers -> Email)."
-                    ),
-                };
-            }
-
-            return { data, error: signInError || error };
+            return {
+                data,
+                error: new Error('Unable to complete registration right now. Please try again.'),
+                confirmationRequired: false,
+            };
         },
         [handleAuthSession]
     );
+
+    const verifySignupOtp = useCallback(
+        async (email: string, token: string) => {
+            const { data, error } = await supabase.auth.verifyOtp({
+                email: email.trim(),
+                token: token.trim(),
+                type: 'signup',
+            });
+            if (!error && data?.session) {
+                handleAuthSession(data.session);
+            }
+            return { data, error };
+        },
+        [handleAuthSession]
+    );
+
+    const resendConfirmation = useCallback(async (email: string) => {
+        const origin =
+            typeof window !== 'undefined'
+                ? window.location.origin
+                : 'https://app.0machine.com';
+        const { error } = await supabase.auth.resend({
+            type: 'signup',
+            email: email.trim(),
+            options: {
+                emailRedirectTo: `${origin}/auth/callback`,
+            },
+        });
+        return { error };
+    }, []);
 
     const signIn = useCallback(
         async (email: string, password: string) => {
@@ -332,6 +366,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             isEmailVerified,
             signUp,
             signIn,
+            verifySignupOtp,
+            resendConfirmation,
             signOut,
             resetPassword,
             signInWithGoogle,
@@ -347,6 +383,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             isEmailVerified,
             signUp,
             signIn,
+            verifySignupOtp,
+            resendConfirmation,
             signOut,
             resetPassword,
             signInWithGoogle,

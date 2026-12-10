@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <meta name="description" content="0Machine Workshop OS — Precision AI laser vectors, parametric CAD tools, sheet nesting, job cost calculator, and production management for laser and CNC workshops." />
     <meta name="facebook-domain-verification" content="993j50h5adwgfrym3gixyb1107vj4o" />
     <title>%WEB_TITLE%</title>
     <link rel="icon" type="image/svg+xml" href="%PUBLIC_URL%/icon.svg" />
@@ -26,14 +27,16 @@
         height: 100%;
         flex: 1;
       }
-      /* Remove default browser blue focus outline rectangle on input fields */
-      input, textarea, select, button {
-        outline: none !important;
+      /* Preserve accessible keyboard focus visibility while avoiding mouse tap outlines */
+      input, textarea, select, button, [role="button"] {
         -webkit-tap-highlight-color: transparent;
       }
-      input:focus, textarea:focus, select:focus, button:focus {
+      :focus:not(:focus-visible) {
         outline: none !important;
-        box-shadow: none !important;
+      }
+      :focus-visible {
+        outline: 2px solid #FE7733 !important;
+        outline-offset: 2px !important;
       }
 
       /* Native 0Machine Sidebar Rail & Hover System */
@@ -123,8 +126,11 @@
         'https://connect.facebook.net/en_US/fbevents.js');
         
         const pixelId = window.META_PIXEL_ID || localStorage.getItem('0machine_meta_pixel') || '517991158551582';
-        fbq('init', pixelId);
-        fbq('track', 'PageView');
+        if (!window.__0machineMetaPixelInited) {
+          window.__0machineMetaPixelInited = true;
+          fbq('init', pixelId);
+          fbq('track', 'PageView');
+        }
       }
     </script>
   </head>

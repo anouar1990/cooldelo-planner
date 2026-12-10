@@ -1,5 +1,5 @@
 // DesktopAuthScreen.tsx
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
     View, Text, TextInput, TouchableOpacity,
     StyleSheet, SafeAreaView, Platform,
@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { useAuth } from '../hooks/useAuth';
 import { trackEvent } from '../lib/analytics';
+import { formatSafeAuthError, resolveInitialAuthContext } from '../lib/authHandoff';
 import { Mail, Lock, Eye, EyeOff, LogIn, UserPlus, ShieldCheck, Zap, Layers } from 'lucide-react-native';
 import { SocialAuthButtons } from '../components/SocialAuthButtons';
 import { SignupSuccessTransition } from '../components/SignupSuccessTransition';
@@ -16,25 +17,31 @@ const C = {
     bg: '#111317', surface: '#1A1D21', surface2: '#23262C',
     border: 'rgba(255,255,255,0.08)', primary: '#FE7733',
     blue: '#3B82F6', amber: '#F59E0B', green: '#10B981',
-    text: '#FFFFFF', sub: '#8B95A8', dim: '#4B5568',
-    error: '#EF4444', success: '#10B981',
+    text: '#FFFFFF', sub: '#A3AEBF', dim: '#94A3B8',
+    ctaInk: '#0E100F',
+    error: '#F87171', success: '#10B981',
 };
 
 type Mode = 'signin' | 'signup';
 
 export default function DesktopAuthScreen() {
-    const { signIn, signUp, resetPassword, completeSession } = useAuth();
-    const [mode, setMode] = useState<Mode>('signin');
+    const { signIn, signUp, verifySignupOtp, resendConfirmation, resetPassword, completeSession } = useAuth();
+    const [initialAuth] = useState(() => resolveInitialAuthContext());
+    const [mode, setMode] = useState<Mode>(initialAuth.initialMode);
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
-    const [emailError, setEmailError] = useState('');
+    const [emailError, setEmailError] = useState(initialAuth.callbackError);
     const [passwordError, setPasswordError] = useState('');
     const [successMessage, setSuccessMessage] = useState('');
     const [showTransition, setShowTransition] = useState(false);
     const [pendingSessionData, setPendingSessionData] = useState<any>(null);
+    const [awaitingVerification, setAwaitingVerification] = useState(false);
+    const [otpCode, setOtpCode] = useState('');
+    const [otpError, setOtpError] = useState('');
+    const [resendCooldown, setResendCooldown] = useState(0);
 
     const { width, height } = useWindowDimensions();
 
@@ -42,7 +49,18 @@ export default function DesktopAuthScreen() {
     const [isPasswordFocused, setIsPasswordFocused] = useState(false);
     const [isConfirmPasswordFocused, setIsConfirmPasswordFocused] = useState(false);
 
-    const clearErrors = () => { setEmailError(''); setPasswordError(''); setSuccessMessage(''); };
+    useEffect(() => {
+        if (resendCooldown <= 0) return;
+        const t = setTimeout(() => setResendCooldown((prev) => prev - 1), 1000);
+        return () => clearTimeout(t);
+    }, [resendCooldown]);
+
+    const clearErrors = () => {
+        setEmailError('');
+        setPasswordError('');
+        setOtpError('');
+        setSuccessMessage('');
+    };
 
     const validate = () => {
         clearErrors();
@@ -62,16 +80,16 @@ export default function DesktopAuthScreen() {
         try {
             if (mode === 'signin') {
                 const { error } = await signIn(email, password);
-                if (error) setPasswordError(error.message || 'Invalid login credentials.');
+                if (error) setPasswordError(formatSafeAuthError(error.message));
                 else trackEvent('login', { method: 'email' });
             } else {
-                const { data, error } = await signUp(email, password, { deferSession: true });
+                const { data, error, confirmationRequired } = await signUp(email, password, { deferSession: true });
                 if (error) {
-                    if (error.message?.toLowerCase().includes('already') || error.message?.toLowerCase().includes('registered')) {
-                        setEmailError('An account with this email address already exists. Please sign in.');
-                    } else {
-                        setEmailError(error.message || 'Signup failed. Please try again.');
-                    }
+                    setEmailError(formatSafeAuthError(error.message));
+                } else if (confirmationRequired || !data?.session) {
+                    setAwaitingVerification(true);
+                    setResendCooldown(60);
+                    setSuccessMessage(`We sent a verification code & confirmation link to ${email.trim()}.`);
                 } else {
                     const createdUserId = data?.user?.id || data?.session?.user?.id;
                     trackEvent(
@@ -84,11 +102,96 @@ export default function DesktopAuthScreen() {
                 }
             }
         } catch (err: any) {
-            setEmailError(err.message || 'An unexpected error occurred during registration.');
+            setEmailError(formatSafeAuthError(err?.message));
         } finally {
             setLoading(false);
         }
     };
+
+    const handleVerifyOtp = async () => {
+        const cleanOtp = otpCode.trim();
+        if (cleanOtp.length < 6) {
+            setOtpError('Enter the verification code from your email.');
+            return;
+        }
+        setLoading(true);
+        setOtpError('');
+        try {
+            const { data, error } = await verifySignupOtp(email, cleanOtp);
+            if (error) {
+                setOtpError(formatSafeAuthError(error.message));
+            } else if (data?.session) {
+                setAwaitingVerification(false);
+                setPendingSessionData(data);
+                setShowTransition(true);
+            } else {
+                setOtpError('Verification failed. Please request a new code.');
+            }
+        } catch (err: any) {
+            setOtpError(formatSafeAuthError(err?.message));
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleResendCode = async () => {
+        if (resendCooldown > 0 || !email.includes('@')) return;
+        setLoading(true);
+        setOtpError('');
+        const { error } = await resendConfirmation(email);
+        setLoading(false);
+        if (error) {
+            setOtpError(formatSafeAuthError(error.message));
+        } else {
+            setResendCooldown(60);
+            setSuccessMessage(`A fresh verification email has been sent to ${email.trim()}.`);
+        }
+    };
+
+    if (awaitingVerification) {
+        return (
+            <SafeAreaView style={styles.safe}>
+                <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+                    <View style={{ width: '100%', maxWidth: 440, backgroundColor: C.surface, borderRadius: 20, borderWidth: 1, borderColor: C.border, padding: 32 }}>
+                        <Text style={{ fontSize: 26, fontWeight: '800', color: C.text, marginBottom: 8 }}>Confirm your email</Text>
+                        <Text style={{ fontSize: 14, color: C.sub, lineHeight: 20, marginBottom: 20 }}>
+                            Check your inbox at <Text style={{ color: C.text, fontWeight: '700' }}>{email.trim()}</Text> and click the confirmation link or enter the verification code below.
+                        </Text>
+                        {successMessage ? (
+                            <View style={styles.successBanner}>
+                                <Text style={styles.successBannerText}>{successMessage}</Text>
+                            </View>
+                        ) : null}
+                        <Text style={styles.label}>VERIFICATION CODE</Text>
+                        <View style={[styles.inputContainer, otpError ? styles.inputError : null]}>
+                            <TextInput
+                                nativeID="desktop-otp-code"
+                                accessibilityLabel="Verification code"
+                                style={styles.input}
+                                placeholder="Enter 6-digit code"
+                                placeholderTextColor={C.dim}
+                                keyboardType="number-pad"
+                                value={otpCode}
+                                onChangeText={(t) => { setOtpCode(t); setOtpError(''); }}
+                            />
+                        </View>
+                        {otpError ? <Text style={styles.errorText}>{otpError}</Text> : null}
+                        <TouchableOpacity style={[styles.submitBtn, loading && styles.submitBtnLoading]} onPress={handleVerifyOtp} disabled={loading}>
+                            {loading ? <ActivityIndicator color={C.ctaInk} /> : <Text style={styles.submitText}>Verify &amp; Continue</Text>}
+                        </TouchableOpacity>
+                        <TouchableOpacity style={styles.forgotBtn} onPress={handleResendCode} disabled={resendCooldown > 0 || loading}>
+                            <Text style={styles.forgotText}>
+                                {resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : 'Resend confirmation email'}
+                            </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity style={styles.forgotBtn} onPress={() => { setAwaitingVerification(false); setMode('signin'); clearErrors(); }}>
+                            <Text style={styles.forgotText}>Back to Sign In</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </SafeAreaView>
+        );
+    }
 
     if (showTransition) {
         return (
@@ -191,12 +294,22 @@ export default function DesktopAuthScreen() {
                             ) : null}
 
                             <View style={styles.tabRow}>
-                                <TouchableOpacity style={[styles.tabBtn, mode === 'signin' && styles.tabBtnActive]} onPress={() => { setMode('signin'); clearErrors(); }}>
-                                    <LogIn color={mode === 'signin' ? '#fff' : C.sub} size={16} />
+                                <TouchableOpacity
+                                    style={[styles.tabBtn, mode === 'signin' && styles.tabBtnActive]}
+                                    onPress={() => { setMode('signin'); clearErrors(); }}
+                                    accessibilityRole="tab"
+                                    accessibilityState={{ selected: mode === 'signin' }}
+                                >
+                                    <LogIn color={mode === 'signin' ? C.ctaInk : C.sub} size={16} />
                                     <Text style={[styles.tabText, mode === 'signin' && styles.tabTextActive]}>Sign In</Text>
                                 </TouchableOpacity>
-                                <TouchableOpacity style={[styles.tabBtn, mode === 'signup' && styles.tabBtnActive]} onPress={() => { setMode('signup'); clearErrors(); }}>
-                                    <UserPlus color={mode === 'signup' ? '#fff' : C.sub} size={16} />
+                                <TouchableOpacity
+                                    style={[styles.tabBtn, mode === 'signup' && styles.tabBtnActive]}
+                                    onPress={() => { setMode('signup'); clearErrors(); }}
+                                    accessibilityRole="tab"
+                                    accessibilityState={{ selected: mode === 'signup' }}
+                                >
+                                    <UserPlus color={mode === 'signup' ? C.ctaInk : C.sub} size={16} />
                                     <Text style={[styles.tabText, mode === 'signup' && styles.tabTextActive]}>Sign Up</Text>
                                 </TouchableOpacity>
                             </View>
@@ -206,7 +319,10 @@ export default function DesktopAuthScreen() {
                                 <View style={[styles.inputContainer, isEmailFocused && styles.inputFocused, emailError ? styles.inputError : null]}>
                                     <Mail color={isEmailFocused ? C.primary : C.sub} size={18} style={styles.inputIcon} />
                                     <TextInput
-                                        style={[styles.input, { outlineStyle: 'none' } as any]}
+                                        nativeID="desktop-auth-email"
+                                        accessibilityLabel="Email address"
+                                        autoComplete="email"
+                                        style={styles.input}
                                         placeholder="you@example.com"
                                         placeholderTextColor={C.dim}
                                         autoCapitalize="none"
@@ -223,16 +339,25 @@ export default function DesktopAuthScreen() {
                                 <View style={[styles.inputContainer, isPasswordFocused && styles.inputFocused, passwordError ? styles.inputError : null]}>
                                     <Lock color={isPasswordFocused ? C.primary : C.sub} size={18} style={styles.inputIcon} />
                                     <TextInput
-                                        style={[styles.input, { outlineStyle: 'none' } as any]}
+                                        nativeID="desktop-auth-password"
+                                        accessibilityLabel="Password"
+                                        autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                                        style={styles.input}
                                         placeholder="Min. 6 characters"
                                         placeholderTextColor={C.dim}
                                         secureTextEntry={!showPassword}
                                         value={password}
                                         onChangeText={t => { setPassword(t); setPasswordError(''); }}
+                                        onFocus={() => setIsPasswordFocused(true)}
+                                        onBlur={() => setIsPasswordFocused(false)}
                                         onSubmitEditing={mode === 'signin' ? handleSubmit : undefined}
                                         returnKeyType={mode === 'signin' ? 'done' : 'next'}
                                     />
-                                    <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeBtn}>
+                                    <TouchableOpacity
+                                        onPress={() => setShowPassword(!showPassword)}
+                                        style={styles.eyeBtn}
+                                        accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                                    >
                                         {showPassword ? <EyeOff color={C.sub} size={18} /> : <Eye color={C.sub} size={18} />}
                                     </TouchableOpacity>
                                 </View>
@@ -240,15 +365,20 @@ export default function DesktopAuthScreen() {
                                 {mode === 'signup' && (
                                     <>
                                         <Text style={[styles.label, { marginTop: 20 }]}>CONFIRM PASSWORD</Text>
-                                        <View style={[styles.inputContainer, passwordError && styles.inputError]}>
-                                            <Lock color={C.sub} size={18} style={styles.inputIcon} />
+                                        <View style={[styles.inputContainer, isConfirmPasswordFocused && styles.inputFocused, passwordError && styles.inputError]}>
+                                            <Lock color={isConfirmPasswordFocused ? C.primary : C.sub} size={18} style={styles.inputIcon} />
                                             <TextInput
+                                                nativeID="desktop-auth-confirm-password"
+                                                accessibilityLabel="Confirm password"
+                                                autoComplete="new-password"
                                                 style={styles.input}
                                                 placeholder="Repeat password"
                                                 placeholderTextColor={C.dim}
                                                 secureTextEntry={!showPassword}
                                                 value={confirmPassword}
                                                 onChangeText={setConfirmPassword}
+                                                onFocus={() => setIsConfirmPasswordFocused(true)}
+                                                onBlur={() => setIsConfirmPasswordFocused(false)}
                                                 onSubmitEditing={handleSubmit}
                                                 returnKeyType="done"
                                             />
@@ -267,9 +397,10 @@ export default function DesktopAuthScreen() {
                                     style={[styles.submitBtn, loading && styles.submitBtnLoading]} 
                                     onPress={handleSubmit} 
                                     disabled={loading}
+                                    accessibilityRole="button"
                                 >
                                     {loading ? (
-                                        <ActivityIndicator color="#fff" />
+                                        <ActivityIndicator color={C.ctaInk} />
                                     ) : (
                                         <Text style={styles.submitText}>
                                             {mode === 'signin' ? 'Sign In' : 'Create Account'}
@@ -427,7 +558,7 @@ const styles = StyleSheet.create({
         color: C.sub,
     },
     tabTextActive: {
-        color: '#fff',
+        color: C.ctaInk,
     },
     form: {
         gap: 4,
@@ -516,7 +647,7 @@ const styles = StyleSheet.create({
     submitText: {
         fontSize: 16,
         fontWeight: '800',
-        color: '#fff',
+        color: C.ctaInk,
         letterSpacing: 0.5,
     },
     footerText: {

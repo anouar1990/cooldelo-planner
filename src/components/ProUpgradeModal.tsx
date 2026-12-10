@@ -10,6 +10,7 @@ import {
 import { useSubscription, BillingCycle } from '../hooks/useSubscription';
 import { usePaymentGateways } from '../hooks/usePaymentGateways';
 import { PaymentGatewaySelector } from './PaymentGatewaySelector';
+import { consumeIntendedPlanSelection } from '../lib/authHandoff';
 
 interface ProUpgradeModalProps {
   visible: boolean;
@@ -126,38 +127,19 @@ export function ProUpgradeModal({
   description = 'Upgrade to Pro to access advanced nesting, laser presets, DXF design downloads, and PDF invoice generation.',
 }: ProUpgradeModalProps) {
   const { width } = useWindowDimensions();
-  const { createCheckoutSession, checkoutLoading, applyPromoCode, refetch } = useSubscription();
+  const { createCheckoutSession, checkoutLoading, refetch } = useSubscription();
   const { gateways, selectedGateway, setSelectedGateway } = usePaymentGateways();
   const isDesktop = width > 768;
 
-  const [cycle, setCycle] = useState<BillingCycle>('annual');
-  const [selectedPlan, setSelectedPlan] = useState<'pro' | 'starter'>('pro');
+  const [intendedDefaults] = useState(() => consumeIntendedPlanSelection());
+  const [cycle, setCycle] = useState<BillingCycle>(intendedDefaults.cycle || 'annual');
+  const [selectedPlan, setSelectedPlan] = useState<'pro' | 'starter'>(intendedDefaults.plan || 'pro');
 
   const contextConfig = getPaywallContext(featureName, actionTitle, description);
-
-  // Promo Code State
-  const [showPromo, setShowPromo] = useState(false);
-  const [promoCode, setPromoCode] = useState('');
-  const [promoStatus, setPromoStatus] = useState<{ success?: boolean; message?: string } | null>(null);
-  const [applyingPromo, setApplyingPromo] = useState(false);
 
   // Restore Purchase State
   const [restoring, setRestoring] = useState(false);
   const [restoreStatus, setRestoreStatus] = useState<string | null>(null);
-
-  const handleApplyPromo = async () => {
-    if (!promoCode.trim()) return;
-    setApplyingPromo(true);
-    setPromoStatus(null);
-    const res = await applyPromoCode(promoCode);
-    setApplyingPromo(false);
-    setPromoStatus(res);
-    if (res.success) {
-      setTimeout(() => {
-        onClose();
-      }, 1800);
-    }
-  };
 
   const handleRestorePurchase = async () => {
     setRestoring(true);
@@ -356,50 +338,14 @@ export function ProUpgradeModal({
               <Text style={styles.testimonialAuthor}>— Marc D., Apex Custom Laser Studio</Text>
             </View>
 
-            {/* Promo Accordion */}
+            {/* Promo Note (Redeemed via Stripe Checkout) */}
             <View style={styles.promoSection}>
-              <TouchableOpacity
-                style={styles.promoToggleRow}
-                onPress={() => setShowPromo(!showPromo)}
-                activeOpacity={0.7}
-              >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <View style={styles.promoToggleRow}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
                   <Tag color={C.primary} size={16} />
-                  <Text style={styles.promoToggleText}>Have a Coupon / Promo Code?</Text>
+                  <Text style={styles.promoToggleText}>Have a promo code? Apply it directly at Stripe Checkout.</Text>
                 </View>
-                <Text style={styles.promoActionText}>{showPromo ? 'Hide' : 'Enter Code'}</Text>
-              </TouchableOpacity>
-
-              {showPromo ? (
-                <View style={styles.promoForm}>
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <TextInput
-                      style={styles.promoInput}
-                      placeholder="e.g. 3DAYSFREE"
-                      placeholderTextColor={C.dim}
-                      value={promoCode}
-                      onChangeText={setPromoCode}
-                      autoCapitalize="characters"
-                    />
-                    <TouchableOpacity
-                      style={styles.promoApplyBtn}
-                      onPress={handleApplyPromo}
-                      disabled={applyingPromo || !promoCode.trim()}
-                    >
-                      {applyingPromo ? (
-                        <ActivityIndicator color="#FFF" size="small" />
-                      ) : (
-                        <Text style={styles.promoApplyBtnText}>Apply</Text>
-                      )}
-                    </TouchableOpacity>
-                  </View>
-                  {promoStatus ? (
-                    <Text style={[styles.promoStatusText, promoStatus.success ? styles.promoSuccess : styles.promoError]}>
-                      {promoStatus.message}
-                    </Text>
-                  ) : null}
-                </View>
-              ) : null}
+              </View>
             </View>
 
             {/* Notification Status */}
@@ -424,13 +370,13 @@ export function ProUpgradeModal({
               activeOpacity={0.85}
             >
               {checkoutLoading ? (
-                <ActivityIndicator color="#FFFFFF" size="small" />
+                <ActivityIndicator color="#0E100F" size="small" />
               ) : (
                 <View style={styles.ctaBtnContent}>
                   <Text style={styles.mainCtaText}>
                     {selectedPlan === 'pro' ? contextConfig.ctaText : 'Start Starter Plan — Risk Free'}
                   </Text>
-                  <ChevronRight color="#FFFFFF" size={20} />
+                  <ChevronRight color="#0E100F" size={20} />
                 </View>
               )}
             </TouchableOpacity>
@@ -986,7 +932,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   mainCtaText: {
-    color: '#FFFFFF',
+    color: '#0E100F',
     fontSize: 17,
     fontWeight: '900',
     letterSpacing: 0.4,

@@ -13,6 +13,7 @@ import { useSubscription, BillingCycle } from '../hooks/useSubscription';
 import { usePaymentGateways } from '../hooks/usePaymentGateways';
 import { PaymentGatewaySelector } from '../components/PaymentGatewaySelector';
 import { useLanguage } from '../context/LanguageContext';
+import { consumeIntendedPlanSelection } from '../lib/authHandoff';
 
 const C = {
     bg: '#111317',
@@ -36,36 +37,17 @@ const HERO_IMAGE_SOURCE = Platform.OS === 'web'
 
 export default function PaywallScreen() {
     const navigation = useNavigation();
-    const { createCheckoutSession, checkoutLoading, applyPromoCode, refetch, subscription } = useSubscription();
+    const { createCheckoutSession, checkoutLoading, refetch, subscription } = useSubscription();
     const { gateways, selectedGateway, setSelectedGateway } = usePaymentGateways();
     const { t } = useLanguage();
 
-    const [cycle, setCycle] = useState<BillingCycle>('annual');
-    const [selectedPlan, setSelectedPlan] = useState<'pro' | 'starter'>('pro');
-
-    // Promo code state
-    const [showPromo, setShowPromo] = useState(false);
-    const [promoCode, setPromoCode] = useState('');
-    const [promoStatus, setPromoStatus] = useState<{ success?: boolean; message?: string } | null>(null);
-    const [applyingPromo, setApplyingPromo] = useState(false);
+    const [intendedDefaults] = useState(() => consumeIntendedPlanSelection());
+    const [cycle, setCycle] = useState<BillingCycle>(intendedDefaults.cycle || 'annual');
+    const [selectedPlan, setSelectedPlan] = useState<'pro' | 'starter'>(intendedDefaults.plan || 'pro');
 
     // Restore purchase state
     const [restoring, setRestoring] = useState(false);
     const [restoreStatus, setRestoreStatus] = useState<string | null>(null);
-
-    const handleApplyPromo = async () => {
-        if (!promoCode.trim()) return;
-        setApplyingPromo(true);
-        setPromoStatus(null);
-        const res = await applyPromoCode(promoCode);
-        setApplyingPromo(false);
-        setPromoStatus(res);
-        if (res.success) {
-            setTimeout(() => {
-                navigation.goBack();
-            }, 1800);
-        }
-    };
 
     const handleRestorePurchase = async () => {
         setRestoring(true);
@@ -295,50 +277,14 @@ export default function PaywallScreen() {
                         />
                     </View>
 
-                    {/* Promo Code Accordion */}
+                    {/* Promo Code Note (Redeemed via Stripe Checkout) */}
                     <View style={styles.promoSection}>
-                        <TouchableOpacity
-                            style={styles.promoToggleRow}
-                            onPress={() => setShowPromo(!showPromo)}
-                            activeOpacity={0.7}
-                        >
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <View style={styles.promoToggleRow}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
                                 <Tag color={C.primary} size={18} />
-                                <Text style={styles.promoToggleText}>Have a Coupon / Promo Code?</Text>
+                                <Text style={styles.promoToggleText}>Have a promo code? Enter it directly at Stripe Checkout.</Text>
                             </View>
-                            <Text style={styles.promoActionText}>{showPromo ? 'Hide' : 'Enter Code'}</Text>
-                        </TouchableOpacity>
-
-                        {showPromo ? (
-                            <View style={styles.promoForm}>
-                                <View style={{ flexDirection: 'row', gap: 8 }}>
-                                    <TextInput
-                                        style={styles.promoInput}
-                                        placeholder="e.g. 3DAYSFREE"
-                                        placeholderTextColor={C.dim}
-                                        value={promoCode}
-                                        onChangeText={setPromoCode}
-                                        autoCapitalize="characters"
-                                    />
-                                    <TouchableOpacity
-                                        style={styles.promoApplyBtn}
-                                        onPress={handleApplyPromo}
-                                        disabled={applyingPromo || !promoCode.trim()}
-                                    >
-                                        {applyingPromo ? (
-                                            <ActivityIndicator color="#FFF" size="small" />
-                                        ) : (
-                                            <Text style={styles.promoApplyBtnText}>Apply</Text>
-                                        )}
-                                    </TouchableOpacity>
-                                </View>
-                                {promoStatus ? (
-                                    <Text style={[styles.promoStatusText, promoStatus.success ? styles.promoSuccess : styles.promoError]}>
-                                        {promoStatus.message}
-                                    </Text>
-                                ) : null}
-                            </View>
-                        ) : null}
+                        </View>
                     </View>
 
                     {/* Notification Status for Restore */}
@@ -361,13 +307,13 @@ export default function PaywallScreen() {
                         activeOpacity={0.85}
                     >
                         {checkoutLoading ? (
-                            <ActivityIndicator color="#FFFFFF" size="large" />
+                            <ActivityIndicator color="#0E100F" size="large" />
                         ) : (
                             <View style={styles.ctaBtnContent}>
                                 <Text style={styles.mainCtaText}>
                                     {selectedPlan === 'pro' ? 'Unlock All Pro Features Now — Risk Free' : 'Start Starter Plan — Risk Free'}
                                 </Text>
-                                <ChevronRight color="#FFFFFF" size={24} />
+                                <ChevronRight color="#0E100F" size={24} />
                             </View>
                         )}
                     </TouchableOpacity>
@@ -938,7 +884,7 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     mainCtaText: {
-        color: '#FFFFFF',
+        color: '#0E100F',
         fontSize: 18,
         fontWeight: '900',
         letterSpacing: 0.5,
