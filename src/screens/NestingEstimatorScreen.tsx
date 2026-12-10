@@ -4,7 +4,8 @@ import {
     TouchableOpacity, TextInput, Platform, Linking, useWindowDimensions,
 } from 'react-native';
 import { Grid, RotateCcw, Info, Lock, Zap, Check, AlertCircle } from 'lucide-react-native';
-import { useSubscription } from '../hooks/useSubscription';
+import { useSubscription, STARTER_NESTING_MAX_PARTS } from '../hooks/useSubscription';
+import { validateNestingPartCount } from '../lib/entitlements';
 import { useLanguage } from '../context/LanguageContext';
 import { ProUpgradeModal } from '../components/ProUpgradeModal';
 import { DesktopRecommendedView } from '../components/DesktopRecommendedView';
@@ -29,7 +30,7 @@ const PRESETS = [
 ];
 
 export default function NestingEstimatorScreen() {
-    const { isFree, isStarter, isPro } = useSubscription();
+    const { subscription, isPro, canAccessFeature } = useSubscription();
     const { t } = useLanguage();
     const { width } = useWindowDimensions();
     const isMobile = width < 768;
@@ -48,6 +49,13 @@ export default function NestingEstimatorScreen() {
     const [showProModal, setShowProModal] = useState(false);
     const [bypassDesktopNotice, setBypassDesktopNotice] = useState(false);
 
+    const canUseNesting = canAccessFeature('nesting');
+    const isStarterTier = subscription.plan === 'starter';
+    const qtyValidation = useMemo(
+        () => validateNestingPartCount(subscription.plan, partQty),
+        [subscription.plan, partQty]
+    );
+
     useEffect(() => {
         trackEvent('pro_feature_viewed', { feature: 'nesting' });
     }, []);
@@ -58,7 +66,8 @@ export default function NestingEstimatorScreen() {
         const pw = n(partW);
         const ph = n(partH);
         const sp = n(spacing);
-        const qty = Math.max(1, parseInt(partQty) || 1);
+        if (!qtyValidation.valid || qtyValidation.normalizedQty === null) return null;
+        const qty = qtyValidation.normalizedQty;
         const cost = n(sheetCost);
         const sellPrice = n(partSellPrice);
 
@@ -142,11 +151,31 @@ export default function NestingEstimatorScreen() {
             engineScore: engineScore.score,
             usableSheetAreaMm2: engineScore.sheetUsableAreaMm2
         };
-    }, [sheetW, sheetH, partW, partH, partQty, spacing, sheetCost, partSellPrice, allowRotation]);
+    }, [sheetW, sheetH, partW, partH, qtyValidation, spacing, sheetCost, partSellPrice, allowRotation]);
 
     const handleCalculateAction = () => {
-        if (!isPro) {
+        if (!canUseNesting || qtyValidation.reason === 'starter_limit_exceeded') {
             setShowProModal(true);
+        }
+    };
+
+    const handleLaunchNestStudio = () => {
+        if (!canUseNesting) {
+            setShowProModal(true);
+            return;
+        }
+        if (!qtyValidation.valid || qtyValidation.normalizedQty === null) {
+            return;
+        }
+        if (qtyValidation.reason === 'starter_limit_exceeded') {
+            setShowProModal(true);
+            return;
+        }
+        const nestUrl = `/nest/index.html?sw=${sheetW}&sh=${sheetH}&sp=${spacing}&pw=${partW}&ph=${partH}&qty=${qtyValidation.normalizedQty}`;
+        if (Platform.OS === 'web') {
+            window.open(nestUrl, '_blank');
+        } else {
+            Linking.openURL('https://app.0machine.com' + nestUrl);
         }
     };
 
@@ -178,9 +207,13 @@ export default function NestingEstimatorScreen() {
                     <Text style={styles.subtitle} numberOfLines={1}>{t('nest_subtitle')}</Text>
                 </View>
                 {!isPro && (
-                    <View style={styles.tierBadge}>
-                        <Lock size={12} color={C.primary} />
-                        <Text style={styles.tierBadgeText}>{isStarter ? 'STARTER (PREVIEW)' : 'FREE (PREVIEW)'}</Text>
+                    <View style={[styles.tierBadge, isStarterTier && styles.tierBadgeStarter]}>
+                        {!canUseNesting && <Lock size={12} color={C.primary} />}
+                        <Text style={[styles.tierBadgeText, isStarterTier && { color: C.neon }]}>
+                            {isStarterTier
+                                ? `STARTER (${STARTER_NESTING_MAX_PARTS} PARTS MAX)`
+                                : 'FREE (PREVIEW)'}
+                        </Text>
                     </View>
                 )}
             </View>
@@ -189,14 +222,7 @@ export default function NestingEstimatorScreen() {
                 {/* 0machine Autonomous CAD/CAM Nesting & LaserAI Launcher */}
                 <TouchableOpacity 
                     style={styles.camNestingCard}
-                    onPress={() => {
-                        const nestUrl = `/nest/index.html?sw=${sheetW}&sh=${sheetH}&sp=${spacing}&pw=${partW}&ph=${partH}&qty=${partQty}`;
-                        if (Platform.OS === 'web') {
-                            window.open(nestUrl, '_blank');
-                        } else {
-                            Linking.openURL('https://app.0machine.com' + nestUrl);
-                        }
-                    }}
+                    onPress={handleLaunchNestStudio}
                     activeOpacity={0.85}
                 >
                     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
@@ -219,16 +245,26 @@ export default function NestingEstimatorScreen() {
                         </View>
                     </View>
                 </TouchableOpacity>
-                {/* Upgrade Notification Banner if not Pro */}
-                {!isPro && (
+                {/* Upgrade / Limit Notification Banner */}
+                {!canUseNesting && (
                     <TouchableOpacity style={styles.upgradeBanner} onPress={() => setShowProModal(true)}>
                         <Zap color={C.primary} size={18} fill={C.primary} />
                         <View style={{ flex: 1 }}>
-                            <Text style={styles.bannerTitle}>Unlock Unlimited Nesting Optimization</Text>
+                            <Text style={styles.bannerTitle}>Unlock True-Shape Nesting Optimization</Text>
                             <Text style={styles.bannerDesc}>
-                                {isStarter 
-                                    ? 'Upgrade to Workshop Pro ($19/mo) to unlock production nesting calculations and material waste analytics.'
-                                    : 'Preview mode. Upgrade to Pro to optimize full workshop sheet yields.'}
+                                Preview mode. Upgrade to Starter ($9/mo, up to 25 parts) or Workshop Pro ($19/mo, unlimited).
+                            </Text>
+                        </View>
+                        <Text style={styles.bannerCTA}>Upgrade →</Text>
+                    </TouchableOpacity>
+                )}
+                {isStarterTier && qtyValidation.reason === 'starter_limit_exceeded' && (
+                    <TouchableOpacity style={styles.upgradeBanner} onPress={() => setShowProModal(true)}>
+                        <AlertCircle color={C.primary} size={18} />
+                        <View style={{ flex: 1 }}>
+                            <Text style={styles.bannerTitle}>Starter 25-Part Nesting Limit Reached</Text>
+                            <Text style={styles.bannerDesc}>
+                                {qtyValidation.message}
                             </Text>
                         </View>
                         <Text style={styles.bannerCTA}>Upgrade Pro →</Text>
@@ -285,8 +321,21 @@ export default function NestingEstimatorScreen() {
                         </View>
                         <View style={styles.row}>
                             <View style={styles.inputWrap}>
-                                <Text style={styles.label}>Target Quantity</Text>
-                                <TextInput style={styles.input} value={partQty} onChangeText={setPartQty} keyboardType="number-pad" />
+                                <Text style={styles.label}>
+                                    Target Quantity{isStarterTier ? ` (Max ${STARTER_NESTING_MAX_PARTS})` : ''}
+                                </Text>
+                                <TextInput
+                                    style={[
+                                        styles.input,
+                                        (!qtyValidation.valid || qtyValidation.reason === 'starter_limit_exceeded') && styles.inputError,
+                                    ]}
+                                    value={partQty}
+                                    onChangeText={setPartQty}
+                                    keyboardType="number-pad"
+                                />
+                                {!qtyValidation.valid && (
+                                    <Text style={styles.inputErrorText}>{qtyValidation.message}</Text>
+                                )}
                             </View>
                             <View style={styles.inputWrap}>
                                 <Text style={styles.label}>Retail Sell / Part ($)</Text>
@@ -297,7 +346,7 @@ export default function NestingEstimatorScreen() {
                 </View>
 
                 {/* Calculation Results Card */}
-                {result && (
+                {result && qtyValidation.allowed && (
                     <View style={styles.resultsCard}>
                         <Text style={styles.resultsTitle}>Layout & Financial Metrics</Text>
                         <View style={styles.metricsGrid}>
@@ -309,13 +358,24 @@ export default function NestingEstimatorScreen() {
                             <MetricBox label="Total Material Cost" value={`$${result.totalSheetCost.toFixed(2)}`} color={C.text} />
                             <MetricBox label="Est. Net Profit" value={`$${result.totalProfit.toFixed(2)}`} color={C.green} bold />
                         </View>
-
-                        {!isPro && (
-                            <TouchableOpacity style={styles.lockOverlayBtn} onPress={handleCalculateAction}>
-                                <Lock color="#FFF" size={16} />
-                                <Text style={styles.lockOverlayText}>Unlock Full Production Nesting (Workshop Pro)</Text>
-                            </TouchableOpacity>
-                        )}
+                    </View>
+                )}
+                {result && !qtyValidation.allowed && (
+                    <View style={styles.resultsCard}>
+                        <Text style={styles.resultsTitle}>
+                            {qtyValidation.reason === 'starter_limit_exceeded'
+                                ? `Starter Limit Exceeded (${qtyValidation.normalizedQty}/${STARTER_NESTING_MAX_PARTS} Parts)`
+                                : 'Nesting Layout Preview Locked'}
+                        </Text>
+                        <Text style={styles.bannerDesc}>{qtyValidation.message}</Text>
+                        <TouchableOpacity style={styles.lockOverlayBtn} onPress={handleCalculateAction}>
+                            <Lock color="#FFF" size={16} />
+                            <Text style={styles.lockOverlayText}>
+                                {qtyValidation.reason === 'starter_limit_exceeded'
+                                    ? 'Upgrade to Workshop Pro for Unlimited Nesting'
+                                    : 'Unlock Nesting Optimization'}
+                            </Text>
+                        </TouchableOpacity>
                     </View>
                 )}
             </ScrollView>
@@ -324,8 +384,16 @@ export default function NestingEstimatorScreen() {
                 visible={showProModal}
                 onClose={() => setShowProModal(false)}
                 featureName="Production Nesting Calculator"
-                actionTitle="Unlock Advanced Nesting Optimization"
-                description="Upgrade to Workshop Pro ($19/mo) to calculate full production sheet layouts, material waste %, cost per part, and profit metrics."
+                actionTitle={
+                    qtyValidation.reason === 'starter_limit_exceeded'
+                        ? 'Upgrade to Workshop Pro for Unlimited Parts'
+                        : 'Unlock Nesting Optimization'
+                }
+                description={
+                    qtyValidation.reason === 'starter_limit_exceeded'
+                        ? qtyValidation.message
+                        : 'Upgrade to Starter ($9/mo, up to 25 parts) or Workshop Pro ($19/mo, unlimited parts) to calculate production nesting and optimize sheet yields.'
+                }
             />
         </SafeAreaView>
     );
@@ -346,7 +414,10 @@ const styles = StyleSheet.create({
     title: { fontSize: 18, fontWeight: '800', color: C.text, flexShrink: 1 },
     subtitle: { fontSize: 12, color: C.sub, marginTop: 2 },
     tierBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.primary + '15', borderWidth: 1, borderColor: C.primary + '40', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, alignSelf: 'flex-start' },
+    tierBadgeStarter: { backgroundColor: C.neon + '15', borderColor: C.neon + '50' },
     tierBadgeText: { fontSize: 10, fontWeight: '800', color: C.primary },
+    inputError: { borderColor: C.red },
+    inputErrorText: { fontSize: 10, color: C.red, marginTop: 4, fontWeight: '600' },
 
     scroll: { padding: 16, gap: 14 },
     upgradeBanner: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#1E1410', borderWidth: 1, borderColor: C.primary + '50', borderRadius: 14, padding: 14 },

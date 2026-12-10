@@ -1,9 +1,19 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
-import { captureUTMs, trackEvent, trackPageView } from './src/lib/analytics';
+import {
+  captureUTMs,
+  consumeInitialPageViewFlags,
+  trackEvent,
+  trackPageView,
+} from './src/lib/analytics';
+import {
+  classifyVerifySessionResponse,
+  STRIPE_SESSION_ID_REGEX,
+  type CheckoutVerificationState,
+} from './src/lib/checkoutVerification';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { StatusBar, View, StyleSheet, ActivityIndicator, Text, useWindowDimensions, Platform } from 'react-native';
+import { StatusBar, View, StyleSheet, ActivityIndicator, Text, TouchableOpacity, useWindowDimensions, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import DashboardScreen from './src/screens/DashboardScreen';
@@ -138,76 +148,193 @@ function AppShell() {
   const navigationRef = useRef<any>(null);
   const routeNameRef = useRef<string | undefined>(undefined);
   const verifiedCheckoutSessionRef = useRef<string | null>(null);
+  const renderedAuthScreenRef = useRef<boolean>(false);
+  const [checkoutState, setCheckoutState] = useState<CheckoutVerificationState>({ status: 'idle' });
+
+  const cleanSuccessUrl = () => {
+    if (typeof window === 'undefined' || !window.history?.replaceState) return;
+    const cleanUrl = new URL(window.location.href);
+    ['session_id', 'ai_recharge', 'credits', 'plan', 'provider'].forEach((k) =>
+      cleanUrl.searchParams.delete(k)
+    );
+    const nextPath = cleanUrl.pathname === '/success' ? '/' : cleanUrl.pathname;
+    window.history.replaceState(
+      {},
+      document.title,
+      `${nextPath}${cleanUrl.search}${cleanUrl.hash}`
+    );
+  };
 
   // Capture ad attribution params (UTMs, fbclid, gclid) & verify post-Stripe Purchase conversions on return
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     captureUTMs();
 
+    const isSuccessRoute = window.location.pathname === '/success';
     const params = new URLSearchParams(window.location.search);
+    const hasSessionParam = params.has('session_id');
     const csId = (params.get('session_id') || '').trim();
-    if (!csId || !/^cs_(?:test|live)_[A-Za-z0-9_]+$/.test(csId)) return;
+
+    if (!isSuccessRoute && !hasSessionParam) return;
+
+    if (!csId) {
+      if (isSuccessRoute) {
+        setCheckoutState({
+          status: 'missing',
+          message: 'No Stripe checkout session was provided in this URL. If you already paid, check Settings to restore your subscription.',
+        });
+        cleanSuccessUrl();
+      }
+      return;
+    }
+
+    if (!STRIPE_SESSION_ID_REGEX.test(csId)) {
+      setCheckoutState({
+        status: 'invalid',
+        message: 'This Stripe checkout session link is invalid or incomplete. No charge or conversion was recorded.',
+      });
+      cleanSuccessUrl();
+      return;
+    }
+
     if (verifiedCheckoutSessionRef.current === csId) return;
     verifiedCheckoutSessionRef.current = csId;
 
     let cancelled = false;
+    let dismissTimer: ReturnType<typeof setTimeout> | null = null;
+    if (isSuccessRoute) {
+      setCheckoutState({
+        status: 'verifying',
+        message: 'Confirming your payment securely with Stripe...',
+      });
+    }
+
     (async () => {
       try {
         const apiBase = getBillingApiBaseUrl();
-        for (let attempt = 0; attempt < 6 && !cancelled; attempt += 1) {
-          const res = await fetch(
-            `${apiBase}/api/verify-session?session_id=${encodeURIComponent(csId)}&purpose=conversion`
-          );
-          const data = await res.json().catch(() => null);
+        let resolvedTerminal = false;
 
-          if (data?.isAiRecharge && data?.paid) {
-            const txId = data.transactionId || csId;
-            const amountUsd = typeof data.amountUsd === 'number' ? data.amountUsd : 10;
+        for (let attempt = 0; attempt < 6 && !cancelled; attempt += 1) {
+          let httpStatus = 0;
+          let data: any = null;
+          try {
+            const res = await fetch(
+              `${apiBase}/api/verify-session?session_id=${encodeURIComponent(csId)}&purpose=conversion`
+            );
+            httpStatus = res.status;
+            data = await res.json().catch(() => null);
+          } catch {
+            // Network error; allow bounded retry
+          }
+
+          const outcome = classifyVerifySessionResponse(httpStatus, data);
+
+          if (outcome === 'verified_ai_recharge') {
+            const txId = String(data.transactionId || csId);
             await trackEvent(
               'ai_credits_purchased',
               {
                 packageId: data.packageId || 'pack_100',
                 credits: data.credits || 100,
-                amount: amountUsd,
-                value: amountUsd,
+                amount: data.amountUsd,
+                value: data.amountUsd,
                 currency: data.currency || 'USD',
                 transaction_id: txId,
               },
               `purchase_${txId}`
             );
+            resolvedTerminal = true;
+            if (!cancelled && isSuccessRoute) {
+              setCheckoutState({
+                status: 'activated',
+                planLabel: 'AI Credits Added',
+                message: `${data.credits || 100} AI credits have been added to your wallet.`,
+              });
+              dismissTimer = setTimeout(() => {
+                if (!cancelled) setCheckoutState({ status: 'idle' });
+              }, 1800);
+            }
             break;
           }
 
-          if (data?.isPro) {
-            const txId = data.transactionId || csId;
-            const amountUsd = typeof data.amountUsd === 'number' ? data.amountUsd : 19;
+          if (outcome === 'verified_trial') {
+            const txId = String(data.transactionId || csId);
             await refreshSubscription();
+            await trackEvent(
+              'trial_started',
+              {
+                plan: data.plan || 'pro',
+                billing_cycle: data.cycle || 'monthly',
+                value: 0,
+                currency: data.currency || 'USD',
+                transaction_id: txId,
+              },
+              `trial_${txId}`
+            );
+            resolvedTerminal = true;
+            if (!cancelled && isSuccessRoute) {
+              const label = data.plan === 'starter' ? '0Machine Starter Trial' : '0Machine Workshop Pro Trial';
+              setCheckoutState({
+                status: 'activated',
+                isTrial: true,
+                planLabel: label,
+                message: `Your ${label} is now active. Entering your workshop...`,
+              });
+              dismissTimer = setTimeout(() => {
+                if (!cancelled) setCheckoutState({ status: 'idle' });
+              }, 1800);
+            }
+            break;
+          }
 
-            if (data.isTrial || amountUsd === 0) {
-              await trackEvent(
-                'trial_started',
-                {
-                  plan: data.plan || 'pro',
-                  billing_cycle: data.cycle || 'monthly',
-                  value: 0,
-                  currency: data.currency || 'USD',
-                  transaction_id: txId,
-                },
-                `trial_${txId}`
-              );
-            } else {
-              await trackEvent(
-                'subscription_paid',
-                {
-                  plan: data.plan || 'pro',
-                  billing_cycle: data.cycle || 'monthly',
-                  amount: amountUsd,
-                  value: amountUsd,
-                  currency: data.currency || 'USD',
-                  transaction_id: txId,
-                },
-                `purchase_${txId}`
-              );
+          if (outcome === 'verified_purchase') {
+            const txId = String(data.transactionId || csId);
+            await refreshSubscription();
+            await trackEvent(
+              'subscription_paid',
+              {
+                plan: data.plan || 'pro',
+                billing_cycle: data.cycle || 'monthly',
+                amount: data.amountUsd,
+                value: data.amountUsd,
+                currency: data.currency || 'USD',
+                transaction_id: txId,
+              },
+              `purchase_${txId}`
+            );
+            resolvedTerminal = true;
+            if (!cancelled && isSuccessRoute) {
+              const label = data.plan === 'starter' ? '0Machine Starter' : '0Machine Workshop Pro';
+              setCheckoutState({
+                status: 'activated',
+                planLabel: label,
+                message: `${label} is now active! Entering your workshop...`,
+              });
+              dismissTimer = setTimeout(() => {
+                if (!cancelled) setCheckoutState({ status: 'idle' });
+              }, 1800);
+            }
+            break;
+          }
+
+          if (outcome === 'terminal_cancelled') {
+            resolvedTerminal = true;
+            if (!cancelled && isSuccessRoute) {
+              setCheckoutState({
+                status: 'cancelled',
+                message: `Your checkout session status is "${data?.status || 'cancelled'}". No subscription was activated.`,
+              });
+            }
+            break;
+          }
+
+          if (outcome === 'terminal_invalid') {
+            resolvedTerminal = true;
+            if (!cancelled && isSuccessRoute) {
+              setCheckoutState({
+                status: 'invalid',
+                message: data?.error || 'This Stripe session could not be found or is invalid.',
+              });
             }
             break;
           }
@@ -215,29 +342,83 @@ function AppShell() {
           await new Promise((r) => setTimeout(r, 2000));
         }
 
-        // Clean post-checkout query params so refreshing dashboard does not re-poll
-        if (!cancelled && typeof window !== 'undefined' && window.history?.replaceState) {
-          const cleanUrl = new URL(window.location.href);
-          ['session_id', 'ai_recharge', 'credits', 'plan', 'provider'].forEach((k) =>
-            cleanUrl.searchParams.delete(k)
-          );
-          const nextPath =
-            cleanUrl.pathname === '/success' ? '/' : cleanUrl.pathname;
-          window.history.replaceState(
-            {},
-            document.title,
-            `${nextPath}${cleanUrl.search}${cleanUrl.hash}`
-          );
+        if (!cancelled && !resolvedTerminal && isSuccessRoute) {
+          setCheckoutState({
+            status: 'pending_timeout',
+            message: 'Your payment is still finalizing with Stripe. Your plan will unlock automatically once confirmed.',
+          });
+        }
+
+        if (!cancelled) {
+          cleanSuccessUrl();
         }
       } catch (err) {
         console.warn('[PostCheckoutConversion] Verification warning:', err);
+        if (!cancelled && isSuccessRoute) {
+          setCheckoutState({
+            status: 'pending_timeout',
+            message: 'Unable to confirm Stripe status right now. Click below to continue to your dashboard.',
+          });
+          cleanSuccessUrl();
+        }
       }
     })();
 
     return () => {
       cancelled = true;
+      if (dismissTimer) clearTimeout(dismissTimer);
     };
   }, [refreshSubscription]);
+
+  if (checkoutState.status !== 'idle') {
+    const isBusy = checkoutState.status === 'verifying';
+    const isSuccess = checkoutState.status === 'activated';
+    const statusTitle =
+      checkoutState.status === 'verifying'
+        ? 'Confirming Payment...'
+        : checkoutState.status === 'activated'
+        ? `${checkoutState.planLabel || 'Subscription'} Activated!`
+        : checkoutState.status === 'cancelled'
+        ? 'Checkout Not Completed'
+        : checkoutState.status === 'missing'
+        ? 'No Session Found'
+        : checkoutState.status === 'invalid'
+        ? 'Invalid Checkout Session'
+        : 'Verification Pending';
+
+    return (
+      <View style={styles.checkoutBackdrop}>
+        <View style={styles.checkoutCard}>
+          {isBusy ? (
+            <ActivityIndicator color="#FE7733" size="large" style={{ marginBottom: 20 }} />
+          ) : (
+            <View
+              style={[
+                styles.checkoutBadge,
+                { borderColor: isSuccess ? 'rgba(16,185,129,0.45)' : 'rgba(254,119,51,0.45)', backgroundColor: isSuccess ? 'rgba(16,185,129,0.12)' : 'rgba(254,119,51,0.12)' },
+              ]}
+            >
+              <Text style={[styles.checkoutBadgeText, { color: isSuccess ? '#10B981' : '#FE7733' }]}>
+                {isSuccess ? 'VERIFIED' : 'NOTICE'}
+              </Text>
+            </View>
+          )}
+          <Text style={styles.checkoutTitle}>{statusTitle}</Text>
+          <Text style={styles.checkoutMessage}>{checkoutState.message}</Text>
+          {!isBusy && (
+            <TouchableOpacity
+              style={styles.checkoutButton}
+              onPress={() => setCheckoutState({ status: 'idle' })}
+            >
+              <Text style={styles.checkoutButtonText}>
+                {session ? 'Go to Dashboard' : 'Continue to Sign In'}
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+    );
+  }
 
   if (loading) {
     return (
@@ -249,6 +430,8 @@ function AppShell() {
   }
 
   if (!session) {
+    renderedAuthScreenRef.current = true;
+    consumeInitialPageViewFlags();
     return (
       <SafeAreaProvider>
         <StatusBar barStyle="light-content" backgroundColor={COLORS.bg} />
@@ -270,7 +453,11 @@ function AppShell() {
                   onReady={() => {
                     routeNameRef.current = navigationRef.current?.getCurrentRoute()?.name;
                     const currentRouteName = routeNameRef.current;
-                    if (currentRouteName) trackPageView(currentRouteName);
+                    if (currentRouteName) {
+                      trackPageView(currentRouteName, '', {
+                        isInitialMount: !renderedAuthScreenRef.current,
+                      });
+                    }
                   }}
                   onStateChange={async () => {
                     const previousRouteName = routeNameRef.current;
@@ -328,5 +515,59 @@ const styles = StyleSheet.create({
   },
   loadingBrand: {
     fontSize: 28, fontWeight: '900', color: '#FFFFFF', letterSpacing: 2,
+  },
+  checkoutBackdrop: {
+    flex: 1,
+    backgroundColor: '#0A0C12',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  checkoutCard: {
+    width: '100%',
+    maxWidth: 460,
+    backgroundColor: '#13161E',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+    padding: 28,
+    alignItems: 'center',
+  },
+  checkoutBadge: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+    marginBottom: 14,
+  },
+  checkoutBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1.2,
+  },
+  checkoutTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    textAlign: 'center',
+    marginBottom: 10,
+  },
+  checkoutMessage: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: '#94A3B8',
+    textAlign: 'center',
+    marginBottom: 22,
+  },
+  checkoutButton: {
+    backgroundColor: '#FE7733',
+    paddingHorizontal: 22,
+    paddingVertical: 13,
+    borderRadius: 12,
+  },
+  checkoutButtonText: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+    fontSize: 14,
   },
 });

@@ -10,6 +10,10 @@ import React, {
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { trackEvent } from '../lib/analytics';
+import {
+    shouldTrackCompleteRegistration,
+    type AuthSessionOrigin,
+} from '../lib/authConversion';
 
 export interface AuthContextValue {
     session: Session | null;
@@ -56,6 +60,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const sessionRef = useRef<Session | null>(null);
     const ensuredUserIdsRef = useRef<Set<string>>(new Set());
     const inflightEnsureIdsRef = useRef<Set<string>>(new Set());
+    const initialAuthCallbackTypeRef = useRef<string | null>(
+        typeof window !== 'undefined'
+            ? (() => {
+                  try {
+                      const searchType = new URLSearchParams(window.location.search).get('type');
+                      if (searchType) return searchType;
+                      const hash = window.location.hash.startsWith('#')
+                          ? window.location.hash.slice(1)
+                          : window.location.hash;
+                      return new URLSearchParams(hash).get('type');
+                  } catch {
+                      return null;
+                  }
+              })()
+            : null
+    );
 
     const ensureUserProfileOnce = useCallback(async (authUser: User) => {
         const uid = authUser.id;
@@ -99,7 +119,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }, []);
 
     const handleAuthSession = useCallback(
-        (currentSession: Session | null) => {
+        (currentSession: Session | null, origin: AuthSessionOrigin = 'other') => {
             sessionRef.current = currentSession;
             setSession((prev) =>
                 prev?.access_token === currentSession?.access_token &&
@@ -112,20 +132,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             if (currentUser) {
                 ensureUserProfileOnce(currentUser);
 
-                // Fire CompleteRegistration once for freshly created accounts (covers Google OAuth & email signups)
-                if (currentUser.created_at) {
-                    const createdMs = Date.parse(currentUser.created_at);
-                    if (Number.isFinite(createdMs) && Date.now() - createdMs <= 5 * 60 * 1000) {
-                        const authProvider =
-                            currentUser.app_metadata?.provider ||
-                            currentUser.identities?.[0]?.provider ||
-                            'email';
-                        trackEvent(
-                            'signup_completed',
-                            { method: authProvider, user_id: currentUser.id },
-                            `signup_completed_${currentUser.id}`
-                        );
-                    }
+                // Fire CompleteRegistration once for genuine verified registrations
+                // (supports delayed email OTP / confirmation links beyond 5 minutes,
+                // while excluding ordinary sign-ins and returning OAuth sessions).
+                const decision = shouldTrackCompleteRegistration(
+                    currentUser,
+                    origin,
+                    Date.now(),
+                    { authCallbackType: initialAuthCallbackTypeRef.current }
+                );
+                if (decision.shouldTrack) {
+                    initialAuthCallbackTypeRef.current = null;
+                    trackEvent(
+                        'signup_completed',
+                        { method: decision.method, user_id: currentUser.id },
+                        `signup_completed_${currentUser.id}`
+                    );
                 }
             }
             setLoading(false);
@@ -142,7 +164,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             } = await supabase.auth.getSession();
             if (isMounted) {
                 if (existingSession) {
-                    handleAuthSession(existingSession);
+                    handleAuthSession(existingSession, 'init');
                 } else {
                     setLoading(false);
                 }
@@ -163,7 +185,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 setUser(null);
                 setLoading(false);
             } else if (newSession) {
-                handleAuthSession(newSession);
+                const origin: AuthSessionOrigin =
+                    event === 'SIGNED_IN'
+                        ? 'auth_state_signed_in'
+                        : event === 'TOKEN_REFRESHED'
+                        ? 'token_refresh'
+                        : 'other';
+                handleAuthSession(newSession, origin);
             }
         });
 
@@ -176,7 +204,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const completeSession = useCallback(
         (targetSession: Session | null) => {
             if (targetSession) {
-                handleAuthSession(targetSession);
+                handleAuthSession(targetSession, 'signup');
             }
         },
         [handleAuthSession]
@@ -203,7 +231,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
             if (data?.session) {
                 if (!options?.deferSession) {
-                    handleAuthSession(data.session);
+                    handleAuthSession(data.session, 'signup');
                 }
                 return { data, error: null, confirmationRequired: false };
             }
@@ -245,7 +273,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 type: 'signup',
             });
             if (!error && data?.session) {
-                handleAuthSession(data.session);
+                handleAuthSession(data.session, 'otp_verify');
             }
             return { data, error };
         },
@@ -271,7 +299,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         async (email: string, password: string) => {
             const { data, error } = await supabase.auth.signInWithPassword({ email, password });
             if (!error && data?.session) {
-                handleAuthSession(data.session);
+                handleAuthSession(data.session, 'signin');
             }
             return { error };
         },
@@ -282,7 +310,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         try {
             if (typeof window !== 'undefined' && window.localStorage) {
                 try {
+                    const preservedConversionKeys: Array<[string, string]> = [];
+                    for (let i = 0; i < localStorage.length; i += 1) {
+                        const key = localStorage.key(i);
+                        if (key && key.startsWith('0machine_conv_')) {
+                            const val = localStorage.getItem(key);
+                            if (val !== null) preservedConversionKeys.push([key, val]);
+                        }
+                    }
                     localStorage.clear();
+                    preservedConversionKeys.forEach(([key, val]) => {
+                        localStorage.setItem(key, val);
+                    });
                 } catch (e) {}
             }
             await supabase.auth.signOut();

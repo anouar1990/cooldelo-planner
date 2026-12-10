@@ -119,6 +119,169 @@ document.addEventListener('DOMContentLoaded', () => {
     // Load presets initially
     presetParts.forEach(p => nester.addPart(p));
 
+    // Starter 25-part limit & plan entitlement enforcement (resolved from Supabase user_settings)
+    const STARTER_MAX_PARTS = 25;
+    const SUPABASE_REST_URL = 'https://kfydsuuelaxaffntdjxh.supabase.co';
+    const SUPABASE_PUBLIC_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtmeWRzdXVlbGF4YWZmbnRkanhoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI1NDM1NDQsImV4cCI6MjA4ODExOTU0NH0._hb_RTEmoUevs3fjlv3IaZksZo7Ho3AdIdprYA1OaGQ';
+    let nestingEntitlement = {
+        plan: 'free',
+        maxParts: 0,
+        loaded: false,
+    };
+
+    function getTotalPartsCount() {
+        return nester.parts.reduce((sum, part) => {
+            const q = Number.isInteger(part.quantity) && part.quantity > 0 ? part.quantity : 0;
+            return sum + q;
+        }, 0);
+    }
+
+    function showPlanLimitNotice(message) {
+        let banner = document.getElementById('planLimitNoticeBanner');
+        if (!banner) {
+            banner = document.createElement('div');
+            banner.id = 'planLimitNoticeBanner';
+            banner.style.cssText = [
+                'position:fixed',
+                'top:14px',
+                'left:50%',
+                'transform:translateX(-50%)',
+                'z-index:9999',
+                'max-width:560px',
+                'width:calc(100% - 32px)',
+                'background:#1E1410',
+                'border:1px solid #FE7733',
+                'color:#FFFCE1',
+                'border-radius:12px',
+                'padding:12px 16px',
+                'display:flex',
+                'align-items:center',
+                'justify-content:space-between',
+                'gap:12px',
+                'box-shadow:0 12px 32px rgba(0,0,0,0.55)',
+                'font-size:13px',
+                'font-weight:600',
+            ].join(';');
+            document.body.appendChild(banner);
+        }
+        banner.innerHTML = '';
+        const textSpan = document.createElement('span');
+        textSpan.textContent = message;
+        const actions = document.createElement('div');
+        actions.style.cssText = 'display:flex;align-items:center;gap:8px;flex-shrink:0;';
+        const upgradeLink = document.createElement('a');
+        upgradeLink.href = '/paywall';
+        upgradeLink.textContent = 'Upgrade';
+        upgradeLink.style.cssText = 'background:#FE7733;color:#111317;padding:6px 12px;border-radius:8px;text-decoration:none;font-weight:800;font-size:12px;';
+        const dismissBtn = document.createElement('button');
+        dismissBtn.type = 'button';
+        dismissBtn.textContent = '×';
+        dismissBtn.style.cssText = 'background:transparent;border:none;color:#94A3B8;font-size:18px;cursor:pointer;line-height:1;';
+        dismissBtn.addEventListener('click', () => { banner.style.display = 'none'; });
+        actions.appendChild(upgradeLink);
+        actions.appendChild(dismissBtn);
+        banner.appendChild(textSpan);
+        banner.appendChild(actions);
+        banner.style.display = 'flex';
+    }
+
+    function canAddPartsToNest(additionalQty) {
+        if (!Number.isInteger(additionalQty) || additionalQty < 1) {
+            showPlanLimitNotice('Invalid part quantity detected. Quantity must be a whole number of at least 1.');
+            return false;
+        }
+        if (!nestingEntitlement.loaded) {
+            return true;
+        }
+        if (nestingEntitlement.plan === 'free') {
+            showPlanLimitNotice('True-Shape Sheet Nesting requires Starter ($9/mo, up to 25 parts) or Workshop Pro ($19/mo, unlimited).');
+            return false;
+        }
+        const nextTotal = getTotalPartsCount() + additionalQty;
+        if (nestingEntitlement.plan === 'starter' && nextTotal > STARTER_MAX_PARTS) {
+            showPlanLimitNotice(`Starter plan supports up to ${STARTER_MAX_PARTS} parts per nest (would be ${nextTotal}). Reduce parts or upgrade to Workshop Pro ($19/mo) for unlimited nesting.`);
+            return false;
+        }
+        return true;
+    }
+
+    async function resolveNestingEntitlement() {
+        const host = window.location.hostname;
+        const isLocalhost = host === 'localhost' || host === '127.0.0.1';
+        const { userId, userEmail, accessToken } = getLoggedSessionInfo();
+
+        if (!userId || !accessToken) {
+            nestingEntitlement = isLocalhost
+                ? { plan: 'pro', maxParts: Infinity, loaded: true }
+                : { plan: 'free', maxParts: 0, loaded: true };
+            return nestingEntitlement;
+        }
+
+        const normalizedEmail = (userEmail || '').toLowerCase();
+        if (
+            normalizedEmail.endsWith('@0machine.com') ||
+            normalizedEmail.endsWith('@cooldelo.com') ||
+            normalizedEmail === 'anouarkharbache@gmail.com' ||
+            normalizedEmail === 'cooldelodxf@gmail.com' ||
+            normalizedEmail === 'jocasisto@gmail.com' ||
+            normalizedEmail === 'anwarreal120@gmail.com'
+        ) {
+            nestingEntitlement = { plan: 'pro', maxParts: Infinity, loaded: true };
+            return nestingEntitlement;
+        }
+
+        try {
+            const url = `${SUPABASE_REST_URL}/rest/v1/user_settings?user_id=eq.${encodeURIComponent(userId)}&select=plan,subscription_status,current_period_end`;
+            const res = await fetch(url, {
+                headers: {
+                    apikey: SUPABASE_PUBLIC_ANON_KEY,
+                    Authorization: `Bearer ${accessToken}`,
+                },
+            });
+            if (res.ok) {
+                const rows = await res.json();
+                const row = Array.isArray(rows) ? rows[0] : null;
+                const status = row?.subscription_status || 'free';
+                const periodEndMs = row?.current_period_end ? Date.parse(row.current_period_end) : NaN;
+                const isExpired = Number.isFinite(periodEndMs) && periodEndMs <= Date.now();
+                const isEntitled = (status === 'active' || status === 'trialing') && !isExpired;
+                const resolvedPlan = isEntitled
+                    ? (row?.plan === 'starter' ? 'starter' : 'pro')
+                    : 'free';
+                nestingEntitlement = {
+                    plan: resolvedPlan,
+                    maxParts: resolvedPlan === 'pro' ? Infinity : resolvedPlan === 'starter' ? STARTER_MAX_PARTS : 0,
+                    loaded: true,
+                };
+            } else {
+                nestingEntitlement = { plan: 'free', maxParts: 0, loaded: true };
+            }
+        } catch (err) {
+            nestingEntitlement = isLocalhost
+                ? { plan: 'pro', maxParts: Infinity, loaded: true }
+                : { plan: 'free', maxParts: 0, loaded: true };
+        }
+
+        // Enforce Starter 25-part cap retroactively if URL params loaded >25 parts before auth resolved
+        if (nestingEntitlement.plan === 'starter' && getTotalPartsCount() > STARTER_MAX_PARTS) {
+            let remaining = STARTER_MAX_PARTS;
+            nester.parts.forEach((p) => {
+                const keep = Math.min(Math.max(0, p.quantity || 0), remaining);
+                p.quantity = keep;
+                remaining -= keep;
+            });
+            nester.parts = nester.parts.filter((p) => (p.quantity || 0) > 0);
+            renderPartsList();
+            if (typeof repackLayoutInstant === 'function') repackLayoutInstant();
+            showPlanLimitNotice(`Starter plan supports up to ${STARTER_MAX_PARTS} parts per nest. Loaded parts were capped at ${STARTER_MAX_PARTS}.`);
+        }
+
+        renderPartsList();
+        return nestingEntitlement;
+    }
+
+    const entitlementPromise = resolveNestingEntitlement();
+
     // UI Elements
     const partsListEl = document.getElementById('partsList');
     const startBtn = document.getElementById('startBtn');
@@ -738,7 +901,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const pMg = parseFloat(urlParams.get('margin') || urlParams.get('mg'));
         const pPw = parseFloat(urlParams.get('pw'));
         const pPh = parseFloat(urlParams.get('ph'));
-        const pQty = parseInt(urlParams.get('qty'));
+        const rawQty = (urlParams.get('qty') || '').trim();
+        const pQty = /^\d+$/.test(rawQty) ? Number.parseInt(rawQty, 10) : NaN;
 
         if (pSw && pSw > 0) {
             nester.config.sheetWidth = pSw;
@@ -1022,7 +1186,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Update badge and summary counters
         if (designsCountBadge) designsCountBadge.textContent = nester.parts.length;
-        if (totalItemsSummary) totalItemsSummary.textContent = `${totalItems} total parts`;
+        if (totalItemsSummary) {
+            totalItemsSummary.textContent = nestingEntitlement.plan === 'starter'
+                ? `${totalItems} / ${STARTER_MAX_PARTS} parts (Starter)`
+                : `${totalItems} total parts`;
+        }
         if (emptyPartsState) {
             emptyPartsState.style.display = (nester.parts.length === 0) ? 'flex' : 'none';
         }
@@ -1034,6 +1202,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const idx = parseInt(btn.dataset.index);
                 const action = btn.dataset.action;
                 if (action === 'inc') {
+                    if (!canAddPartsToNest(1)) return;
                     nester.parts[idx].quantity++;
                 } else if (action === 'dec' && nester.parts[idx].quantity > 0) {
                     nester.parts[idx].quantity--;
@@ -1395,6 +1564,20 @@ document.addEventListener('DOMContentLoaded', () => {
     // Start / Stop Nesting
     if (startBtn) {
         startBtn.addEventListener('click', async () => {
+            await entitlementPromise;
+            const totalPartsNow = getTotalPartsCount();
+            if (nestingEntitlement.plan === 'free') {
+                showPlanLimitNotice('True-Shape Sheet Nesting requires Starter ($9/mo, up to 25 parts) or Workshop Pro ($19/mo, unlimited).');
+                return;
+            }
+            if (totalPartsNow < 1) {
+                showPlanLimitNotice('Add at least 1 valid part before starting nesting optimization.');
+                return;
+            }
+            if (nestingEntitlement.plan === 'starter' && totalPartsNow > STARTER_MAX_PARTS) {
+                showPlanLimitNotice(`Starter plan supports up to ${STARTER_MAX_PARTS} parts per nest (currently ${totalPartsNow}). Remove ${totalPartsNow - STARTER_MAX_PARTS} part(s) or upgrade to Workshop Pro ($19/mo).`);
+                return;
+            }
             startBtn.disabled = true;
             if (stopBtn) stopBtn.disabled = false;
             if (statusPill) statusPill.querySelector('.pulse-dot').classList.add('working');
@@ -1570,6 +1753,10 @@ document.addEventListener('DOMContentLoaded', () => {
             alert('No closed 2D polylines or contours found in this DXF.');
             return;
         }
+        const incomingCount = extracted.length * 2;
+        if (!canAddPartsToNest(incomingCount)) {
+            return;
+        }
 
         extracted.forEach((p) => {
             const color = colorPalette[nester.parts.length % colorPalette.length];
@@ -1592,7 +1779,7 @@ document.addEventListener('DOMContentLoaded', () => {
             try {
                 const result = SvgImporter.parseSvgString(svgContent, baseName);
                 if (result && result.parts && result.parts.length > 0) {
-                    let added = 0;
+                    const candidateParts = [];
                     result.parts.forEach((p) => {
                         const contours = (p.contours && p.contours.length > 0) ? p.contours :
                                          (p.geometry && p.geometry.contours && p.geometry.contours.length > 0) ? p.geometry.contours :
@@ -1604,15 +1791,12 @@ document.addEventListener('DOMContentLoaded', () => {
                         if (contours.length === 1) {
                             const poly = contours[0];
                             if (!poly || !Array.isArray(poly) || poly.length < 3) return;
-                            const color = colorPalette[nester.parts.length % colorPalette.length];
-                            nester.addPart({
+                            candidateParts.push({
                                 name: p.name || baseName,
                                 polygon: poly,
                                 holes: allHoles,
                                 quantity: 2,
-                                color: color
                             });
-                            added++;
                         } else {
                             // Multiple disjoint outer contours: add each so no shape is silently dropped
                             contours.forEach((cPoly, cIdx) => {
@@ -1620,20 +1804,23 @@ document.addEventListener('DOMContentLoaded', () => {
                                 const subHoles = allHoles.filter(h => {
                                     return h.length > 0 && GeometryUtil.pointInPolygon(h[0], cPoly);
                                 });
-                                const color = colorPalette[nester.parts.length % colorPalette.length];
-                                nester.addPart({
+                                candidateParts.push({
                                     name: `${p.name || baseName} #${cIdx + 1}`,
                                     polygon: cPoly,
                                     holes: subHoles,
                                     quantity: 2,
-                                    color: color
                                 });
-                                added++;
                             });
                         }
                     });
 
-                    if (added > 0) {
+                    if (candidateParts.length > 0) {
+                        const incomingCount = candidateParts.reduce((s, cp) => s + cp.quantity, 0);
+                        if (!canAddPartsToNest(incomingCount)) return;
+                        candidateParts.forEach((cp) => {
+                            const color = colorPalette[nester.parts.length % colorPalette.length];
+                            nester.addPart({ ...cp, color });
+                        });
                         renderPartsList();
                         repackLayoutInstant();
                         fitToView();
@@ -1652,7 +1839,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const doc = parser.parseFromString(svgContent, 'image/svg+xml');
         const paths = doc.querySelectorAll('path, polygon, rect');
 
-        let added = 0;
+        const candidateFallbackParts = [];
         paths.forEach((el, i) => {
             let poly = [];
             if (el.tagName.toLowerCase() === 'path') {
@@ -1670,18 +1857,21 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             if (poly && poly.length >= 3) {
-                const color = colorPalette[nester.parts.length % colorPalette.length];
-                nester.addPart({
+                candidateFallbackParts.push({
                     name: `${baseName} #${i + 1}`,
                     polygon: poly,
                     quantity: 2,
-                    color: color
                 });
-                added++;
             }
         });
 
-        if (added > 0) {
+        if (candidateFallbackParts.length > 0) {
+            const incomingCount = candidateFallbackParts.reduce((s, cp) => s + cp.quantity, 0);
+            if (!canAddPartsToNest(incomingCount)) return;
+            candidateFallbackParts.forEach((cp) => {
+                const color = colorPalette[nester.parts.length % colorPalette.length];
+                nester.addPart({ ...cp, color });
+            });
             renderPartsList();
             repackLayoutInstant();
             fitToView();
@@ -2284,6 +2474,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (addToNestBtn) {
         addToNestBtn.addEventListener('click', () => {
             if (!currentLaserPart) return;
+            if (!canAddPartsToNest(2)) return;
 
             const color = colorPalette[nester.parts.length % colorPalette.length];
             const partName = currentLaserPart.name || 'Laser_AI_Part';

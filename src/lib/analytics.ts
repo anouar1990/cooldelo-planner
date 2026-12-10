@@ -15,6 +15,10 @@ declare global {
         dataLayer?: any[];
         fbq?: (...args: any[]) => void;
         _fbq?: any;
+        _fbqScriptLoaded?: boolean;
+        __0machineMetaPixelInited?: boolean;
+        __0machineInitialFbPageViewSent?: boolean;
+        __0machineInitialGaPageViewSent?: boolean;
         pintrk?: (...args: any[]) => void;
         ttq?: any;
         snaptr?: (...args: any[]) => void;
@@ -22,7 +26,44 @@ declare global {
 }
 
 let cachedSessionId: string | null = null;
+let lastTrackedPageKey: string | null = null;
 const firedEventsCache = new Set<string>();
+
+const META_PII_KEYS = new Set([
+    'email',
+    'user_email',
+    'phone',
+    'name',
+    'full_name',
+    'first_name',
+    'last_name',
+    'password',
+    'token',
+    'access_token',
+    'refresh_token',
+    'secret',
+]);
+
+export function sanitizeMetaPayload(params: Record<string, any> = {}): Record<string, any> {
+    const clean: Record<string, any> = {};
+    Object.keys(params || {}).forEach((key) => {
+        if (!META_PII_KEYS.has(key.toLowerCase()) && params[key] !== undefined) {
+            clean[key] = params[key];
+        }
+    });
+    return clean;
+}
+
+export function resetPageViewTrackingState() {
+    lastTrackedPageKey = null;
+}
+
+export function consumeInitialPageViewFlags() {
+    if (IS_WEB && typeof window !== 'undefined') {
+        window.__0machineInitialFbPageViewSent = false;
+        window.__0machineInitialGaPageViewSent = false;
+    }
+}
 
 const ATTRIBUTION_KEYS = [
     'utm_source',
@@ -179,25 +220,50 @@ async function getSessionId(): Promise<string> {
 
 /**
  * Track a page view manually across GA4, Meta, Pinterest, TikTok, Snapchat & Supabase.
+ * Deduplicates initial boot PageView against `public/index.html` while preserving
+ * all subsequent genuine SPA route transitions.
  */
-export const trackPageView = async (pageName: string, pagePath: string = '') => {
+export const trackPageView = async (
+    pageName: string,
+    pagePath: string = '',
+    options?: { isInitialMount?: boolean }
+) => {
     captureUTMs();
     const path = pagePath || pageName;
+    const isInitialMount = Boolean(options?.isInitialMount);
+
+    if (!isInitialMount && lastTrackedPageKey === path) {
+        return;
+    }
+    lastTrackedPageKey = path;
+
+    let suppressInitialFb = false;
+    let suppressInitialGa = false;
+    if (IS_WEB && typeof window !== 'undefined' && isInitialMount) {
+        if (window.__0machineInitialFbPageViewSent) {
+            window.__0machineInitialFbPageViewSent = false;
+            suppressInitialFb = true;
+        }
+        if (window.__0machineInitialGaPageViewSent) {
+            window.__0machineInitialGaPageViewSent = false;
+            suppressInitialGa = true;
+        }
+    }
 
     if (IS_WEB && typeof window !== 'undefined') {
-        if (window.gtag) {
+        if (window.gtag && !suppressInitialGa) {
             window.gtag('event', 'page_view', { page_title: pageName, page_path: path });
         }
-        if (window.fbq) {
+        if (window.fbq && !suppressInitialFb) {
             window.fbq('track', 'PageView');
         }
-        if (window.pintrk) {
+        if (window.pintrk && !isInitialMount) {
             window.pintrk('track', 'PageVisit');
         }
-        if (window.ttq && typeof window.ttq.page === 'function') {
+        if (window.ttq && typeof window.ttq.page === 'function' && !isInitialMount) {
             window.ttq.page();
         }
-        if (window.snaptr) {
+        if (window.snaptr && !isInitialMount) {
             window.snaptr('track', 'PAGE_VIEW');
         }
     }
@@ -289,12 +355,13 @@ export const trackEvent = async (
             }
         }
 
-        // 2. Meta Pixel Standard Event Mapping + eventID Deduplication
+        // 2. Meta Pixel Standard Event Mapping + eventID Deduplication + PII sanitization
         if (window.fbq) {
+            const safeMetaPayload = sanitizeMetaPayload(payload);
             if (action === 'signup_completed') {
-                window.fbq('track', 'CompleteRegistration', payload, fbEventOptions);
+                window.fbq('track', 'CompleteRegistration', safeMetaPayload, fbEventOptions);
             } else if (action === 'signup_started') {
-                window.fbq('track', 'Lead', payload, fbEventOptions);
+                window.fbq('track', 'Lead', safeMetaPayload, fbEventOptions);
             } else if (action === 'pro_feature_viewed') {
                 window.fbq('track', 'ViewContent', {
                     content_name: params.feature || 'pro_feature',
@@ -304,7 +371,7 @@ export const trackEvent = async (
                     'track',
                     'InitiateCheckout',
                     {
-                        ...payload,
+                        ...safeMetaPayload,
                         value: numericValue,
                         currency,
                     },
@@ -338,7 +405,7 @@ export const trackEvent = async (
                     fbEventOptions
                 );
             } else {
-                window.fbq('trackCustom', action, payload);
+                window.fbq('trackCustom', action, safeMetaPayload);
             }
         }
 

@@ -38,7 +38,7 @@ interface InvoiceItem {
 export default function InvoiceGeneratorScreen() {
     const navigation = useNavigation<any>();
     const { user } = useAuth();
-    const { isFree, isPro } = useSubscription();
+    const { canAccessFeature } = useSubscription();
     const { requireVerification } = useRequireVerification();
     const { addInvoice } = useWorkshop();
     const { width } = useWindowDimensions();
@@ -48,6 +48,7 @@ export default function InvoiceGeneratorScreen() {
     const [loading, setLoading] = useState(false);
     const [invoices, setInvoices] = useState<any[]>([]);
     const [showProModal, setShowProModal] = useState(false);
+    const [upgradeReason, setUpgradeReason] = useState<'pdf_invoices' | 'whatsapp'>('pdf_invoices');
     const [invoiceToDelete, setInvoiceToDelete] = useState<any | null>(null);
     const [deletingInvoice, setDeletingInvoice] = useState(false);
 
@@ -193,7 +194,8 @@ export default function InvoiceGeneratorScreen() {
 
     const handleGenerateInvoice = async () => {
         if (!user) return;
-        if (!isPro) {
+        if (!canAccessFeature('pdf_invoices')) {
+            setUpgradeReason('pdf_invoices');
             setShowProModal(true);
             return;
         }
@@ -326,7 +328,8 @@ export default function InvoiceGeneratorScreen() {
     };
 
     const handlePrintInvoice = async (invoice: any) => {
-        if (isFree) {
+        if (!canAccessFeature('pdf_invoices')) {
+            setUpgradeReason('pdf_invoices');
             setShowProModal(true);
             return;
         }
@@ -474,7 +477,8 @@ export default function InvoiceGeneratorScreen() {
     };
 
     const handleWhatsAppInvoice = (inv: any) => {
-        if (!isPro) {
+        if (!canAccessFeature('whatsapp')) {
+            setUpgradeReason('whatsapp');
             setShowProModal(true);
             return;
         }
@@ -856,9 +860,13 @@ export default function InvoiceGeneratorScreen() {
             <ProUpgradeModal
                 visible={showProModal}
                 onClose={() => setShowProModal(false)}
-                featureName="Invoice Generator"
-                actionTitle="Generate Invoice"
-                description="Your invoice is ready to generate! Upgrade to Pro ($19/mo) to generate and download professional PDF invoices."
+                featureName={upgradeReason === 'whatsapp' ? 'WhatsApp Quotes' : 'PDF Quotes & Invoices'}
+                actionTitle={upgradeReason === 'whatsapp' ? 'Unlock 1-Click WhatsApp Quotes' : 'Unlock PDF Quotes & Invoices'}
+                description={
+                    upgradeReason === 'whatsapp'
+                        ? '1-Click WhatsApp quote dispatch is included in Workshop Pro ($19/mo).'
+                        : 'Upgrade to Starter ($9/mo) or Workshop Pro ($19/mo) to generate and download professional PDF quotes and client invoices.'
+                }
             />
 
             {/* Confirm Delete Invoice Modal */}

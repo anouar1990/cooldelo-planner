@@ -12,19 +12,16 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from './useAuth';
 import { trackEvent } from '../lib/analytics';
 import { getBillingApiBaseUrl, type PaymentGatewayId } from './usePaymentGateways';
+import {
+  canPlanAccessFeature,
+  getNestingPartLimit,
+  STARTER_NESTING_MAX_PARTS,
+  type BillingCycle,
+  type PlanType,
+  type SubscriptionFeature,
+} from '../lib/entitlements';
 
-export type PlanType = 'free' | 'starter' | 'pro';
-export type BillingCycle = 'monthly' | 'annual';
-
-export type SubscriptionFeature =
-  | 'inventory'
-  | 'design_downloads'
-  | 'pdf_invoices'
-  | 'nesting'
-  | 'csv_export'
-  | 'whatsapp'
-  | 'analytics'
-  | 'team';
+export { STARTER_NESTING_MAX_PARTS, type BillingCycle, type PlanType, type SubscriptionFeature };
 
 export const STRIPE_PRICES = {
   STARTER_MONTHLY: process.env.EXPO_PUBLIC_STRIPE_STARTER_MONTHLY_PRICE_ID ?? 'price_1TAtn4GNkz6GTxuMwTn9DjU3',
@@ -59,6 +56,7 @@ export interface SubscriptionContextValue {
   isPro: boolean;
   isTrial: boolean;
   canAccessFeature: (feature: SubscriptionFeature) => boolean;
+  nestingMaxParts: number | null;
   createCheckoutSession: (
     targetPlan: 'starter' | 'pro',
     cycle?: BillingCycle,
@@ -224,24 +222,16 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const isPro = subscription.plan === 'pro';
   const isTrial = subscription.status === 'trialing';
 
+  const nestingMaxParts = useMemo(
+    () => getNestingPartLimit(subscription.plan),
+    [subscription.plan]
+  );
+
   const canAccessFeature = useCallback(
     (feature: SubscriptionFeature): boolean => {
-      // Exclude design_downloads during 3-day trial period to prevent file scraping
-      if (feature === 'design_downloads' && isTrial) {
-        return false;
-      }
-
-      if (isPro) return true;
-      if (isStarter) {
-        return (
-          feature === 'inventory' ||
-          feature === 'design_downloads' ||
-          feature === 'pdf_invoices'
-        );
-      }
-      return false;
+      return canPlanAccessFeature(subscription.plan, subscription.status, feature);
     },
-    [isPro, isStarter, isTrial]
+    [subscription.plan, subscription.status]
   );
 
   const openUrlSafe = useCallback((url: string) => {
@@ -460,6 +450,7 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
       isPro,
       isTrial,
       canAccessFeature,
+      nestingMaxParts,
       createCheckoutSession,
       openCustomerPortal,
       applyPromoCode,
@@ -474,6 +465,7 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
       isPro,
       isTrial,
       canAccessFeature,
+      nestingMaxParts,
       createCheckoutSession,
       openCustomerPortal,
       applyPromoCode,

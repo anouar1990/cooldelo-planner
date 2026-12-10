@@ -79,7 +79,7 @@ function QuickToolCard({
 
 export default function DashboardScreen({ navigation }: any) {
     const { signOut } = useAuth();
-    const { isFree, isStarter, isPro } = useSubscription();
+    const { isFree, isStarter, isPro, canAccessFeature } = useSubscription();
     const { language, setLanguage, t } = useLanguage();
     const { colors } = useTheme();
     const { profile, stats, orders, materials, exportBackupData } = useWorkshop();
@@ -300,12 +300,12 @@ export default function DashboardScreen({ navigation }: any) {
                         <QuickToolCard
                             icon={<Layers color="#B1FA63" size={20} />}
                             title="0machine Nest"
-                            badge="PRO"
+                            badge={isPro ? 'PRO' : isStarter ? '25 PARTS' : 'PRO'}
                             desc="True-Shape sheet nesting"
                             color="#B1FA63"
                             colors={colors}
                             onPress={() => {
-                                if (!isPro) {
+                                if (!canAccessFeature('nesting')) {
                                     setShowProModal(true);
                                     return;
                                 }
