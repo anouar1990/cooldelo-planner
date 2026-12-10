@@ -91,10 +91,11 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   const fetchSubscription = useCallback(async () => {
     const isLocalDev =
+      typeof __DEV__ !== 'undefined' &&
+      __DEV__ &&
       typeof window !== 'undefined' &&
       (window.location.hostname === 'localhost' ||
-        window.location.hostname === '127.0.0.1' ||
-        window.localStorage?.getItem('0machine_dev_pro') === 'true');
+        window.location.hostname === '127.0.0.1');
 
     if (!userId) {
       if (isLocalDev) {
@@ -153,18 +154,27 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
         const rawPlan =
           (data?.plan as PlanType) ?? (data?.subscription_status === 'active' ? 'pro' : 'free');
         const rawStatus = data?.subscription_status ?? (isAdminOwner ? 'active' : 'free');
+        const periodEndMs = data?.current_period_end ? Date.parse(data.current_period_end) : NaN;
+        const isExpired = Number.isFinite(periodEndMs) && periodEndMs <= Date.now();
+        const isEntitledStatus =
+          (rawStatus === 'active' || rawStatus === 'trialing') && !isExpired;
         const finalPlan = isAdminOwner
           ? 'pro'
-          : rawStatus === 'active' || rawStatus === 'trialing'
+          : isEntitledStatus
           ? rawPlan === 'free'
             ? 'pro'
             : rawPlan
           : 'free';
+        const finalStatus = isAdminOwner
+          ? 'active'
+          : isExpired && (rawStatus === 'active' || rawStatus === 'trialing')
+          ? 'cancelled'
+          : rawStatus;
 
         setSubscription({
           plan: finalPlan,
           billingCycle: (data?.billing_cycle as BillingCycle) ?? 'monthly',
-          status: isAdminOwner ? 'active' : rawStatus,
+          status: finalStatus,
           stripeCustomerId: data?.stripe_customer_id ?? null,
           stripeSubscriptionId: data?.stripe_subscription_id ?? null,
           currentPeriodEnd: data?.current_period_end ?? null,
@@ -431,65 +441,13 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
   }, [userId, userEmail, subscription.stripeCustomerId, openUrlSafe]);
 
   const applyPromoCode = useCallback(
-    async (code: string): Promise<{ success: boolean; message: string }> => {
-      const cleanCode = code.trim().toUpperCase();
-      const validCodes = [
-        '3DAYSFREE',
-        'FREE3',
-        'TRIAL3',
-        '1MONTHFREE',
-        'FREE30',
-        'VIP30',
-        'MAKER30',
-        '0MACHINE100',
-        'STARTER9',
-        'PRO19',
-      ];
-
-      if (!validCodes.includes(cleanCode)) {
-        return { success: false, message: 'Invalid promo code. Try "3DAYSFREE" or "FREE3".' };
-      }
-
-      if (!userId) {
-        return { success: false, message: 'Please sign in to redeem your coupon code.' };
-      }
-
-      try {
-        setCheckoutLoading(true);
-        const threeDaysFromNow = new Date();
-        threeDaysFromNow.setDate(threeDaysFromNow.getDate() + 3);
-        const targetPlan: PlanType = cleanCode === 'STARTER9' ? 'starter' : 'pro';
-
-        const { error: updateError } = await supabase.from('user_settings').upsert(
-          {
-            user_id: userId,
-            subscription_status: 'trialing',
-            plan: targetPlan,
-            current_period_end: threeDaysFromNow.toISOString(),
-          },
-          { onConflict: 'user_id' }
-        );
-
-        if (updateError) throw updateError;
-
-        await fetchSubscription();
-        trackEvent('promo_code_applied', { code: cleanCode, plan: targetPlan });
-
-        return {
-          success: true,
-          message: `Promo Code "${cleanCode}" Applied. 3-Day Free Trial activated (Design Library downloads excluded until paid).`,
-        };
-      } catch (err: any) {
-        console.error('Apply promo code error:', err);
-        return {
-          success: false,
-          message: err.message || 'Failed to apply promo code. Please try again.',
-        };
-      } finally {
-        setCheckoutLoading(false);
-      }
+    async (_code: string): Promise<{ success: boolean; message: string }> => {
+      return {
+        success: false,
+        message: 'Promo and coupon codes are redeemed directly at Stripe Checkout.',
+      };
     },
-    [userId, fetchSubscription]
+    []
   );
 
   const value = useMemo<SubscriptionContextValue>(

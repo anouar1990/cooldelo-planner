@@ -26,14 +26,12 @@ export default function LaserAiScreen() {
     const [bypassDesktopNotice, setBypassDesktopNotice] = useState(false);
     const isMobile = width < 768;
 
-    // Access granted if user is Pro OR user has prepaid AI credits (> 0) OR local dev/admin mode
-    const isLocalOrDev = typeof window !== 'undefined' && (
-        window.location.hostname === 'localhost' ||
-        window.location.hostname === '127.0.0.1' ||
-        window.localStorage?.getItem('0machine_dev_pro') === 'true' ||
-        window.location.search.includes('tool=laserai') ||
-        window.location.search.includes('access=granted')
-    );
+    // Access granted strictly to Pro subscribers or users with positive AI credits (local __DEV__ only on localhost)
+    const isLocalOrDev =
+        typeof __DEV__ !== 'undefined' &&
+        __DEV__ &&
+        typeof window !== 'undefined' &&
+        (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
     const hasAccess = isPro || balance > 0 || isLocalOrDev;
 
     // Free User with 0 Credits Access Guard
