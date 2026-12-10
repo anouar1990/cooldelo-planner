@@ -67,4 +67,13 @@ if (fs.existsSync(indexHtmlPath)) {
     indexHtml = indexHtml.replace(/%PUBLIC_URL%\//g, '/').replace(/%PUBLIC_URL%/g, '');
     fs.writeFileSync(indexHtmlPath, indexHtml);
     console.log('Successfully normalized %PUBLIC_URL% in web-build/index.html');
+
+    // Belt-and-suspenders SPA route entry files for Vercel cleanUrls: true
+    // Guarantees Stripe /success, AI recharge /dashboard, and /paywall always
+    // return HTTP 200 with full SPA HTML + query params preserved.
+    const spaAliasFiles = ['success.html', 'dashboard.html', 'paywall.html'];
+    for (const aliasFile of spaAliasFiles) {
+        fs.copyFileSync(indexHtmlPath, path.join(__dirname, '../web-build', aliasFile));
+        console.log(`Generated SPA entry web-build/${aliasFile}`);
+    }
 }

@@ -5,9 +5,9 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "rewrites": [
-    { "source": "/auth/callback", "destination": "/index.html" },
-    { "source": "/nest", "destination": "/nest/index.html" },
+    { "source": "/auth/callback", "destination": "/auth/callback" },
+    { "source": "/nest", "destination": "/nest" },
     { "source": "/nest/(.*)", "destination": "/nest/$1" },
-    { "source": "/((?!assets/|_expo/|nest|.*\\..*).*)", "destination": "/index.html" }
+    { "source": "/((?!assets/|_expo/|nest|.*\\..*).*)", "destination": "/" }
   ]
 }
