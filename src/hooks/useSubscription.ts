@@ -387,14 +387,25 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
     try {
       setCheckoutLoading(true);
 
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData?.session?.access_token;
+      if (!accessToken) {
+        Alert.alert(
+          'Authentication Required',
+          'Please sign in again to manage your billing.'
+        );
+        return;
+      }
+
       const portalApiUrl = `${getBillingApiBaseUrl()}/api/customer-portal`;
 
       const res = await fetch(portalApiUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
         body: JSON.stringify({
-          userId,
-          userEmail,
           returnUrl:
             Platform.OS === 'web' && typeof window !== 'undefined'
               ? window.location.origin
@@ -428,7 +439,7 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
     } finally {
       setCheckoutLoading(false);
     }
-  }, [userId, userEmail, subscription.stripeCustomerId, openUrlSafe]);
+  }, [userId, subscription.stripeCustomerId, openUrlSafe]);
 
   const applyPromoCode = useCallback(
     async (_code: string): Promise<{ success: boolean; message: string }> => {

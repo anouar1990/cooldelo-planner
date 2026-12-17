@@ -44,7 +44,7 @@ export default function LaserAiScreen() {
                             <Sparkles size={28} color="#FE7733" />
                         </View>
                         <View style={styles.proBadge}>
-                            <Zap size={11} color="#111317" fill="#111317" />
+                            <Zap size={11} color="#09090B" fill="#09090B" />
                             <Text style={styles.proBadgeText}>PRO</Text>
                         </View>
                         <Text style={[styles.lockedTitle, { color: colors.text }]}>
@@ -85,9 +85,9 @@ export default function LaserAiScreen() {
                                 onPress={() => setShowProModal(true)}
                                 activeOpacity={0.85}
                             >
-                                <Zap size={16} color="#111317" fill="#111317" />
+                                <Zap size={16} color="#09090B" fill="#09090B" />
                                 <Text style={styles.upgradeBtnText}>Upgrade to Pro ($19/mo)</Text>
-                                <ArrowRight size={16} color="#111317" />
+                                <ArrowRight size={16} color="#09090B" />
                             </TouchableOpacity>
 
                             <TouchableOpacity 
@@ -96,11 +96,11 @@ export default function LaserAiScreen() {
                                 activeOpacity={0.85}
                                 disabled={rechargeLoading}
                             >
-                                <Coins size={16} color="#0B0D13" />
-                                <Text style={[styles.upgradeBtnText, { color: '#0B0D13' }]}>
+                                <Coins size={16} color="#09090B" />
+                                <Text style={[styles.upgradeBtnText, { color: '#09090B' }]}>
                                     {rechargeLoading ? 'Opening Checkout...' : 'Or Recharge Credits (from $10)'}
                                 </Text>
-                                <ArrowRight size={16} color="#0B0D13" />
+                                <ArrowRight size={16} color="#09090B" />
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -133,12 +133,12 @@ export default function LaserAiScreen() {
     // Pro User View — Web View (Seamless Dashboard Integration)
     if (Platform.OS === 'web') {
         return (
-            <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
-                {/* Embedded Studio Top Toolbar */}
-                <View style={[styles.topBar, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <SafeAreaView style={[styles.safe, { backgroundColor: '#09090B' }]}>
+                {/* Embedded Studio Top Toolbar — Obsidian Minimalist */}
+                <View style={[styles.topBar, { backgroundColor: '#09090B', borderColor: 'rgba(255,255,255,0.08)' }]}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                        <Sparkles size={18} color="#FE7733" />
-                        <Text style={[styles.topBarTitle, { color: colors.text }]}>
+                        <Sparkles size={16} color="#FE7733" />
+                        <Text style={[styles.topBarTitle, { color: '#FAFAFA' }]}>
                             LaserAI Studio
                         </Text>
                         {isPro && (
@@ -152,17 +152,17 @@ export default function LaserAiScreen() {
                                 flexDirection: 'row',
                                 alignItems: 'center',
                                 gap: 5,
-                                backgroundColor: 'rgba(177, 250, 99, 0.12)',
-                                borderColor: 'rgba(177, 250, 99, 0.3)',
+                                backgroundColor: '#131316',
+                                borderColor: 'rgba(255,255,255,0.1)',
                                 borderWidth: 1,
-                                paddingHorizontal: 8,
+                                paddingHorizontal: 9,
                                 paddingVertical: 4,
-                                borderRadius: 12,
+                                borderRadius: 8,
                             }}
                             activeOpacity={0.8}
                         >
-                            <Coins size={12} color="#B1FA63" />
-                            <Text style={{ color: '#B1FA63', fontSize: 11, fontWeight: '700', fontFamily: 'monospace' }}>
+                            <Coins size={12} color="#A1A1AA" />
+                            <Text style={{ color: '#FAFAFA', fontSize: 11, fontWeight: '700', fontFamily: 'monospace' }}>
                                 {balance} Credits
                             </Text>
                             <Text style={{ color: '#FE7733', fontSize: 10, fontWeight: '800' }}>+ Add</Text>
@@ -173,7 +173,7 @@ export default function LaserAiScreen() {
                         onPress={() => window.open(STUDIO_URL, '_blank')}
                         activeOpacity={0.8}
                     >
-                        <ExternalLink size={13} color="#FFF" />
+                        <ExternalLink size={13} color="#D4D4D8" />
                         <Text style={styles.openTabText}>Open ↗</Text>
                     </TouchableOpacity>
                 </View>
@@ -186,7 +186,7 @@ export default function LaserAiScreen() {
                             width: '100%',
                             height: '100%',
                             border: 'none',
-                            backgroundColor: '#111317',
+                            backgroundColor: '#09090B',
                         }}
                         title="0machine LaserAI Studio"
                     />
@@ -207,9 +207,9 @@ export default function LaserAiScreen() {
                     </Text>
                     <TouchableOpacity
                         style={styles.upgradeBtn}
-                        onPress={() => Linking.openURL('https://planner.0machine.ai' + STUDIO_URL)}
+                        onPress={() => Linking.openURL('https://app.0machine.com' + STUDIO_URL)}
                     >
-                        <ExternalLink size={16} color="#111317" />
+                        <ExternalLink size={16} color="#09090B" />
                         <Text style={styles.upgradeBtnText}>Launch LaserAI Studio ↗</Text>
                     </TouchableOpacity>
                 </View>
@@ -251,22 +251,22 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
-        backgroundColor: '#23262C',
+        backgroundColor: '#131316',
         paddingHorizontal: 12,
         paddingVertical: 6,
         borderRadius: 8,
         borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.08)',
+        borderColor: 'rgba(255,255,255,0.1)',
     },
     openTabText: {
         fontSize: 11,
         fontWeight: '700',
-        color: '#FFF',
+        color: '#FAFAFA',
     },
     iframeContainer: {
         flex: 1,
         width: '100%',
-        backgroundColor: '#111317',
+        backgroundColor: '#09090B',
     },
     lockedContainer: {
         flex: 1,
@@ -305,7 +305,7 @@ const styles = StyleSheet.create({
     proBadgeText: {
         fontSize: 9,
         fontWeight: '900',
-        color: '#111317',
+        color: '#09090B',
     },
     lockedTitle: {
         fontSize: 22,
@@ -351,6 +351,6 @@ const styles = StyleSheet.create({
     upgradeBtnText: {
         fontSize: 14,
         fontWeight: '800',
-        color: '#111317',
+        color: '#09090B',
     },
 });

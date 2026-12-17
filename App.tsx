@@ -57,11 +57,11 @@ const DashStack = createNativeStackNavigator();
 const ProjectStack = createNativeStackNavigator();
 
 const COLORS = {
-  bg: '#111317',
-  surface: '#1A1D21',
+  bg: '#09090B',
+  surface: '#131316',
   border: 'rgba(255,255,255,0.08)',
   primary: '#FE7733',
-  textSub: '#8B95A8',
+  textSub: '#A1A1AA',
 };
 
 function DashboardNavigator() {
@@ -510,7 +510,7 @@ export default function App() {
 
 const styles = StyleSheet.create({
   loadingScreen: {
-    flex: 1, backgroundColor: '#0A0C12',
+    flex: 1, backgroundColor: '#09090B',
     justifyContent: 'center', alignItems: 'center',
   },
   loadingBrand: {
@@ -518,7 +518,7 @@ const styles = StyleSheet.create({
   },
   checkoutBackdrop: {
     flex: 1,
-    backgroundColor: '#0A0C12',
+    backgroundColor: '#09090B',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,

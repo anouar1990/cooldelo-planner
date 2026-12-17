@@ -46,7 +46,7 @@ const styles = StyleSheet.create({
     },
     subtitle: {
         fontSize: 12,
-        color: '#8B95A8',
+        color: '#A1A1AA',
         lineHeight: 17,
     },
     statusBox: {

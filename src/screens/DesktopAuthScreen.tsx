@@ -14,7 +14,7 @@ import { SocialAuthButtons } from '../components/SocialAuthButtons';
 import { SignupSuccessTransition } from '../components/SignupSuccessTransition';
 
 const C = {
-    bg: '#111317', surface: '#1A1D21', surface2: '#23262C',
+    bg: '#09090B', surface: '#131316', surface2: '#18181D',
     border: 'rgba(255,255,255,0.08)', primary: '#FE7733',
     blue: '#3B82F6', amber: '#F59E0B', green: '#10B981',
     text: '#FFFFFF', sub: '#A3AEBF', dim: '#94A3B8',

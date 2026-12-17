@@ -16,13 +16,13 @@ import { trackEvent } from '../lib/analytics';
 import AdminUploadScreen from './AdminUploadScreen';
 
 const COLORS = {
-    bg: '#111317',
-    surface: '#1A1D21',
-    surfaceHover: '#23262C',
+    bg: '#09090B',
+    surface: '#131316',
+    surfaceHover: '#18181D',
     border: 'rgba(255,255,255,0.08)',
     primary: '#FE7733',
-    textSub: '#8B95A8',
-    text: '#F1F5F9',
+    textSub: '#A1A1AA',
+    text: '#FAFAFA',
     gold: '#F59E0B',
 };
 
@@ -411,7 +411,7 @@ const styles = StyleSheet.create({
     lockBadge: { position: 'absolute', bottom: 8, left: 8, backgroundColor: COLORS.primary, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2, flexDirection: 'row', alignItems: 'center', gap: 4 },
     lockText: { fontSize: 9, fontWeight: '900', color: '#FFF' },
     freeSampleBadge: { position: 'absolute', bottom: 8, left: 8, backgroundColor: '#B1FA63', borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },
-    freeSampleText: { fontSize: 9, fontWeight: '900', color: '#0B0D13' },
+    freeSampleText: { fontSize: 9, fontWeight: '900', color: '#09090B' },
 
     cardInfo: { padding: 10 },
     cardTitle: { fontSize: 13, fontWeight: '700', color: COLORS.text, marginBottom: 4 },

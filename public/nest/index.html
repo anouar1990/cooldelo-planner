@@ -10,7 +10,7 @@
     <base href="/nest/">
     <link rel="icon" type="image/svg+xml" href="/nest/icon.svg">
     <link rel="alternate icon" type="image/png" href="/favicon.png">
-    <link rel="stylesheet" href="/nest/styles.css?v=25">
+    <link rel="stylesheet" href="/nest/styles.css?v=27">
 </head>
 
 <body>
@@ -613,7 +613,7 @@
     </div>
 
     <!-- ============================================== -->
-    <!-- 0machine LaserAI Studio Modal (Inspired by LaserBurn AI) -->
+    <!-- 0machine LaserAI Studio (Obsidian Minimalist)   -->
     <!-- ============================================== -->
     <div class="laser-ai-modal-overlay" id="laserAiModal">
         <div class="laser-ai-modal">
@@ -623,157 +623,130 @@
                     <div class="modal-title">
                         <span>0machine</span> LaserAI Studio
                     </div>
-                    <div class="modal-badge">CAD/CAM v2.0</div>
+                    <div class="modal-badge">CAD / CAM</div>
                 </div>
                 <button class="modal-close-btn" id="closeLaserAiModalBtn" title="Close Studio">&times;</button>
             </div>
 
             <!-- Modal Body (2-Column Studio) -->
             <div class="modal-body">
-                <!-- Left: Studio Controls -->
+                <!-- Left: Minimalist Prompt Composer & CAD Controls -->
                 <div class="studio-controls">
                     <!-- Tab Switcher -->
                     <div class="studio-tabs">
-                        <button class="studio-tab-btn active" id="tabPromptBtn">✨ Text-to-Laser AI</button>
-                        <button class="studio-tab-btn" id="tabTraceBtn">🖼️ Photo to CAD Vector</button>
+                        <button class="studio-tab-btn active" id="tabPromptBtn">Text to Vector</button>
+                        <button class="studio-tab-btn" id="tabTraceBtn">Photo to Vector</button>
                     </div>
 
                     <!-- TAB 1: TEXT-TO-LASER AI GENERATOR -->
-                    <div id="aiPromptSection" style="display: flex; flex-direction: column; gap: 12px;">
-                        <!-- Compact Engine & Wallet Bar -->
-                        <div
-                            style="display: flex; align-items: center; justify-content: space-between; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-color); border-radius: 8px; padding: 7px 10px;">
-                            <div style="display: flex; align-items: center; gap: 6px;">
-                                <span
-                                    style="width: 7px; height: 7px; border-radius: 50%; background: #10B981; box-shadow: 0 0 6px #10B981; display: inline-block;"></span>
-                                <span id="apiKeyStatus"
-                                    style="font-size: 11px; font-weight: 700; color: #E5E7EB;">LaserAI v2.0</span>
-                            </div>
-                            <div id="aiWalletStatusPill" style="display: flex; align-items: center; gap: 8px;">
-                                <span
-                                    style="font-size: 11px; font-weight: 700; color: #B1FA63; font-family: monospace;">⚡
-                                    <span id="aiWalletBalanceText">--</span> Credits</span>
-                                <button id="rechargeAiWalletBtn"
-                                    style="background: rgba(177, 250, 99, 0.15); color: #B1FA63; border: 1px solid rgba(177, 250, 99, 0.35); border-radius: 6px; padding: 3px 8px; font-size: 10px; font-weight: 800; cursor: pointer; transition: all 0.2s;">+
-                                    Add</button>
+                    <div id="aiPromptSection" class="studio-section-stack">
+                        <!-- Enlarged Obsidian Chat Composer Card -->
+                        <div class="studio-composer-card">
+                            <label for="aiPromptInput" class="studio-composer-label">Describe Your Laser Cut Design</label>
+                            <textarea
+                                id="aiPromptInput"
+                                class="studio-prompt-textarea"
+                                rows="4"
+                                placeholder="Star Wars TIE fighter with intricate hexagonal wing cutouts"
+                            ></textarea>
+
+                            <div class="studio-composer-toolbar">
+                                <div class="studio-composer-status">
+                                    <span class="studio-status-dot"></span>
+                                    <span id="apiKeyStatus" class="studio-engine-name">LaserAI v3</span>
+                                    <div id="aiWalletStatusPill" class="studio-wallet-pill">
+                                        <span class="studio-wallet-balance"><span id="aiWalletBalanceText">--</span> Credits</span>
+                                        <button type="button" id="rechargeAiWalletBtn" class="studio-add-credits-btn">+ Add</button>
+                                    </div>
+                                </div>
+
+                                <button type="button" class="studio-generate-btn" id="generateLaserBtn">
+                                    <span>Generate</span>
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <line x1="7" y1="17" x2="17" y2="7"></line>
+                                        <polyline points="7 7 17 7 17 17"></polyline>
+                                    </svg>
+                                </button>
                             </div>
                         </div>
 
+                        <!-- Minimalist Mode Selector -->
                         <div>
-                            <label class="control-label"
-                                style="margin-bottom: 5px; font-size: 11px; font-weight: 700; color: var(--text-secondary);">
-                                Prompt
-                            </label>
-                            <input type="text" id="aiPromptInput" class="input-field"
-                                placeholder='Describe shape or text (e.g. "I love you mom plaque", "Eagle crest", "Gear keychain")...'
-                                value="" style="font-size: 13px;">
-                        </div>
-
-                        <!-- 4 Laser Modes Grid (LaserBurn AI Architecture) -->
-                        <div>
-                            <label class="control-label"
-                                style="margin-bottom: 5px; font-size: 11px; font-weight: 700; color: var(--text-secondary);">
-                                Laser Mode
-                            </label>
+                            <label class="studio-field-label">Laser Cut Style</label>
                             <div class="mode-cards-grid">
                                 <div class="mode-card active" data-mode="standard">
-                                    <div class="mode-card-title">🦅 Cut &amp; Engrave</div>
+                                    <div class="mode-card-title">Cut &amp; Engrave</div>
+                                </div>
+                                <div class="mode-card" data-mode="intricate-cut">
+                                    <div class="mode-card-title">Intricate / Mechanical</div>
                                 </div>
                                 <div class="mode-card" data-mode="connected-stencil">
-                                    <div class="mode-card-title">⚡ Stencil</div>
+                                    <div class="mode-card-title">Stencil</div>
                                 </div>
                                 <div class="mode-card" data-mode="keychain-medallion">
-                                    <div class="mode-card-title">🔑 Keychain</div>
+                                    <div class="mode-card-title">Keychain</div>
                                 </div>
                                 <div class="mode-card" data-mode="layered-scene">
-                                    <div class="mode-card-title">🌲 Multi-Layer</div>
+                                    <div class="mode-card-title">Multi-Layer</div>
                                 </div>
-                            </div>
-                        </div>
-
-                        <!-- Quick Presets Row -->
-                        <div>
-                            <div class="preset-pills-row">
-                                <button class="preset-pill" data-preset="plaque">❤️ Mom Plaque</button>
-                                <button class="preset-pill" data-preset="eagle">🦅 Eagle</button>
-                                <button class="preset-pill" data-preset="wolf">🐺 Wolf</button>
-                                <button class="preset-pill" data-preset="gear">⚙️ Gear</button>
-                                <button class="preset-pill" data-preset="mountain">🌲 Mountain</button>
                             </div>
                         </div>
 
                         <!-- Target Size Dimension Slider -->
-                        <div class="slider-group">
+                        <div class="slider-group studio-surface-card">
                             <div class="slider-label">
-                                <span>Target Size (Width)</span>
-                                <span id="targetSizeVal">120 mm</span>
+                                <span>Target Width (Millimeters)</span>
+                                <span id="targetSizeVal" class="studio-mono-val">120 mm</span>
                             </div>
-                            <input type="range" id="targetSizeSlider" class="slider-range" min="50" max="350" step="5"
-                                value="120">
+                            <input type="range" id="targetSizeSlider" class="slider-range" min="50" max="350" step="5" value="120">
                         </div>
-
-                        <button class="glow-ai-btn" id="generateLaserBtn"
-                            style="width: 100%; padding: 12px; margin-top: 4px;">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                stroke-width="2.5">
-                                <polygon
-                                    points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2">
-                                </polygon>
-                            </svg>
-                            Generate Laser Vectors
-                        </button>
                     </div>
 
                     <!-- TAB 2: SMART RASTER-TO-VECTOR TRACER -->
-                    <div id="aiTraceSection" style="display: none; flex-direction: column; gap: 14px;">
+                    <div id="aiTraceSection" class="studio-section-stack" style="display: none;">
                         <div class="studio-dropzone" id="tracerDropzone">
                             <input type="file" id="tracerFileInput" accept="image/*" style="display: none;">
-                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                stroke-width="2" style="color: var(--accent); margin-bottom: 8px;">
+                            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="studio-dropzone-icon">
                                 <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
                                 <circle cx="8.5" cy="8.5" r="1.5"></circle>
                                 <polyline points="21 15 16 10 5 21"></polyline>
                             </svg>
-                            <div style="font-size: 12px; font-weight: 700; color: #fff;">Drop Photo / Sketch / Logo
+                            <div class="studio-dropzone-title">Drop Photo, Sketch, or Logo</div>
+                            <div class="studio-dropzone-sub">PNG, JPG, or WebP</div>
+                        </div>
+
+                        <div class="studio-surface-card studio-sliders-stack">
+                            <div class="slider-group">
+                                <div class="slider-label">
+                                    <span>Contrast Threshold</span>
+                                    <span id="thresholdVal" class="studio-mono-val">128</span>
+                                </div>
+                                <input type="range" id="thresholdSlider" class="slider-range" min="10" max="245" value="128">
                             </div>
-                            <div style="font-size: 10px; color: var(--text-muted); margin-top: 4px;">PNG, JPG, or WebP
+
+                            <div class="slider-group">
+                                <div class="slider-label">
+                                    <span>Curve Smoothing (RDP)</span>
+                                    <span id="smoothingVal" class="studio-mono-val">1.5</span>
+                                </div>
+                                <input type="range" id="smoothingSlider" class="slider-range" min="0.5" max="5.0" step="0.2" value="1.5">
+                            </div>
+
+                            <div class="slider-group">
+                                <div class="slider-label">
+                                    <span>Denoise / Speckle Filter</span>
+                                    <span id="speckleVal" class="studio-mono-val">12 px</span>
+                                </div>
+                                <input type="range" id="speckleSlider" class="slider-range" min="0" max="40" value="12">
                             </div>
                         </div>
 
-                        <!-- Sliders -->
-                        <div class="slider-group">
-                            <div class="slider-label">
-                                <span>Contrast Threshold</span>
-                                <span id="thresholdVal">128</span>
-                            </div>
-                            <input type="range" id="thresholdSlider" class="slider-range" min="10" max="245"
-                                value="128">
-                        </div>
-
-                        <div class="slider-group">
-                            <div class="slider-label">
-                                <span>CAD Smoothing (Bézier RDP)</span>
-                                <span id="smoothingVal">1.5</span>
-                            </div>
-                            <input type="range" id="smoothingSlider" class="slider-range" min="0.5" max="5.0" step="0.2"
-                                value="1.5">
-                        </div>
-
-                        <div class="slider-group">
-                            <div class="slider-label">
-                                <span>Denoise / Speckle Filter</span>
-                                <span id="speckleVal">12 px</span>
-                            </div>
-                            <input type="range" id="speckleSlider" class="slider-range" min="0" max="40" value="12">
-                        </div>
-
-                        <div style="display: flex; align-items: center; justify-content: space-between;">
-                            <label
-                                style="font-size: 12px; color: var(--text-secondary); display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                                <input type="checkbox" id="invertColorsCheck" style="accent-color: var(--accent);">
+                        <div class="studio-trace-footer">
+                            <label class="studio-checkbox-label">
+                                <input type="checkbox" id="invertColorsCheck" style="accent-color: #FE7733;">
                                 Invert Black / White
                             </label>
-                            <button class="btn-secondary" id="retraceBtn" style="padding: 6px 14px; font-size: 11px;">
+                            <button type="button" class="btn-secondary studio-retrace-btn" id="retraceBtn">
                                 Retrace Vectors
                             </button>
                         </div>
@@ -783,59 +756,41 @@
                 <!-- Right: Interactive CAD Vector Viewport & Telemetry -->
                 <div class="studio-preview">
                     <!-- CAM Layer Toggles -->
-                    <div class="layer-toggles-bar"
-                        style="display: flex; gap: 8px; margin-bottom: 8px; align-items: center; justify-content: space-between;">
-                        <div style="display: flex; gap: 6px; align-items: center;">
-                            <button type="button" class="layer-toggle-btn active" id="toggleCutLayer"
-                                style="padding: 4px 8px; font-size: 11px; border-radius: 6px; border: 1px solid rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.15); color: #FCA5A5; cursor: pointer; font-weight: 700; display: flex; align-items: center; gap: 4px;">
-                                <span
-                                    style="width: 6px; height: 6px; border-radius: 50%; background: #EF4444; display: inline-block;"></span>
+                    <div class="layer-toggles-bar">
+                        <div class="layer-toggles-group">
+                            <button type="button" class="layer-toggle-btn active" id="toggleCutLayer">
+                                <span class="layer-dot" style="background: #EF4444;"></span>
                                 Cut
                             </button>
-                            <button type="button" class="layer-toggle-btn active" id="toggleScoreLayer"
-                                style="padding: 4px 8px; font-size: 11px; border-radius: 6px; border: 1px solid rgba(59, 130, 246, 0.4); background: rgba(59, 130, 246, 0.15); color: #93C5FD; cursor: pointer; font-weight: 700; display: flex; align-items: center; gap: 4px;">
-                                <span
-                                    style="width: 6px; height: 6px; border-radius: 50%; background: #3B82F6; display: inline-block;"></span>
+                            <button type="button" class="layer-toggle-btn active" id="toggleScoreLayer">
+                                <span class="layer-dot" style="background: #3B82F6;"></span>
                                 Score
                             </button>
-                            <button type="button" class="layer-toggle-btn active" id="toggleEngraveLayer"
-                                style="padding: 4px 8px; font-size: 11px; border-radius: 6px; border: 1px solid rgba(156, 163, 175, 0.4); background: rgba(156, 163, 175, 0.15); color: #E5E7EB; cursor: pointer; font-weight: 700; display: flex; align-items: center; gap: 4px;">
-                                <span
-                                    style="width: 6px; height: 6px; border-radius: 50%; background: #9CA3AF; display: inline-block;"></span>
+                            <button type="button" class="layer-toggle-btn active" id="toggleEngraveLayer">
+                                <span class="layer-dot" style="background: #A1A1AA;"></span>
                                 Engrave
                             </button>
                         </div>
-                        <div class="cam-verified-badge"
-                            style="font-size: 10px; color: #10B981; font-weight: 700; display: flex; align-items: center; gap: 4px;">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                stroke-width="2.5">
+                        <div class="cam-verified-badge">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                                 <polyline points="20 6 9 17 4 12"></polyline>
                             </svg>
-                            CAM Clean
+                            <span>CAM Ready</span>
                         </div>
                     </div>
 
                     <!-- Live Canvas Box -->
                     <div class="preview-cad-canvas-box" style="position: relative;">
                         <canvas id="studioPreviewCanvas" width="600" height="500"></canvas>
-                        <div id="studioLoadingOverlay"
-                            style="display: none; position: absolute; inset: 0; background: rgba(10, 12, 18, 0.85); backdrop-filter: blur(8px); flex-direction: column; align-items: center; justify-content: center; gap: 12px;">
-                            <div class="pulse-dot" style="width: 24px; height: 24px; background: var(--accent);"></div>
-                            <div style="font-size: 13px; font-weight: 700; color: #fff;" id="studioLoadingText">
-                                Synthesizing CAD Vectors...</div>
+                        <div id="studioLoadingOverlay" class="studio-overlay" style="display: none;">
+                            <div class="studio-loading-spinner"></div>
+                            <div class="studio-loading-text" id="studioLoadingText">Synthesizing CAD Vectors...</div>
                         </div>
-                        <div id="studioErrorOverlay"
-                            style="display: none; position: absolute; inset: 0; background: rgba(10, 12, 18, 0.92); backdrop-filter: blur(8px); flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center;">
-                            <div
-                                style="width: 40px; height: 40px; border-radius: 50%; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); display: flex; align-items: center; justify-content: center; color: #EF4444; font-size: 20px;">
-                                ⚠️</div>
-                            <div style="font-size: 14px; font-weight: 700; color: #fff;">Generation Could Not Be
-                                Completed</div>
-                            <div style="font-size: 12px; color: #94A3B8; max-width: 400px; line-height: 1.5;"
-                                id="studioErrorText">Unable to synthesize design geometry.</div>
-                            <button class="btn-secondary" id="retryAiBtn"
-                                style="padding: 8px 18px; font-size: 12px; margin-top: 4px; border-color: var(--accent); color: #fff;">↻
-                                Retry Generation</button>
+                        <div id="studioErrorOverlay" class="studio-overlay studio-error-overlay" style="display: none;">
+                            <div class="studio-error-icon">!</div>
+                            <div class="studio-error-title">Generation Could Not Be Completed</div>
+                            <div class="studio-error-desc" id="studioErrorText">Unable to synthesize design geometry.</div>
+                            <button type="button" class="btn-secondary studio-retry-btn" id="retryAiBtn">Retry Generation</button>
                         </div>
                     </div>
 
@@ -854,7 +809,7 @@
                             <div class="studio-stat-lbl">Score Path</div>
                         </div>
                         <div class="studio-stat-box">
-                            <div class="studio-stat-val" id="statContours" style="color: #10B981;">1 Closed Loop</div>
+                            <div class="studio-stat-val" id="statContours" style="color: #FAFAFA;">1 Closed Loop</div>
                             <div class="studio-stat-lbl">Contours</div>
                         </div>
                     </div>
@@ -864,18 +819,16 @@
             <!-- Modal Footer Action Bar -->
             <div class="modal-footer">
                 <div style="display: flex; gap: 8px;">
-                    <button class="btn-secondary" id="exportLaserSvgBtn">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2">
+                    <button type="button" class="btn-secondary studio-export-btn" id="exportLaserSvgBtn">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                             <polyline points="7 10 12 15 17 10"></polyline>
                             <line x1="12" y1="15" x2="12" y2="3"></line>
                         </svg>
                         Export SVG
                     </button>
-                    <button class="btn-secondary" id="exportLaserDxfBtn">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2">
+                    <button type="button" class="btn-secondary studio-export-btn" id="exportLaserDxfBtn">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
                             <line x1="3" y1="9" x2="21" y2="9"></line>
                         </svg>
@@ -884,9 +837,8 @@
                 </div>
 
                 <div style="display: flex; gap: 10px;">
-                    <button class="glow-btn" id="addToNestBtn" style="padding: 10px 22px; font-size: 13px;">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2.5">
+                    <button type="button" class="studio-footer-primary-btn" id="addToNestBtn">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                             <line x1="12" y1="5" x2="12" y2="19"></line>
                             <line x1="5" y1="12" x2="19" y2="12"></line>
                         </svg>
@@ -969,8 +921,8 @@
     <script src="/nest/engine/svg-importer.js?v=27"></script>
     <script src="/nest/engine/cost-calculator.js?v=27"></script>
     <script src="/nest/engine/nester.js?v=27"></script>
-    <script src="/nest/engine/laser-ai.js?v=27"></script>
-    <script src="/nest/app.js?v=27"></script>
+    <script src="/nest/engine/laser-ai.js?v=28"></script>
+    <script src="/nest/app.js?v=28"></script>
 </body>
 
 </html>

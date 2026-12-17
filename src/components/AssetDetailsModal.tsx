@@ -21,13 +21,13 @@ interface Props {
 }
 
 const COLORS = {
-    bg: '#111317',
-    surface: '#1A1D21',
-    surfaceHover: '#23262C',
+    bg: '#09090B',
+    surface: '#131316',
+    surfaceHover: '#18181D',
     border: 'rgba(255,255,255,0.08)',
     primary: '#FE7733',
-    textSub: '#8B95A8',
-    text: '#F1F5F9',
+    textSub: '#A1A1AA',
+    text: '#FAFAFA',
 };
 
 const ADMIN_EMAILS = new Set([
@@ -433,7 +433,7 @@ const styles = StyleSheet.create({
         width: '100%',
         aspectRatio: 4 / 3,
         maxHeight: 540,
-        backgroundColor: '#111317',
+        backgroundColor: '#09090B',
         justifyContent: 'center',
         alignItems: 'center',
         padding: 12,

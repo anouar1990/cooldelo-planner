@@ -31,10 +31,10 @@ import {
 } from '../lib/birdhouse-engine';
 
 const C = {
-    bg: '#111317', surface: '#1A1D21', surface2: '#23262C',
+    bg: '#09090B', surface: '#131316', surface2: '#18181D',
     border: 'rgba(255,255,255,0.08)', primary: '#FE7733',
     blue: '#3B82F6', green: '#10B981', amber: '#F59E0B',
-    red: '#EF4444', text: '#FFFFFF', sub: '#8B95A8',
+    red: '#EF4444', text: '#FFFFFF', sub: '#A1A1AA',
 };
 
 type ToolTab = 'matrix' | 'box' | 'hinge' | 'birdhouse';
@@ -637,7 +637,7 @@ export default function LaserToolsScreen() {
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                         <Text style={[styles.headerTitle, { color: colors.text }]}>CAD Generators</Text>
                         <View style={styles.proPill}>
-                            <Zap size={11} color="#111317" fill="#111317" />
+                            <Zap size={11} color="#09090B" fill="#09090B" />
                             <Text style={styles.proPillText}>CUT-READY</Text>
                         </View>
                     </View>
@@ -653,8 +653,8 @@ export default function LaserToolsScreen() {
                         <Text style={styles.btnText}>SVG</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={styles.btnDxf} onPress={handleDownloadDxf}>
-                        <FileCode size={14} color="#111317" />
-                        <Text style={[styles.btnText, { color: '#111317', fontWeight: '800' }]}>DXF</Text>
+                        <FileCode size={14} color="#09090B" />
+                        <Text style={[styles.btnText, { color: '#09090B', fontWeight: '800' }]}>DXF</Text>
                     </TouchableOpacity>
                 </View>
             </View>
@@ -816,7 +816,7 @@ export default function LaserToolsScreen() {
                                             onPress={() => setIncludeKerfSlits(!includeKerfSlits)}
                                         >
                                             <View style={[styles.checkbox, includeKerfSlits && styles.checkboxActive]}>
-                                                {includeKerfSlits && <Check size={12} color="#111317" />}
+                                                {includeKerfSlits && <Check size={12} color="#09090B" />}
                                             </View>
                                             <Text style={[styles.checkboxLabel, { color: colors.text }]}>Include Feeler Gauge (0.1-0.35mm)</Text>
                                         </TouchableOpacity>
@@ -908,7 +908,7 @@ export default function LaserToolsScreen() {
                                     onPress={() => setHasLid(!hasLid)}
                                 >
                                     <View style={[styles.checkbox, hasLid && styles.checkboxActive]}>
-                                        {hasLid && <Check size={12} color="#111317" />}
+                                        {hasLid && <Check size={12} color="#09090B" />}
                                     </View>
                                     <Text style={[styles.checkboxLabel, { color: colors.text }]}>Include Top Lid (6 panels vs 5 open)</Text>
                                 </TouchableOpacity>
@@ -1157,14 +1157,14 @@ export default function LaserToolsScreen() {
 
                                 <TouchableOpacity style={styles.checkboxRow} onPress={() => setBhBumps(!bhBumps)}>
                                     <View style={[styles.checkbox, bhBumps && styles.checkboxActive]}>
-                                        {bhBumps && <Check size={12} color="#111317" />}
+                                        {bhBumps && <Check size={12} color="#09090B" />}
                                     </View>
                                     <Text style={[styles.checkboxLabel, { color: colors.text }]}>Add Press-Fit Friction Bumps ({bhBumpDia}mm)</Text>
                                 </TouchableOpacity>
 
                                 <TouchableOpacity style={styles.checkboxRow} onPress={() => setBhKerfOn(!bhKerfOn)}>
                                     <View style={[styles.checkbox, bhKerfOn && styles.checkboxActive]}>
-                                        {bhKerfOn && <Check size={12} color="#111317" />}
+                                        {bhKerfOn && <Check size={12} color="#09090B" />}
                                     </View>
                                     <Text style={[styles.checkboxLabel, { color: colors.text }]}>Add Kerf Compensation ({bhKerf}mm)</Text>
                                 </TouchableOpacity>
@@ -1415,7 +1415,7 @@ const styles = StyleSheet.create({
     proPillText: {
         fontSize: 9,
         fontWeight: '900',
-        color: '#111317',
+        color: '#09090B',
     },
     exportActions: {
         flexDirection: 'row',
@@ -1426,7 +1426,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
-        backgroundColor: '#23262C',
+        backgroundColor: '#18181D',
         paddingHorizontal: 14,
         paddingVertical: 10,
         borderRadius: 10,

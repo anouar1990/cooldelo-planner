@@ -6,10 +6,10 @@ import {
 import { Package, Plus, Pencil, Trash2, X, Check, Layers, DollarSign } from 'lucide-react-native';
 
 const C = {
-    bg: '#111317', surface: '#1A1D21', surface2: '#23262C',
+    bg: '#09090B', surface: '#131316', surface2: '#18181D',
     border: 'rgba(255,255,255,0.07)', primary: '#FE7733',
     green: '#10B981', amber: '#F59E0B', red: '#EF4444',
-    text: '#FFFFFF', sub: '#8B95A8', dim: '#4B5568',
+    text: '#FFFFFF', sub: '#A1A1AA', dim: '#71717A',
 };
 
 import { useWorkshop, MaterialItem as Material } from '../context/WorkshopContext';

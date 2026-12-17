@@ -1022,7 +1022,7 @@ export function LiveLaserSimulator() {
             style={styles.uploadBtn}
             activeOpacity={0.8}
           >
-            <UploadCloud size={15} color="#111317" />
+            <UploadCloud size={15} color="#09090B" />
             <Text style={styles.uploadBtnText}>Upload SVG / DXF</Text>
           </TouchableOpacity>
         </View>
@@ -1053,7 +1053,7 @@ export function LiveLaserSimulator() {
               <RadialGradient id="laserGlow" cx="50%" cy="50%" r="50%">
                 <Stop offset="0%" stopColor="#B1FA63" stopOpacity="0.95" />
                 <Stop offset="40%" stopColor="#FE7733" stopOpacity="0.5" />
-                <Stop offset="100%" stopColor="#111317" stopOpacity="0" />
+                <Stop offset="100%" stopColor="#09090B" stopOpacity="0" />
               </RadialGradient>
             </Defs>
 
@@ -1245,14 +1245,14 @@ export function LiveLaserSimulator() {
                   style={styles.stepperBtn}
                   accessibilityLabel="Decrease width"
                 >
-                  <Minus size={11} color="#8B95A8" />
+                  <Minus size={11} color="#A1A1AA" />
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => setCustomWidthMm(Math.min(1200, widthMm + 20))}
                   style={styles.stepperBtn}
                   accessibilityLabel="Increase width"
                 >
-                  <Plus size={11} color="#8B95A8" />
+                  <Plus size={11} color="#A1A1AA" />
                 </TouchableOpacity>
               </View>
             </View>
@@ -1284,7 +1284,7 @@ export function LiveLaserSimulator() {
                 style={[styles.actionBtn, isPlaying && styles.actionBtnActive]}
                 accessibilityLabel={isPlaying ? "Pause simulation" : "Start simulation"}
               >
-                {isPlaying ? <Pause size={14} color="#111317" /> : <Play size={14} color="#FFFFFF" />}
+                {isPlaying ? <Pause size={14} color="#09090B" /> : <Play size={14} color="#FFFFFF" />}
                 <Text style={[styles.actionBtnText, isPlaying && styles.actionBtnTextActive]}>
                   {isPlaying ? 'Pause' : 'Simulate'}
                 </Text>
@@ -1295,7 +1295,7 @@ export function LiveLaserSimulator() {
                 style={styles.iconActionBtn}
                 accessibilityLabel="Reset cut"
               >
-                <RotateCcw size={14} color="#8B95A8" />
+                <RotateCcw size={14} color="#A1A1AA" />
               </TouchableOpacity>
             </View>
 
@@ -1353,7 +1353,7 @@ const styles = StyleSheet.create({
   simulatorTag: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#8B95A8',
+    color: '#A1A1AA',
     letterSpacing: 1.2,
   },
   simulatorTitle: {
@@ -1404,7 +1404,7 @@ const styles = StyleSheet.create({
   presetPillText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#8B95A8',
+    color: '#A1A1AA',
   },
   presetPillTextActive: {
     color: '#B1FA63',
@@ -1438,7 +1438,7 @@ const styles = StyleSheet.create({
   uploadBtnText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#111317',
+    color: '#09090B',
   },
   mainLayout: {
     gap: 16,
@@ -1516,7 +1516,7 @@ const styles = StyleSheet.create({
   telemetryLabel: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#8B95A8',
+    color: '#A1A1AA',
     letterSpacing: 1,
   },
   progressPercent: {
@@ -1551,7 +1551,7 @@ const styles = StyleSheet.create({
   telemetryBoxLabel: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#8B95A8',
+    color: '#A1A1AA',
     marginBottom: 2,
   },
   telemetryBoxVal: {
@@ -1575,7 +1575,7 @@ const styles = StyleSheet.create({
   sizeSectionLabel: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#8B95A8',
+    color: '#A1A1AA',
     letterSpacing: 0.8,
   },
   dimensionValue: {
@@ -1604,7 +1604,7 @@ const styles = StyleSheet.create({
   sizePillText: {
     fontSize: 10,
     fontWeight: '600',
-    color: '#8B95A8',
+    color: '#A1A1AA',
   },
   sizePillActiveText: {
     color: '#B1FA63',
@@ -1632,7 +1632,7 @@ const styles = StyleSheet.create({
   materialSelectLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#8B95A8',
+    color: '#A1A1AA',
   },
   materialPills: {
     flex: 1,
@@ -1655,7 +1655,7 @@ const styles = StyleSheet.create({
   matPillText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#8B95A8',
+    color: '#A1A1AA',
   },
   matPillTextActive: {
     color: '#B1FA63',
@@ -1693,7 +1693,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   actionBtnTextActive: {
-    color: '#111317',
+    color: '#09090B',
   },
   iconActionBtn: {
     padding: 7,

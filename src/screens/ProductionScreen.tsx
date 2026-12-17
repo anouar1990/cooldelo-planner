@@ -12,10 +12,10 @@ import { useWorkshop, OrderItem, OrderStatus } from '../context/WorkshopContext'
 
 // ─── Design tokens (matching existing app palette) ─────────────────────────
 const C = {
-    bg:       '#111317',
-    surface:  '#1A1D21',
-    surface2: '#23262C',
-    surface3: '#2B2F37',
+    bg:       '#09090B',
+    surface:  '#131316',
+    surface2: '#18181D',
+    surface3: '#222228',
     border:   'rgba(255,255,255,0.07)',
     border2:  'rgba(255,255,255,0.12)',
     primary:  '#FE7733',
@@ -24,9 +24,9 @@ const C = {
     red:      '#EF4444',
     blue:     '#3B82F6',
     purple:   '#8B5CF6',
-    text:     '#F1F5F9',
-    sub:      '#8B95A8',
-    dim:      '#4B5568',
+    text:     '#FAFAFA',
+    sub:      '#A1A1AA',
+    dim:      '#71717A',
 };
 
 // ─── Production session storage ────────────────────────────────────────────

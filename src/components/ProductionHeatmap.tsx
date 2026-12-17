@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
   xpLabel: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#8B95A8',
+    color: '#A1A1AA',
     letterSpacing: 0.8,
   },
   xpValue: {
@@ -336,7 +336,7 @@ const styles = StyleSheet.create({
   },
   legendLabel: {
     fontSize: 10,
-    color: '#8B95A8',
+    color: '#A1A1AA',
     fontWeight: '600',
     marginHorizontal: 2,
   },
@@ -381,7 +381,7 @@ const styles = StyleSheet.create({
   detailSub: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#8B95A8',
+    color: '#A1A1AA',
   },
   statsRow: {
     flexDirection: 'row',
@@ -406,6 +406,6 @@ const styles = StyleSheet.create({
   statBoxLbl: {
     fontSize: 10,
     fontWeight: '600',
-    color: '#8B95A8',
+    color: '#A1A1AA',
   },
 });

@@ -16,9 +16,9 @@ import { useLanguage } from '../context/LanguageContext';
 import { consumeIntendedPlanSelection } from '../lib/authHandoff';
 
 const C = {
-    bg: '#111317',
-    surface: '#1A1D21',
-    surface2: '#23262C',
+    bg: '#09090B',
+    surface: '#131316',
+    surface2: '#18181D',
     border: 'rgba(255,255,255,0.1)',
     borderPrimary: 'rgba(254,119,51,0.4)',
     primary: '#FE7733',
@@ -187,7 +187,7 @@ export default function PaywallScreen() {
                             activeOpacity={0.9}
                         >
                             <View style={styles.popularRibbon}>
-                                <Sparkles color="#0A0C12" size={11} />
+                                <Sparkles color="#09090B" size={11} />
                                 <Text style={styles.popularRibbonText}>RECOMMENDED · 10X WORKSHOP ROI</Text>
                             </View>
 
@@ -636,7 +636,7 @@ const styles = StyleSheet.create({
     popularRibbonText: {
         fontSize: 10,
         fontWeight: '900',
-        color: '#0A0C12',
+        color: '#09090B',
         letterSpacing: 0.8,
     },
     planCardHeader: {
@@ -737,7 +737,7 @@ const styles = StyleSheet.create({
         fontWeight: '500',
     },
     testimonialQuote: {
-        color: '#F1F5F9',
+        color: '#FAFAFA',
         fontSize: 13,
         lineHeight: 20,
         fontStyle: 'italic',

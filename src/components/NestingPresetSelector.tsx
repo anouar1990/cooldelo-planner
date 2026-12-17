@@ -46,8 +46,8 @@ export interface NestingPresetCardProps {
 // Design System Tokens (Compliant with Vercel UI & Lasercut Planner Dark Theme)
 // ---------------------------------------------------------------------------
 const THEME = {
-  bg: '#111317',
-  surface: '#1A1D21',
+  bg: '#09090B',
+  surface: '#131316',
   surfaceElevated: '#20242A',
   border: 'rgba(255, 255, 255, 0.08)',
   borderHover: 'rgba(255, 255, 255, 0.22)',
@@ -56,7 +56,7 @@ const THEME = {
   primaryGlow: 'rgba(254, 119, 51, 0.15)',
   primaryMuted: 'rgba(254, 119, 51, 0.08)',
   textPrimary: '#FFFFFF',
-  textSecondary: '#8B95A8',
+  textSecondary: '#A1A1AA',
   textMuted: '#64748B',
   badgeBg: 'rgba(255, 255, 255, 0.05)',
   badgeBorder: 'rgba(255, 255, 255, 0.10)',

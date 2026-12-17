@@ -57,7 +57,7 @@ export function ConfirmDeleteModal({
                                     activeOpacity={0.7}
                                     accessibilityLabel="Close modal"
                                 >
-                                    <X size={18} color="#8B95A8" />
+                                    <X size={18} color="#A1A1AA" />
                                 </TouchableOpacity>
                             )}
 
@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
     modalCard: {
         width: '100%',
         maxWidth: 420,
-        backgroundColor: '#1A1D21',
+        backgroundColor: '#131316',
         borderRadius: 20,
         borderWidth: 1,
         borderColor: 'rgba(255, 255, 255, 0.1)',
@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
     title: {
         fontSize: 18,
         fontWeight: '800',
-        color: '#F1F5F9',
+        color: '#FAFAFA',
         textAlign: 'center',
         marginBottom: 8,
         letterSpacing: -0.2,
@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
     message: {
         fontSize: 13,
         lineHeight: 19,
-        color: '#8B95A8',
+        color: '#A1A1AA',
         textAlign: 'center',
         marginBottom: 24,
         maxWidth: 340,
@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
         flex: 1,
         height: 44,
         borderRadius: 12,
-        backgroundColor: '#23262C',
+        backgroundColor: '#18181D',
         borderWidth: 1,
         borderColor: 'rgba(255, 255, 255, 0.08)',
         justifyContent: 'center',
@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
     cancelBtnText: {
         fontSize: 14,
         fontWeight: '600',
-        color: '#8B95A8',
+        color: '#A1A1AA',
     },
     confirmBtn: {
         flex: 1,

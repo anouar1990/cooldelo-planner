@@ -12,10 +12,10 @@ import { Plus, Search, X, Clock, DollarSign, Layers, ChevronRight, Zap, Cpu, Use
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 
 const C = {
-    bg: '#111317', surface: '#1A1D21', surface2: '#23262C',
+    bg: '#09090B', surface: '#131316', surface2: '#18181D',
     border: 'rgba(255,255,255,0.07)', primary: '#FE7733',
     blue: '#3B82F6', amber: '#F59E0B', green: '#10B981',
-    text: '#FFFFFF', sub: '#8B95A8', dim: '#4B5568',
+    text: '#FFFFFF', sub: '#A1A1AA', dim: '#71717A',
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -135,7 +135,7 @@ export default function ProjectsListScreen({ navigation }: any) {
                                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                 accessibilityLabel="Delete project"
                             >
-                                <Trash2 color="#8B95A8" size={14} />
+                                <Trash2 color="#A1A1AA" size={14} />
                             </TouchableOpacity>
                         </View>
                     </View>

@@ -187,15 +187,15 @@ export default function SettingsScreen() {
                                 value={logoUrl}
                                 onChangeText={setLogoUrl}
                                 placeholder="https://example.com/logo.png"
-                                placeholderTextColor="#8B95A8"
+                                placeholderTextColor="#A1A1AA"
                             />
                         </View>
 
                         <Text style={styles.label}>Workshop Name</Text>
-                        <TextInput style={styles.input} value={workshopName} onChangeText={setWorkshopName} placeholder="Apex Precision Fab" placeholderTextColor="#8B95A8" />
+                        <TextInput style={styles.input} value={workshopName} onChangeText={setWorkshopName} placeholder="Apex Precision Fab" placeholderTextColor="#A1A1AA" />
 
                         <Text style={styles.label}>Owner / Managing Engineer Name</Text>
-                        <TextInput style={styles.input} value={ownerName} onChangeText={setOwnerName} placeholder="John Doe" placeholderTextColor="#8B95A8" />
+                        <TextInput style={styles.input} value={ownerName} onChangeText={setOwnerName} placeholder="John Doe" placeholderTextColor="#A1A1AA" />
 
                         <Text style={styles.label}>Workshop Type</Text>
                         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
@@ -205,7 +205,7 @@ export default function SettingsScreen() {
                                     onPress={() => setWorkshopType(type)}
                                     style={{
                                         paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, borderWidth: 1,
-                                        backgroundColor: workshopType === type ? '#FE7733' : '#23262C',
+                                        backgroundColor: workshopType === type ? '#FE7733' : '#18181D',
                                         borderColor: workshopType === type ? '#FE7733' : 'rgba(255,255,255,0.08)',
                                     }}
                                 >
@@ -215,7 +215,7 @@ export default function SettingsScreen() {
                         </View>
 
                         <Text style={styles.label}>Primary Currency</Text>
-                        <TextInput style={styles.input} value={currency} onChangeText={setCurrency} placeholder="$ / € / DH / £" placeholderTextColor="#8B95A8" />
+                        <TextInput style={styles.input} value={currency} onChangeText={setCurrency} placeholder="$ / € / DH / £" placeholderTextColor="#A1A1AA" />
                     </View>
 
                     {/* Company Details */}
@@ -226,35 +226,35 @@ export default function SettingsScreen() {
                         </View>
 
                         <Text style={styles.label}>Company Legal Name</Text>
-                        <TextInput style={styles.input} value={companyName} onChangeText={setCompanyName} placeholder="Atlas Technologies SARL" placeholderTextColor="#8B95A8" />
+                        <TextInput style={styles.input} value={companyName} onChangeText={setCompanyName} placeholder="Atlas Technologies SARL" placeholderTextColor="#A1A1AA" />
 
                         <Text style={styles.label}>VAT / Tax ID Number</Text>
-                        <TextInput style={styles.input} value={taxId} onChangeText={setTaxId} placeholder="MA-987654321" placeholderTextColor="#8B95A8" />
+                        <TextInput style={styles.input} value={taxId} onChangeText={setTaxId} placeholder="MA-987654321" placeholderTextColor="#A1A1AA" />
 
                         <View style={{ flexDirection: 'row', gap: 12 }}>
                             <View style={{ flex: 1 }}>
                                 <Text style={styles.label}>Email</Text>
-                                <TextInput style={styles.input} value={email} onChangeText={setEmail} keyboardType="email-address" placeholder="contact@fab.com" placeholderTextColor="#8B95A8" />
+                                <TextInput style={styles.input} value={email} onChangeText={setEmail} keyboardType="email-address" placeholder="contact@fab.com" placeholderTextColor="#A1A1AA" />
                             </View>
                             <View style={{ flex: 1 }}>
                                 <Text style={styles.label}>Phone Number</Text>
-                                <TextInput style={styles.input} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+212 600-000000" placeholderTextColor="#8B95A8" />
+                                <TextInput style={styles.input} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+212 600-000000" placeholderTextColor="#A1A1AA" />
                             </View>
                         </View>
 
                         <View style={{ flexDirection: 'row', gap: 12 }}>
                             <View style={{ flex: 1 }}>
                                 <Text style={styles.label}>City</Text>
-                                <TextInput style={styles.input} value={city} onChangeText={setCity} placeholder="Casablanca" placeholderTextColor="#8B95A8" />
+                                <TextInput style={styles.input} value={city} onChangeText={setCity} placeholder="Casablanca" placeholderTextColor="#A1A1AA" />
                             </View>
                             <View style={{ flex: 1 }}>
                                 <Text style={styles.label}>Country</Text>
-                                <TextInput style={styles.input} value={country} onChangeText={setCountry} placeholder="Morocco" placeholderTextColor="#8B95A8" />
+                                <TextInput style={styles.input} value={country} onChangeText={setCountry} placeholder="Morocco" placeholderTextColor="#A1A1AA" />
                             </View>
                         </View>
 
                         <Text style={styles.label}>Street Address</Text>
-                        <TextInput style={styles.input} value={address} onChangeText={setAddress} placeholder="Boulevard Mohamed V" placeholderTextColor="#8B95A8" />
+                        <TextInput style={styles.input} value={address} onChangeText={setAddress} placeholder="Boulevard Mohamed V" placeholderTextColor="#A1A1AA" />
                     </View>
 
                     {/* Machine Specs */}
@@ -267,22 +267,22 @@ export default function SettingsScreen() {
                         <View style={{ flexDirection: 'row', gap: 12 }}>
                             <View style={{ flex: 1 }}>
                                 <Text style={styles.label}>Machine Name</Text>
-                                <TextInput style={styles.input} value={machineName} onChangeText={setMachineName} placeholder="Nova 51" placeholderTextColor="#8B95A8" />
+                                <TextInput style={styles.input} value={machineName} onChangeText={setMachineName} placeholder="Nova 51" placeholderTextColor="#A1A1AA" />
                             </View>
                             <View style={{ flex: 1 }}>
                                 <Text style={styles.label}>Brand</Text>
-                                <TextInput style={styles.input} value={machineBrand} onChangeText={setMachineBrand} placeholder="Thunder Laser" placeholderTextColor="#8B95A8" />
+                                <TextInput style={styles.input} value={machineBrand} onChangeText={setMachineBrand} placeholder="Thunder Laser" placeholderTextColor="#A1A1AA" />
                             </View>
                         </View>
 
                         <View style={{ flexDirection: 'row', gap: 12 }}>
                             <View style={{ flex: 1 }}>
                                 <Text style={styles.label}>Laser Power (Watts)</Text>
-                                <TextInput style={styles.input} value={machinePower} onChangeText={setMachinePower} keyboardType="numeric" placeholder="130" placeholderTextColor="#8B95A8" />
+                                <TextInput style={styles.input} value={machinePower} onChangeText={setMachinePower} keyboardType="numeric" placeholder="130" placeholderTextColor="#A1A1AA" />
                             </View>
                             <View style={{ flex: 1 }}>
                                 <Text style={styles.label}>Working Area</Text>
-                                <TextInput style={styles.input} value={machineArea} onChangeText={setMachineArea} placeholder="1300x900 mm" placeholderTextColor="#8B95A8" />
+                                <TextInput style={styles.input} value={machineArea} onChangeText={setMachineArea} placeholder="1300x900 mm" placeholderTextColor="#A1A1AA" />
                             </View>
                         </View>
                     </View>
@@ -306,7 +306,7 @@ export default function SettingsScreen() {
                                     onPress={() => setLanguage(item.code as any)}
                                     style={{
                                         flex: 1, paddingVertical: 10, borderRadius: 10, borderWidth: 1, alignItems: 'center',
-                                        backgroundColor: language === item.code ? '#FE7733' : '#23262C',
+                                        backgroundColor: language === item.code ? '#FE7733' : '#18181D',
                                         borderColor: language === item.code ? '#FE7733' : 'rgba(255,255,255,0.08)',
                                     }}
                                 >
@@ -322,7 +322,7 @@ export default function SettingsScreen() {
                             <Download color="#F59E0B" size={20} />
                             <Text style={styles.cardTitle}>Backup & Restore Data</Text>
                         </View>
-                        <Text style={{ fontSize: 13, color: '#8B95A8', marginBottom: 14, lineHeight: 18 }}>
+                        <Text style={{ fontSize: 13, color: '#A1A1AA', marginBottom: 14, lineHeight: 18 }}>
                             Export full JSON backups of your materials, orders, invoices, and profile to restore anytime.
                         </Text>
                         <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -450,7 +450,7 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-    safe: { flex: 1, backgroundColor: '#111317' },
+    safe: { flex: 1, backgroundColor: '#09090B' },
     loadingWrap: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     header: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -459,7 +459,7 @@ const styles = StyleSheet.create({
     },
     backBtn: {
         width: 40, height: 40, borderRadius: 20,
-        backgroundColor: '#1A1D21', justifyContent: 'center', alignItems: 'center',
+        backgroundColor: '#131316', justifyContent: 'center', alignItems: 'center',
         borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)',
     },
     headerTitle: { fontSize: 18, fontWeight: '800', color: '#FFFFFF' },
@@ -470,14 +470,14 @@ const styles = StyleSheet.create({
     saveHeaderBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
     scroll: { padding: 16, gap: 16, paddingBottom: 40 },
     card: {
-        backgroundColor: '#1A1D21', borderRadius: 16,
+        backgroundColor: '#131316', borderRadius: 16,
         borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', padding: 16,
     },
     cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
     cardTitle: { fontSize: 15, fontWeight: '700', color: '#FFFFFF' },
-    label: { fontSize: 12, fontWeight: '700', color: '#8B95A8', marginBottom: 6 },
+    label: { fontSize: 12, fontWeight: '700', color: '#A1A1AA', marginBottom: 6 },
     input: {
-        backgroundColor: '#111317', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)',
+        backgroundColor: '#09090B', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)',
         borderRadius: 10, paddingVertical: 10, paddingHorizontal: 14, color: '#FFFFFF',
         fontSize: 14, marginBottom: 14,
     },
@@ -493,10 +493,10 @@ const styles = StyleSheet.create({
         backgroundColor: 'rgba(255,255,255,0.02)', padding: 12, borderRadius: 12,
         borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)',
     },
-    subPlanLabel: { fontSize: 11, color: '#8B95A8', fontWeight: '600' },
+    subPlanLabel: { fontSize: 11, color: '#A1A1AA', fontWeight: '600' },
     subPlanValue: { fontSize: 15, fontWeight: '800', color: '#FFFFFF', marginTop: 4 },
 
-    dangerText: { fontSize: 13, color: '#8B95A8', lineHeight: 18, marginBottom: 14 },
+    dangerText: { fontSize: 13, color: '#A1A1AA', lineHeight: 18, marginBottom: 14 },
     deleteBtn: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
         backgroundColor: '#EF4444', borderRadius: 12, paddingVertical: 12,
@@ -511,7 +511,7 @@ const styles = StyleSheet.create({
         padding: 24,
     },
     modalCard: {
-        backgroundColor: '#1A1D21',
+        backgroundColor: '#131316',
         borderRadius: 20,
         borderWidth: 1,
         borderColor: 'rgba(255,255,255,0.08)',
@@ -527,7 +527,7 @@ const styles = StyleSheet.create({
     },
     modalWarningText: {
         fontSize: 13,
-        color: '#8B95A8',
+        color: '#A1A1AA',
         lineHeight: 19,
     },
     checkboxContainer: {
@@ -546,7 +546,7 @@ const styles = StyleSheet.create({
         height: 18,
         borderRadius: 4,
         borderWidth: 2,
-        borderColor: '#8B95A8',
+        borderColor: '#A1A1AA',
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -581,7 +581,7 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     modalCancelText: {
-        color: '#8B95A8',
+        color: '#A1A1AA',
         fontWeight: '700',
         fontSize: 14,
     },

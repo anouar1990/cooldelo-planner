@@ -2260,6 +2260,74 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // Animated Typewriter Prompts inside Chat Input + Enter-to-Generate
+    const STUDIO_TYPED_PROMPTS = [
+        "Star Wars TIE fighter with intricate hexagonal wing cutouts",
+        "Geometric wolf emblem — 3-layer Baltic birch wall art",
+        "Celtic six-fold mandala coaster with crisp filigree",
+        "Wooden family sign plaque 'EST. 2026' with floral border",
+        "Mechanical clockwork owl stencil with connected ribs",
+        "Minimalist stag head keychain medallion with top hole"
+    ];
+
+    if (aiPromptInput) {
+        aiPromptInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                currentActivePreset = null;
+                currentUploadedImage = null;
+                triggerAiGeneration({ preset: null });
+            }
+        });
+
+        const prefersReducedMotion =
+            typeof window !== 'undefined' &&
+            window.matchMedia &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        if (!prefersReducedMotion) {
+            let promptIdx = 0;
+            let charIdx = STUDIO_TYPED_PROMPTS[0].length;
+            let isDeleting = true;
+            let typewriterTimer = null;
+
+            const scheduleTypewriter = (delay) => {
+                if (typewriterTimer) clearTimeout(typewriterTimer);
+                typewriterTimer = setTimeout(stepTypewriter, delay);
+            };
+
+            const stepTypewriter = () => {
+                if (aiPromptInput.value.trim().length > 0) {
+                    scheduleTypewriter(600);
+                    return;
+                }
+                const full = STUDIO_TYPED_PROMPTS[promptIdx];
+                if (!isDeleting) {
+                    charIdx += 1;
+                    aiPromptInput.placeholder = `${full.slice(0, charIdx)}|`;
+                    if (charIdx >= full.length) {
+                        isDeleting = true;
+                        scheduleTypewriter(1700);
+                        return;
+                    }
+                    scheduleTypewriter(48);
+                } else {
+                    charIdx = Math.max(0, charIdx - 1);
+                    aiPromptInput.placeholder = charIdx > 0 ? `${full.slice(0, charIdx)}|` : '|';
+                    if (charIdx === 0) {
+                        isDeleting = false;
+                        promptIdx = (promptIdx + 1) % STUDIO_TYPED_PROMPTS.length;
+                        scheduleTypewriter(320);
+                        return;
+                    }
+                    scheduleTypewriter(26);
+                }
+            };
+
+            scheduleTypewriter(1700);
+        }
+    }
+
     function showStudioLoading(text) {
         if (studioLoadingText) studioLoadingText.textContent = text;
         if (studioLoadingOverlay) studioLoadingOverlay.style.display = 'flex';
@@ -2278,8 +2346,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         ctx.clearRect(0, 0, cw, ch);
 
-        // Dark CAD Background
-        ctx.fillStyle = '#06070B';
+        // Obsidian CAD Background
+        ctx.fillStyle = '#09090B';
         ctx.fillRect(0, 0, cw, ch);
 
         // Draw Millimeter Engineering Grid

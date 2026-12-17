@@ -9,15 +9,15 @@ import { Bot, Sparkles, X, Send, Maximize2, Trash2, Zap, MessageSquare, RefreshC
 import { useLaserExpert } from '../hooks/useLaserExpert';
 
 const COLORS = {
-    bg: '#111317',
-    surface: '#1A1D21',
-    surfaceSubtle: '#23262C',
+    bg: '#09090B',
+    surface: '#131316',
+    surfaceSubtle: '#18181D',
     border: 'rgba(254, 119, 51, 0.25)',
     borderSubtle: 'rgba(255, 255, 255, 0.08)',
     primary: '#FE7733',
     primaryGlow: 'rgba(254, 119, 51, 0.35)',
     text: '#FFFFFF',
-    textSub: '#8B95A8',
+    textSub: '#A1A1AA',
     assistantBubble: '#191C29',
     userBubble: '#FE7733',
     success: '#10B981',
@@ -224,14 +224,14 @@ export function LaserExpertBubble({ onOpenFullScreen }: LaserExpertBubbleProps) 
                                         }}
                                         style={styles.iconBtn}
                                     >
-                                        <Maximize2 color="#8B95A8" size={18} />
+                                        <Maximize2 color="#A1A1AA" size={18} />
                                     </TouchableOpacity>
                                 )}
                                 <TouchableOpacity
                                     onPress={newConversation}
                                     style={styles.iconBtn}
                                 >
-                                    <RefreshCw color="#8B95A8" size={18} />
+                                    <RefreshCw color="#A1A1AA" size={18} />
                                 </TouchableOpacity>
                                 <TouchableOpacity
                                     onPress={() => setIsOpen(false)}
@@ -564,7 +564,7 @@ const styles = StyleSheet.create({
         fontWeight: '600',
     },
     headerSubtitle: {
-        color: '#8B95A8',
+        color: '#A1A1AA',
         fontSize: 11,
         marginTop: 2,
     },
@@ -619,7 +619,7 @@ const styles = StyleSheet.create({
         marginBottom: 6,
     },
     emptySub: {
-        color: '#8B95A8',
+        color: '#A1A1AA',
         fontSize: 12,
         textAlign: 'center',
         lineHeight: 18,
@@ -675,7 +675,7 @@ const styles = StyleSheet.create({
         borderBottomRightRadius: 4,
     },
     assistantBubble: {
-        backgroundColor: '#23262C',
+        backgroundColor: '#18181D',
         borderBottomLeftRadius: 4,
         borderWidth: 1,
         borderColor: 'rgba(255, 255, 255, 0.06)',
@@ -691,7 +691,7 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     loadingText: {
-        color: '#8B95A8',
+        color: '#A1A1AA',
         fontSize: 12,
     },
 
@@ -701,14 +701,14 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         paddingHorizontal: 12,
         paddingVertical: 10,
-        backgroundColor: '#1A1D21',
+        backgroundColor: '#131316',
         borderTopWidth: 1,
         borderTopColor: 'rgba(255, 255, 255, 0.08)',
         gap: 8,
     },
     input: {
         flex: 1,
-        backgroundColor: '#111317',
+        backgroundColor: '#09090B',
         color: '#FFFFFF',
         fontSize: 13,
         paddingHorizontal: 14,

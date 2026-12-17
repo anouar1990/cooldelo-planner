@@ -34,16 +34,16 @@ interface DesktopRecommendedViewProps {
 }
 
 const COLORS = {
-  bg: '#111317',
-  surface: '#1A1D21',
-  surface2: '#23262C',
+  bg: '#09090B',
+  surface: '#131316',
+  surface2: '#18181D',
   border: 'rgba(255,255,255,0.08)',
   primary: '#FE7733',
   neonLime: '#B1FA63',
   green: '#10B981',
-  text: '#F1F5F9',
-  sub: '#8B95A8',
-  dim: '#4B5568',
+  text: '#FAFAFA',
+  sub: '#A1A1AA',
+  dim: '#71717A',
 };
 
 export function DesktopRecommendedView({
@@ -147,9 +147,9 @@ export function DesktopRecommendedView({
             activeOpacity={0.85}
           >
             {copied ? (
-              <Check size={17} color="#0B0D13" strokeWidth={2.5} />
+              <Check size={17} color="#09090B" strokeWidth={2.5} />
             ) : (
-              <Copy size={17} color="#0B0D13" strokeWidth={2.2} />
+              <Copy size={17} color="#09090B" strokeWidth={2.2} />
             )}
             <Text style={styles.primaryBtnText}>
               {copied ? 'Link Copied! Open on PC' : 'Copy Desktop Link'}
@@ -377,7 +377,7 @@ const styles = StyleSheet.create({
   primaryBtnText: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#0B0D13',
+    color: '#09090B',
     letterSpacing: -0.2,
   },
   whatsAppBtn: {

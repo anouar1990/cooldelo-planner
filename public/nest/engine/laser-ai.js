@@ -171,7 +171,8 @@
             // Step 1: Call 0Machine Cloud CAM Vector API (Gate 1 Idempotent + Authenticated)
             const mappedMode = mode === 'connected-stencil' ? 'stencil' :
                                mode === 'keychain-medallion' ? 'keychain' :
-                               mode === 'layered-scene' ? 'layered' : 'cut-engrave';
+                               mode === 'layered-scene' ? 'layered' :
+                               mode === 'intricate-cut' ? 'intricate' : 'cut-engrave';
 
             const resolveCloudApiBase = () => {
                 if (typeof window === 'undefined') return 'https://www.0machine.com';

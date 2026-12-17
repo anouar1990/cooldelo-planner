@@ -15,13 +15,13 @@ import { useSidebar } from '../context/SidebarContext';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 const COLORS = {
-    bg: '#111317',
-    surface: '#1A1D21',
+    bg: '#09090B',
+    surface: '#0E0E11',
     border: 'rgba(255,255,255,0.08)',
     primary: '#FE7733',
     neonLime: '#B1FA63',
-    textSub: '#8B95A8',
-    text: '#F1F5F9',
+    textSub: '#A1A1AA',
+    text: '#FAFAFA',
 };
 
 const ICONS: Record<string, any> = {
@@ -117,7 +117,7 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
                         accessibilityLabel="Pin sidebar open (Ctrl+B)"
                         activeOpacity={0.7}
                     >
-                        <PanelLeftOpen color={COLORS.neonLime} size={20} strokeWidth={2.2} />
+                        <PanelLeftOpen color={COLORS.text} size={20} strokeWidth={2} />
                     </TouchableOpacity>
 
                     {/* Full header shown on hover or when pinned */}
@@ -137,7 +137,7 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
                             accessibilityLabel={!isCollapsed ? "Unpin to auto-rail" : "Pin sidebar open"}
                             activeOpacity={0.7}
                         >
-                            <PanelLeftClose color={!isCollapsed ? COLORS.neonLime : COLORS.textSub} size={18} strokeWidth={2} />
+                            <PanelLeftClose color={!isCollapsed ? COLORS.text : COLORS.textSub} size={18} strokeWidth={2} />
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -199,7 +199,7 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
                                 >
                                     <View style={styles.sidebarLinkIconWrap}>
                                         <Icon 
-                                            color={isFocused ? COLORS.neonLime : COLORS.textSub} 
+                                            color={isFocused ? COLORS.primary : COLORS.textSub} 
                                             size={20} 
                                             strokeWidth={isFocused ? 2.2 : 1.9} 
                                         />
@@ -559,23 +559,23 @@ const styles = StyleSheet.create({
         width: 36,
         height: 36,
         borderRadius: 18,
-        borderWidth: 2,
-        borderColor: COLORS.neonLime,
+        borderWidth: 1,
+        borderColor: 'rgba(255, 255, 255, 0.16)',
     },
     sidebarAvatarFallback: {
         width: 36,
         height: 36,
         borderRadius: 18,
-        backgroundColor: 'rgba(177, 250, 99, 0.15)',
-        borderWidth: 2,
-        borderColor: COLORS.neonLime,
+        backgroundColor: '#18181D',
+        borderWidth: 1,
+        borderColor: 'rgba(255, 255, 255, 0.16)',
         justifyContent: 'center',
         alignItems: 'center',
     },
     sidebarAvatarInitial: {
         fontSize: 13,
         fontWeight: '800',
-        color: COLORS.neonLime,
+        color: COLORS.text,
     },
     userInfo: { flex: 1, minWidth: 0 },
     userName: {
@@ -585,7 +585,7 @@ const styles = StyleSheet.create({
     },
     userRole: {
         fontSize: 11,
-        color: COLORS.neonLime,
+        color: COLORS.textSub,
         fontWeight: '600',
         marginTop: 1,
     },
@@ -604,9 +604,9 @@ const styles = StyleSheet.create({
         width: 40,
         height: 40,
         borderRadius: 10,
-        backgroundColor: 'rgba(177, 250, 99, 0.1)',
+        backgroundColor: '#131316',
         borderWidth: 1,
-        borderColor: 'rgba(177, 250, 99, 0.3)',
+        borderColor: 'rgba(255, 255, 255, 0.1)',
         justifyContent: 'center',
         alignItems: 'center',
         alignSelf: 'center',
@@ -674,8 +674,8 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     sidebarLinkActive: {
-        backgroundColor: 'rgba(177, 250, 99, 0.12)',
-        borderColor: 'rgba(177, 250, 99, 0.35)',
+        backgroundColor: '#18181D',
+        borderColor: 'rgba(254, 119, 51, 0.35)',
         borderWidth: 1,
     },
     sidebarLabel: {
@@ -684,7 +684,7 @@ const styles = StyleSheet.create({
         color: COLORS.textSub,
     },
     sidebarLabelActive: {
-        color: COLORS.neonLime,
+        color: COLORS.text,
         fontWeight: '700',
     },
     sidebarSignOut: {
@@ -752,7 +752,7 @@ const styles = StyleSheet.create({
         justifyContent: 'flex-end',
     },
     sheetContainer: {
-        backgroundColor: '#16191E',
+        backgroundColor: '#131316',
         borderTopLeftRadius: 22,
         borderTopRightRadius: 22,
         borderWidth: 1,
@@ -928,7 +928,7 @@ const styles = StyleSheet.create({
         paddingVertical: 1,
     },
     mobileProBadgeText: {
-        color: '#111317',
+        color: '#09090B',
         fontSize: 8,
         fontWeight: '900',
         letterSpacing: 0.3,

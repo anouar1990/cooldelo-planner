@@ -7,12 +7,12 @@ import JSZip from 'jszip';
 import { supabase } from '../lib/supabase';
 
 const COLORS = {
-    bg: '#111317',
-    surface: '#1A1D21',
+    bg: '#09090B',
+    surface: '#131316',
     border: 'rgba(255,255,255,0.08)',
     primary: '#FE7733',
-    textSub: '#8B95A8',
-    text: '#F1F5F9',
+    textSub: '#A1A1AA',
+    text: '#FAFAFA',
     success: '#10B981',
     error: '#EF4444',
 };

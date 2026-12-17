@@ -86,7 +86,7 @@ const styles = StyleSheet.create({
     },
     message: {
         fontSize: 14,
-        color: '#8B95A8',
+        color: '#A1A1AA',
         textAlign: 'center',
         lineHeight: 22,
         marginBottom: 20,
@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
         fontWeight: '700',
     },
     resendBtnTextDisabled: {
-        color: '#4B5568',
+        color: '#71717A',
     },
     disabledBtn: {
         opacity: 0.6,
