@@ -14,6 +14,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { ProUpgradeModal } from '../components/ProUpgradeModal';
 import { trackEvent } from '../lib/analytics';
 import AdminUploadScreen from './AdminUploadScreen';
+import { ResponsiveContainer } from '../components/ResponsiveContainer';
 
 const COLORS = {
     bg: '#09090B',
@@ -160,6 +161,7 @@ export default function DesignLibraryScreen() {
 
     return (
         <SafeAreaView style={styles.container}>
+            <ResponsiveContainer padded={false} horizontalInset>
             {/* Header */}
             <View style={styles.header}>
                 <View>
@@ -301,6 +303,7 @@ export default function DesignLibraryScreen() {
                     }
                 />
             )}
+            </ResponsiveContainer>
 
             {/* Design Asset Modal */}
             {selectedDesign && (

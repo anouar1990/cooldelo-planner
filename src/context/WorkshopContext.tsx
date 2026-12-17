@@ -88,6 +88,7 @@ export interface WorkshopStats {
     totalInvoices: number;
     paidInvoicesCount: number;
     pendingInvoicesCount: number;
+    unpaidInvoicesAmount: number;
     totalRevenue: number;
 
     totalClients: number;
@@ -121,6 +122,10 @@ interface WorkshopContextType {
     addClient: (c: Omit<ClientItem, 'id' | 'createdAt'>) => void;
 
     stats: WorkshopStats;
+    isSampleData: boolean;
+    clearSampleData: () => void;
+    lastLensCleanDate: string | null;
+    logLensCleaned: () => void;
     exportBackupData: () => string;
     importBackupData: (jsonData: string) => boolean;
 }
@@ -184,6 +189,8 @@ export const WorkshopProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const [orders, setOrders] = useState<OrderItem[]>(SEED_ORDERS);
     const [invoices, setInvoices] = useState<InvoiceItem[]>(SEED_INVOICES);
     const [clients, setClients] = useState<ClientItem[]>(SEED_CLIENTS);
+    const [sampleCleared, setSampleCleared] = useState<boolean>(false);
+    const [lastLensCleanDate, setLastLensCleanDate] = useState<string | null>(null);
 
     // Initialize from LocalStorage with auto-migration of legacy names
     useEffect(() => {
@@ -227,6 +234,12 @@ export const WorkshopProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
                 const storedClients = localStorage.getItem('0machine_clients');
                 if (storedClients) setClients(JSON.parse(storedClients));
+
+                if (localStorage.getItem('0machine_sample_cleared') === 'true') {
+                    setSampleCleared(true);
+                }
+                const storedLens = localStorage.getItem('0machine_last_lens_clean');
+                if (storedLens) setLastLensCleanDate(storedLens);
             } catch (err) {
                 console.error('Failed loading workshop local storage cache:', err);
             }
@@ -378,7 +391,10 @@ export const WorkshopProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         // Invoices & Revenue
         const totalInvoices = invoices.length;
         const paidInvoicesCount = invoices.filter(inv => inv.status === 'Paid').length;
-        const pendingInvoicesCount = invoices.filter(inv => inv.status === 'Pending').length;
+        const pendingInvoicesCount = invoices.filter(inv => inv.status === 'Pending' || inv.status === 'Overdue').length;
+        const unpaidInvoicesAmount = invoices
+            .filter(inv => inv.status === 'Pending' || inv.status === 'Overdue')
+            .reduce((sum, inv) => sum + inv.amount, 0);
         const totalRevenue = invoices.filter(inv => inv.status === 'Paid').reduce((sum, inv) => sum + inv.amount, 0);
 
         // Unique Clients
@@ -409,6 +425,7 @@ export const WorkshopProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             totalInvoices,
             paidInvoicesCount,
             pendingInvoicesCount,
+            unpaidInvoicesAmount,
             totalRevenue,
             totalClients,
             newClientsThisMonth,
@@ -446,6 +463,32 @@ export const WorkshopProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }
     }, [updateProfile]);
 
+    const isSampleData = useMemo(() => {
+        if (sampleCleared) return false;
+        return orders.some(o => o.orderNumber === 'ORD-001' && o.clientName === 'John Smith');
+    }, [sampleCleared, orders]);
+
+    const clearSampleData = useCallback(() => {
+        setOrders([]);
+        setInvoices([]);
+        setClients([]);
+        setSampleCleared(true);
+        if (Platform.OS === 'web' && typeof window !== 'undefined') {
+            localStorage.setItem('0machine_orders', '[]');
+            localStorage.setItem('0machine_invoices', '[]');
+            localStorage.setItem('0machine_clients', '[]');
+            localStorage.setItem('0machine_sample_cleared', 'true');
+        }
+    }, []);
+
+    const logLensCleaned = useCallback(() => {
+        const nowIso = new Date().toISOString();
+        setLastLensCleanDate(nowIso);
+        if (Platform.OS === 'web' && typeof window !== 'undefined') {
+            localStorage.setItem('0machine_last_lens_clean', nowIso);
+        }
+    }, []);
+
     return (
         <WorkshopContext.Provider value={{
             profile,
@@ -465,6 +508,10 @@ export const WorkshopProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             clients,
             addClient,
             stats,
+            isSampleData,
+            clearSampleData,
+            lastLensCleanDate,
+            logLensCleaned,
             exportBackupData,
             importBackupData,
         }}>

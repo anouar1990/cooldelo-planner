@@ -10,6 +10,7 @@ import { useSubscription } from '../hooks/useSubscription';
 import { useNavigation } from '@react-navigation/native';
 import { ProUpgradeModal } from '../components/ProUpgradeModal';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
+import { ResponsiveContainer } from '../components/ResponsiveContainer';
 import { useRequireVerification } from '../context/VerificationContext';
 import { trackEvent } from '../lib/analytics';
 import * as Print from 'expo-print';
@@ -573,6 +574,7 @@ export default function InvoiceGeneratorScreen() {
 
     return (
         <SafeAreaView style={styles.safe}>
+            <ResponsiveContainer padded={false} horizontalInset>
             <View style={styles.header}>
                 <View style={styles.headerTitleRow}>
                     <View style={styles.headerIcon}>
@@ -856,6 +858,7 @@ export default function InvoiceGeneratorScreen() {
                     )}
                 </ScrollView>
             )}
+            </ResponsiveContainer>
 
             <ProUpgradeModal
                 visible={showProModal}
@@ -899,7 +902,7 @@ const styles = StyleSheet.create({
     billingBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(255,107,53,0.08)', marginHorizontal: 24, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,107,53,0.15)', marginBottom: 16 },
     billingBannerText: { color: COLORS.text, fontSize: 12, fontWeight: '600', flex: 1 },
     scroll: { paddingHorizontal: 24, paddingBottom: 40 },
-    viewContent: { width: '100%', maxWidth: 800, alignSelf: 'center' },
+    viewContent: { width: '100%', alignSelf: 'center' },
     emptyContainer: { alignItems: 'center', padding: 60, gap: 12, backgroundColor: COLORS.surface, borderRadius: 16, borderStyle: 'dashed', borderWidth: 2, borderColor: COLORS.border, marginTop: 20 },
     emptyTitle: { fontSize: 16, fontWeight: '700', color: COLORS.text },
     emptySubtitle: { fontSize: 13, color: COLORS.textSub },

@@ -8,6 +8,7 @@ import { useSubscription } from '../hooks/useSubscription';
 import { ProUpgradeModal } from '../components/ProUpgradeModal';
 import { useRequireVerification } from '../context/VerificationContext';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
+import { ResponsiveContainer } from '../components/ResponsiveContainer';
 
 const C = {
     bg: '#09090B', surface: '#131316', surface2: '#18181D',
@@ -182,6 +183,7 @@ export default function QuoteGeneratorScreen() {
 
     return (
         <SafeAreaView style={styles.safe}>
+            <ResponsiveContainer padded={false} horizontalInset>
             <View style={styles.header}>
                 <View>
                     <View style={styles.titleRow}>
@@ -259,6 +261,7 @@ export default function QuoteGeneratorScreen() {
                     })
                 )}
             </ScrollView>
+            </ResponsiveContainer>
 
             {/* Modal */}
             <Modal visible={showModal} transparent animationType="fade">

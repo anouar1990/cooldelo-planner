@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     View, Text, StyleSheet, SafeAreaView, TouchableOpacity,
     Platform, Linking, useWindowDimensions
@@ -12,10 +12,11 @@ import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { ProUpgradeModal } from '../components/ProUpgradeModal';
 import { DesktopRecommendedView } from '../components/DesktopRecommendedView';
+import { ResponsiveContainer } from '../components/ResponsiveContainer';
 
 const STUDIO_URL = '/nest?tool=laserai';
 
-export default function LaserAiScreen() {
+export default function LaserAiScreen({ route }: any) {
     const { isPro, isStarter } = useSubscription();
     const { balance, startRecharge, rechargeLoading } = useAiWallet();
     const { gateways, selectedGateway, setSelectedGateway } = usePaymentGateways();
@@ -24,7 +25,36 @@ export default function LaserAiScreen() {
     const { width } = useWindowDimensions();
     const [showProModal, setShowProModal] = useState(false);
     const [bypassDesktopNotice, setBypassDesktopNotice] = useState(false);
+    const [studioPrompt, setStudioPrompt] = useState('');
+    const [promptNonce, setPromptNonce] = useState<number | null>(null);
     const isMobile = width < 768;
+
+    useEffect(() => {
+        let incoming = typeof route?.params?.initialPrompt === 'string' ? route.params.initialPrompt.trim() : '';
+        if (!incoming && Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage) {
+            try {
+                const stored = window.sessionStorage.getItem('0machine_pending_ai_prompt');
+                if (stored) incoming = stored.trim();
+            } catch {
+                // ignore storage errors
+            }
+        }
+        if (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage) {
+            try {
+                window.sessionStorage.removeItem('0machine_pending_ai_prompt');
+            } catch {
+                // ignore storage errors
+            }
+        }
+        if (incoming) {
+            setStudioPrompt(incoming);
+            setPromptNonce(typeof route?.params?.promptNonce === 'number' ? route.params.promptNonce : Date.now());
+        }
+    }, [route?.params?.initialPrompt, route?.params?.promptNonce]);
+
+    const activeStudioUrl = studioPrompt
+        ? `${STUDIO_URL}&prompt=${encodeURIComponent(studioPrompt)}${promptNonce ? `&t=${promptNonce}` : ''}`
+        : STUDIO_URL;
 
     // Access granted strictly to Pro subscribers or users with positive AI credits (local __DEV__ only on localhost)
     const isLocalOrDev =
@@ -134,6 +164,7 @@ export default function LaserAiScreen() {
     if (Platform.OS === 'web') {
         return (
             <SafeAreaView style={[styles.safe, { backgroundColor: '#09090B' }]}>
+                <ResponsiveContainer padded={false} horizontalInset>
                 {/* Embedded Studio Top Toolbar — Obsidian Minimalist */}
                 <View style={[styles.topBar, { backgroundColor: '#09090B', borderColor: 'rgba(255,255,255,0.08)' }]}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -170,7 +201,7 @@ export default function LaserAiScreen() {
                     </View>
                     <TouchableOpacity
                         style={styles.openTabBtn}
-                        onPress={() => window.open(STUDIO_URL, '_blank')}
+                        onPress={() => window.open(activeStudioUrl, '_blank')}
                         activeOpacity={0.8}
                     >
                         <ExternalLink size={13} color="#D4D4D8" />
@@ -181,7 +212,7 @@ export default function LaserAiScreen() {
                 {/* Direct Embedding of Existing LaserAI Studio */}
                 <View style={styles.iframeContainer}>
                     <iframe
-                        src={STUDIO_URL}
+                        src={activeStudioUrl}
                         style={{
                             width: '100%',
                             height: '100%',
@@ -191,6 +222,7 @@ export default function LaserAiScreen() {
                         title="0machine LaserAI Studio"
                     />
                 </View>
+                </ResponsiveContainer>
             </SafeAreaView>
         );
     }

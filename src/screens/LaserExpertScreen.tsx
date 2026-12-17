@@ -14,6 +14,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useLaserExpert, AIMessage, AIConversation } from '../hooks/useLaserExpert';
 import { trackEvent } from '../lib/analytics';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
+import { ResponsiveContainer } from '../components/ResponsiveContainer';
 
 // ═══════════════════════════════════════════════════════════════════
 // SUGGESTED PROMPTS
@@ -691,6 +692,7 @@ export default function LaserExpertScreen() {
     // ─── LAYOUT ────────────────────────────────────────────────────
     return (
         <SafeAreaView style={[styles.screen, { backgroundColor: colors.bg }]}>
+            <ResponsiveContainer padded={false} horizontalInset>
             <View style={styles.layout}>
                 {/* Desktop sidebar always visible */}
                 {isDesktop && renderSidebar()}
@@ -713,6 +715,7 @@ export default function LaserExpertScreen() {
                     {renderChat()}
                 </View>
             </View>
+            </ResponsiveContainer>
 
             {/* Delete Confirmation Modal */}
             <ConfirmDeleteModal

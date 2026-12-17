@@ -15,6 +15,7 @@ const C = {
 import { useWorkshop, OrderItem as Order } from '../context/WorkshopContext';
 import { useRequireVerification } from '../context/VerificationContext';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
+import { ResponsiveContainer } from '../components/ResponsiveContainer';
 
 type Status = Order['status'];
 
@@ -92,6 +93,7 @@ export default function OrdersScreen() {
 
     return (
         <SafeAreaView style={styles.safe}>
+            <ResponsiveContainer padded={false} horizontalInset>
             <View style={styles.header}>
                 <View>
                     <View style={styles.titleRow}>
@@ -145,6 +147,7 @@ export default function OrdersScreen() {
                     filtered.map(o => <OrderRow key={o.id} order={o} onEdit={() => openEdit(o)} onDelete={() => del(o)} onStatusChange={(s) => changeStatus(o.id, s)} />)
                 )}
             </ScrollView>
+            </ResponsiveContainer>
 
             <Modal visible={showModal} transparent animationType="fade">
                 <View style={styles.overlay}>

@@ -13,6 +13,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useSubscription } from '../hooks/useSubscription';
 import { DesktopRecommendedView } from '../components/DesktopRecommendedView';
 import { ProUpgradeModal } from '../components/ProUpgradeModal';
+import { ResponsiveContainer } from '../components/ResponsiveContainer';
 import {
     generateDxfString,
     triggerFileDownload,
@@ -631,6 +632,7 @@ export default function LaserToolsScreen() {
 
     return (
         <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
+            <ResponsiveContainer padded={false} horizontalInset>
             {/* Header */}
             <View style={[styles.header, { borderColor: colors.border }]}>
                 <View style={{ flex: 1 }}>
@@ -1369,6 +1371,7 @@ export default function LaserToolsScreen() {
 
                 </View>
             </ScrollView>
+            </ResponsiveContainer>
 
             <ProUpgradeModal
                 visible={showProModal}

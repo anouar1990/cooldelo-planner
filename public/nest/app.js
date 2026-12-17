@@ -2271,6 +2271,20 @@ document.addEventListener('DOMContentLoaded', () => {
     ];
 
     if (aiPromptInput) {
+        try {
+            const urlObj = new URL(window.location.href);
+            const urlPrompt = urlObj.searchParams.get('prompt');
+            if (urlPrompt && urlPrompt.trim().length > 0) {
+                aiPromptInput.value = urlPrompt.trim();
+                aiPromptInput.focus();
+                urlObj.searchParams.delete('prompt');
+                urlObj.searchParams.delete('t');
+                window.history.replaceState({}, document.title, `${urlObj.pathname}${urlObj.search}${urlObj.hash}`);
+            }
+        } catch (err) {
+            // ignore URL parsing errors
+        }
+
         aiPromptInput.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();

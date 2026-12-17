@@ -12,6 +12,7 @@ import { useLanguage } from '../context/LanguageContext';
 
 import { OnboardingModal } from '../components/OnboardingModal';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
+import { ResponsiveContainer } from '../components/ResponsiveContainer';
 
 const C = {
     bg: '#09090B', surface: '#131316', surface2: '#18181D',
@@ -314,6 +315,7 @@ export default function CostCalculatorScreen() {
 
     return (
         <SafeAreaView style={styles.safe}>
+            <ResponsiveContainer padded={false} horizontalInset>
             <View style={styles.header}>
                 <View style={styles.headerTitleRow}>
                     <View style={styles.headerIcon}>
@@ -514,6 +516,7 @@ export default function CostCalculatorScreen() {
                     </View>
                 </View>
             </ScrollView>
+            </ResponsiveContainer>
 
             <OnboardingModal
                 visible={showOnboarding}

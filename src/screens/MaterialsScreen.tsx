@@ -15,6 +15,7 @@ const C = {
 import { useWorkshop, MaterialItem as Material } from '../context/WorkshopContext';
 import { useRequireVerification } from '../context/VerificationContext';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
+import { ResponsiveContainer } from '../components/ResponsiveContainer';
 
 const TYPES = ['Wood', 'Acrylic', 'Metal', 'Leather', 'Fabric', 'Cardboard', 'Other'];
 const TYPE_COLORS: Record<string, string> = {
@@ -83,6 +84,7 @@ export default function MaterialsScreen() {
 
     return (
         <SafeAreaView style={styles.safe}>
+            <ResponsiveContainer padded={false} horizontalInset>
             {/* Header */}
             <View style={styles.header}>
                 <View>
@@ -124,6 +126,7 @@ export default function MaterialsScreen() {
                     </View>
                 )}
             </ScrollView>
+            </ResponsiveContainer>
 
             {/* Modal */}
             <Modal visible={showModal} transparent animationType="fade">

@@ -9,6 +9,7 @@ import { validateNestingPartCount } from '../lib/entitlements';
 import { useLanguage } from '../context/LanguageContext';
 import { ProUpgradeModal } from '../components/ProUpgradeModal';
 import { DesktopRecommendedView } from '../components/DesktopRecommendedView';
+import { ResponsiveContainer } from '../components/ResponsiveContainer';
 import { trackEvent } from '../lib/analytics';
 import { calculateNestingScore, Sheet as NestSheet, Part as NestPart } from '../nest';
 
@@ -200,6 +201,7 @@ export default function NestingEstimatorScreen() {
 
     return (
         <SafeAreaView style={styles.safe}>
+            <ResponsiveContainer padded={false} horizontalInset>
             {/* Header */}
             <View style={styles.header}>
                 <View style={{ flex: 1, minWidth: 0 }}>
@@ -379,6 +381,7 @@ export default function NestingEstimatorScreen() {
                     </View>
                 )}
             </ScrollView>
+            </ResponsiveContainer>
 
             <ProUpgradeModal
                 visible={showProModal}

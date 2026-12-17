@@ -9,6 +9,7 @@ import {
     MessageCircle, X, ArrowUpRight, Layers, RotateCcw, Archive,
 } from 'lucide-react-native';
 import { useWorkshop, OrderItem, OrderStatus } from '../context/WorkshopContext';
+import { ResponsiveContainer } from '../components/ResponsiveContainer';
 
 // ─── Design tokens (matching existing app palette) ─────────────────────────
 const C = {
@@ -276,6 +277,7 @@ export default function ProductionScreen() {
     // ── RENDER ────────────────────────────────────────────────────────────
     return (
         <SafeAreaView style={ss.safe}>
+            <ResponsiveContainer padded={false} horizontalInset>
             <ScrollView
                 contentContainerStyle={[ss.scroll, isDesktop && ss.scrollDesktop]}
                 showsVerticalScrollIndicator={false}
@@ -415,6 +417,7 @@ export default function ProductionScreen() {
 
                 <View style={{ height: 40 }} />
             </ScrollView>
+            </ResponsiveContainer>
 
             {/* ── JOB DETAIL MODAL ── */}
             <Modal
@@ -818,7 +821,7 @@ function InfoRow({
 const ss = StyleSheet.create({
     safe: { flex: 1, backgroundColor: C.bg },
     scroll: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 60 },
-    scrollDesktop: { paddingHorizontal: 32, maxWidth: 860, alignSelf: 'center', width: '100%' },
+    scrollDesktop: { paddingHorizontal: 32, width: '100%' },
 
     // Header
     header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 16, marginBottom: 4 },
