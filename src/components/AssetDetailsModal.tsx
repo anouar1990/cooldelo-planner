@@ -22,13 +22,18 @@ interface Props {
 
 const COLORS = {
     bg: '#09090B',
-    surface: '#131316',
-    surfaceHover: '#18181D',
-    border: 'rgba(255,255,255,0.08)',
+    surface: '#0E0E11',
+    surfaceHover: '#131316',
+    border: 'rgba(255,255,255,0.09)',
     primary: '#FE7733',
     textSub: '#A1A1AA',
     text: '#FAFAFA',
 };
+
+const DISPLAY_FONT = Platform.select({
+    web: { fontFamily: "'Outfit', 'Inter', sans-serif" } as any,
+    default: {},
+});
 
 const ADMIN_EMAILS = new Set([
     'admin@0machine.com',
@@ -232,11 +237,11 @@ export function AssetDetailsModal({ design, visible, onClose, onRefresh }: Props
                         <View style={[styles.detailsArea, isDesktop && { flex: 1, paddingLeft: 32 }]}>
                             <View style={styles.titleSection}>
                                 {isFreeSample && (
-                                    <View style={{ alignSelf: 'flex-start', backgroundColor: 'rgba(177,250,99,0.16)', borderColor: 'rgba(177,250,99,0.4)', borderWidth: 1, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, marginBottom: 8 }}>
-                                        <Text style={{ color: '#B1FA63', fontSize: 10, fontWeight: '900' }}>★ FREE COMMERCIAL SAMPLE — READY TO CUT</Text>
+                                    <View style={{ alignSelf: 'flex-start', backgroundColor: 'rgba(254,119,51,0.12)', borderColor: 'rgba(254,119,51,0.35)', borderWidth: 1, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, marginBottom: 8 }}>
+                                        <Text style={{ color: '#FE7733', fontSize: 10, fontWeight: '800', letterSpacing: 0.4 }}>★ FREE COMMERCIAL SAMPLE — READY TO CUT</Text>
                                     </View>
                                 )}
-                                <Text style={styles.title}>{design.title}</Text>
+                                <Text style={[styles.title, DISPLAY_FONT]}>{design.title}</Text>
                                 {design.description && (
                                     <Text style={styles.description}>{design.description}</Text>
                                 )}
@@ -301,18 +306,18 @@ export function AssetDetailsModal({ design, visible, onClose, onRefresh }: Props
                                                 onPress={() => handleDirectDownload(driveLink)}
                                                 disabled={downloading}
                                             >
-                                                <Download color="#FFF" size={20} />
+                                                <Download color="#09090B" size={18} />
                                                 <Text style={styles.downloadButtonText}>Download from Google Drive</Text>
                                             </TouchableOpacity>
                                         ) : null}
                                         {megaLink ? (
                                             <TouchableOpacity 
-                                                style={[styles.downloadButton, { backgroundColor: '#D9252A' }, downloading && styles.downloadButtonDisabled]} 
+                                                style={[styles.secondaryDownloadButton, downloading && styles.downloadButtonDisabled]} 
                                                 onPress={() => handleDirectDownload(megaLink)}
                                                 disabled={downloading}
                                             >
-                                                <Download color="#FFF" size={20} />
-                                                <Text style={styles.downloadButtonText}>Download from Mega</Text>
+                                                <Download color="#FAFAFA" size={18} />
+                                                <Text style={styles.secondaryDownloadButtonText}>Download from Mega</Text>
                                             </TouchableOpacity>
                                         ) : null}
                                     </View>
@@ -323,10 +328,10 @@ export function AssetDetailsModal({ design, visible, onClose, onRefresh }: Props
                                         disabled={downloading}
                                     >
                                         {downloading ? (
-                                            <ActivityIndicator color="#FFF" size="small" />
+                                            <ActivityIndicator color="#09090B" size="small" />
                                         ) : (
                                             <>
-                                                <Download color="#FFF" size={20} />
+                                                <Download color="#09090B" size={18} />
                                                 <Text style={styles.downloadButtonText}>Download {design.file_type.toUpperCase()}</Text>
                                             </>
                                         )}
@@ -339,14 +344,14 @@ export function AssetDetailsModal({ design, visible, onClose, onRefresh }: Props
                                             style={styles.editButton} 
                                             onPress={() => setShowEditModal(true)}
                                         >
-                                            <Edit3 color="#00E5FF" size={18} />
+                                            <Edit3 color="#FAFAFA" size={16} />
                                             <Text style={styles.editButtonText}>Edit Design</Text>
                                         </TouchableOpacity>
                                         <TouchableOpacity 
                                             style={styles.deleteButton} 
                                             onPress={handleDelete}
                                         >
-                                            <Trash2 color="#FF1744" size={18} />
+                                            <Trash2 color="#F87171" size={16} />
                                             <Text style={styles.deleteButtonText}>Delete</Text>
                                         </TouchableOpacity>
                                     </View>
@@ -536,21 +541,38 @@ const styles = StyleSheet.create({
         marginTop: 'auto',
     },
     downloadButton: {
-        backgroundColor: COLORS.primary,
+        backgroundColor: '#FAFAFA',
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 12,
-        paddingVertical: 16,
-        borderRadius: 16,
+        gap: 10,
+        paddingVertical: 15,
+        borderRadius: 12,
         marginBottom: 12,
     },
     downloadButtonDisabled: {
         opacity: 0.7,
     },
     downloadButtonText: {
-        color: '#FFF',
-        fontSize: 16,
+        color: '#09090B',
+        fontSize: 15,
+        fontWeight: '700',
+    },
+    secondaryDownloadButton: {
+        backgroundColor: '#131316',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.14)',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 10,
+        paddingVertical: 14,
+        borderRadius: 12,
+        marginBottom: 12,
+    },
+    secondaryDownloadButtonText: {
+        color: '#FAFAFA',
+        fontSize: 15,
         fontWeight: '700',
     },
     licenseText: {
@@ -572,14 +594,14 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         gap: 8,
         borderWidth: 1,
-        borderColor: '#00E5FF',
-        paddingVertical: 12,
-        borderRadius: 12,
-        backgroundColor: 'rgba(0,229,255,0.08)',
+        borderColor: 'rgba(255,255,255,0.14)',
+        paddingVertical: 11,
+        borderRadius: 11,
+        backgroundColor: '#131316',
     },
     editButtonText: {
-        color: '#00E5FF',
-        fontSize: 14,
+        color: '#FAFAFA',
+        fontSize: 13,
         fontWeight: '700',
     },
     deleteButton: {
@@ -589,14 +611,14 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         gap: 8,
         borderWidth: 1,
-        borderColor: '#FF1744',
-        paddingVertical: 12,
-        borderRadius: 12,
-        backgroundColor: 'rgba(255,23,68,0.08)',
+        borderColor: 'rgba(239,68,68,0.35)',
+        paddingVertical: 11,
+        borderRadius: 11,
+        backgroundColor: 'rgba(239,68,68,0.1)',
     },
     deleteButtonText: {
-        color: '#FF1744',
-        fontSize: 14,
+        color: '#F87171',
+        fontSize: 13,
         fontWeight: '700',
     },
 });
