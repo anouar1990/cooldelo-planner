@@ -580,8 +580,8 @@ export default function InvoiceGeneratorScreen() {
                     <View style={styles.headerIcon}>
                         <Receipt color={COLORS.primary} size={22} />
                     </View>
-                    <View>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <View style={{ flex: 1 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                             <Text style={styles.title}>Invoice Generator</Text>
                             <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(37,211,102,0.15)', borderColor: 'rgba(37,211,102,0.4)', borderWidth: 1, borderRadius: 12, paddingHorizontal: 7, paddingVertical: 2 }}>
                                 <MessageSquare color="#25D366" size={11} style={{ marginRight: 3 }} />
@@ -591,6 +591,51 @@ export default function InvoiceGeneratorScreen() {
                         <Text style={styles.subtitle}>Create & manage professional PDF invoices with 1-click WhatsApp dispatch</Text>
                     </View>
                 </View>
+                {activeTab !== 'new' && (
+                    <TouchableOpacity
+                        style={styles.headerPrimaryBtn}
+                        onPress={() => setActiveTab('new')}
+                        activeOpacity={0.85}
+                    >
+                        <Plus color="#09090B" size={15} strokeWidth={2.5} />
+                        <Text style={styles.headerPrimaryBtnText}>New Invoice</Text>
+                    </TouchableOpacity>
+                )}
+            </View>
+
+            <View style={styles.tabContainer}>
+                <TouchableOpacity
+                    style={[styles.tab, activeTab === 'list' && styles.activeTab]}
+                    onPress={() => setActiveTab('list')}
+                    activeOpacity={0.8}
+                >
+                    <FileText size={14} color={activeTab === 'list' ? '#09090B' : COLORS.textSub} />
+                    <Text style={[styles.tabText, activeTab === 'list' && styles.activeTabText]}>
+                        Invoices ({invoices.length})
+                    </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={[styles.tab, activeTab === 'new' && styles.activeTab]}
+                    onPress={() => setActiveTab('new')}
+                    activeOpacity={0.8}
+                >
+                    <Plus size={14} color={activeTab === 'new' ? '#09090B' : COLORS.textSub} />
+                    <Text style={[styles.tabText, activeTab === 'new' && styles.activeTabText]}>
+                        Create Invoice
+                    </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={[styles.tab, activeTab === 'settings' && styles.activeTab]}
+                    onPress={() => setActiveTab('settings')}
+                    activeOpacity={0.8}
+                >
+                    <Settings size={14} color={activeTab === 'settings' ? '#09090B' : COLORS.textSub} />
+                    <Text style={[styles.tabText, activeTab === 'settings' && styles.activeTabText]}>
+                        Business Settings
+                    </Text>
+                </TouchableOpacity>
             </View>
 
             {loading && invoices.length === 0 ? (
@@ -604,6 +649,14 @@ export default function InvoiceGeneratorScreen() {
                                     <Receipt color={COLORS.textSub} size={48} />
                                     <Text style={styles.emptyTitle}>No invoices generated yet</Text>
                                     <Text style={styles.emptySubtitle}>Click Create Invoice to get started</Text>
+                                    <TouchableOpacity
+                                        style={[styles.headerPrimaryBtn, { marginTop: 8 }]}
+                                        onPress={() => setActiveTab('new')}
+                                        activeOpacity={0.85}
+                                    >
+                                        <Plus color="#09090B" size={15} strokeWidth={2.5} />
+                                        <Text style={styles.headerPrimaryBtnText}>Create Invoice</Text>
+                                    </TouchableOpacity>
                                 </View>
                             ) : (
                                 <FlatList
@@ -889,16 +942,18 @@ export default function InvoiceGeneratorScreen() {
 
 const styles = StyleSheet.create({
     safe: { flex: 1, backgroundColor: COLORS.bg },
-    header: { padding: 24, paddingBottom: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    headerTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+    header: { padding: 24, paddingBottom: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 },
+    headerTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 14, flex: 1, minWidth: 240 },
     headerIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: COLORS.primary + '15', justifyContent: 'center', alignItems: 'center' },
+    headerPrimaryBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FAFAFA', paddingVertical: 9, paddingHorizontal: 14, borderRadius: 10 },
+    headerPrimaryBtnText: { color: '#09090B', fontSize: 12, fontWeight: '700' },
     title: { fontSize: 22, fontWeight: '800', color: COLORS.text },
     subtitle: { fontSize: 13, color: COLORS.textSub, marginTop: 2 },
-    tabContainer: { flexDirection: 'row', paddingHorizontal: 24, gap: 12, marginBottom: 12 },
-    tab: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 20, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border },
-    activeTab: { borderColor: COLORS.primary + '30', backgroundColor: COLORS.primary + '10' },
-    tabText: { color: COLORS.textSub, fontSize: 13, fontWeight: '600' },
-    activeTabText: { color: COLORS.primary },
+    tabContainer: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 24, gap: 8, marginBottom: 14 },
+    tab: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 10, backgroundColor: '#0E0E11', borderWidth: 1, borderColor: COLORS.border },
+    activeTab: { borderColor: '#FAFAFA', backgroundColor: '#FAFAFA' },
+    tabText: { color: COLORS.textSub, fontSize: 12, fontWeight: '600' },
+    activeTabText: { color: '#09090B', fontWeight: '700' },
     billingBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(255,107,53,0.08)', marginHorizontal: 24, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,107,53,0.15)', marginBottom: 16 },
     billingBannerText: { color: COLORS.text, fontSize: 12, fontWeight: '600', flex: 1 },
     scroll: { paddingHorizontal: 24, paddingBottom: 40 },

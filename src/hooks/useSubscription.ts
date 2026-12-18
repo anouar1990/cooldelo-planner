@@ -242,6 +242,14 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
   }, []);
 
+  const showCheckoutNotice = useCallback((title: string, message: string) => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.alert === 'function') {
+      window.alert(`${title}: ${message}`);
+    } else {
+      Alert.alert(title, message);
+    }
+  }, []);
+
   const createCheckoutSession = useCallback(
     async (
       targetPlan: 'starter' | 'pro',
@@ -267,119 +275,107 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
           currency: 'USD',
         });
 
-        let fallbackBaseUrl = STRIPE_PAYMENT_LINKS.STARTER_MONTHLY;
         let priceId = STRIPE_PRICES.STARTER_MONTHLY;
 
         if (targetPlan === 'starter' && cycle === 'monthly') {
-          fallbackBaseUrl = STRIPE_PAYMENT_LINKS.STARTER_MONTHLY;
           priceId = STRIPE_PRICES.STARTER_MONTHLY;
         } else if (targetPlan === 'starter' && cycle === 'annual') {
-          fallbackBaseUrl = STRIPE_PAYMENT_LINKS.STARTER_ANNUAL;
           priceId = STRIPE_PRICES.STARTER_ANNUAL;
         } else if (targetPlan === 'pro' && cycle === 'monthly') {
-          fallbackBaseUrl = STRIPE_PAYMENT_LINKS.PRO_MONTHLY;
           priceId = STRIPE_PRICES.PRO_MONTHLY;
         } else if (targetPlan === 'pro' && cycle === 'annual') {
-          fallbackBaseUrl = STRIPE_PAYMENT_LINKS.PRO_ANNUAL;
           priceId = STRIPE_PRICES.PRO_ANNUAL;
         }
 
-        const emailParam = userEmail ? `?prefilled_email=${encodeURIComponent(userEmail)}` : '';
-        const directFallbackUrl = `${fallbackBaseUrl}${emailParam}`;
-
         if (!userId) {
-          if (provider !== 'stripe') {
-            Alert.alert(
-              'Sign In Required',
-              'Please sign in to your 0Machine account first to pay with this method.'
-            );
-            return;
-          }
-          openUrlSafe(directFallbackUrl);
+          showCheckoutNotice(
+            'Sign In Required',
+            'Please sign in to your 0Machine account to upgrade your subscription.'
+          );
           return;
         }
 
-        try {
-          const checkoutApiUrl = `${getBillingApiBaseUrl()}/api/checkout-session`;
+        const checkoutApiUrl = `${getBillingApiBaseUrl()}/api/checkout-session`;
+        const requestBody = JSON.stringify({
+          provider,
+          priceId,
+          plan: targetPlan,
+          cycle,
+          redirectOrigin:
+            Platform.OS === 'web' && typeof window !== 'undefined'
+              ? window.location.origin
+              : undefined,
+        });
 
+        let accessToken: string | undefined;
+        const { data: sessionData } = await supabase.auth.getSession();
+        accessToken = sessionData?.session?.access_token;
+
+        if (!accessToken) {
+          const { data: refreshed } = await supabase.auth.refreshSession();
+          accessToken = refreshed?.session?.access_token;
+        }
+
+        if (!accessToken) {
+          showCheckoutNotice(
+            'Session Expired',
+            'Please sign in again to continue to secure checkout.'
+          );
+          return;
+        }
+
+        const callCheckoutApi = async (token: string) => {
           const res = await fetch(checkoutApiUrl, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              provider,
-              priceId,
-              userId,
-              userEmail,
-              plan: targetPlan,
-              cycle,
-              redirectOrigin:
-                Platform.OS === 'web' && typeof window !== 'undefined'
-                  ? window.location.origin
-                  : undefined,
-            }),
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: requestBody,
           });
+          const data = await res.json().catch(() => ({}));
+          return { res, data };
+        };
 
-          const data = await res.json();
-          if (res.ok && data?.url) {
-            openUrlSafe(data.url);
-            return;
-          }
+        let { res, data } = await callCheckoutApi(accessToken);
 
-          if (provider !== 'stripe') {
-            Alert.alert(
-              'Payment Gateway Error',
-              data?.error || `Could not open ${provider.toUpperCase()} checkout.`
-            );
-            return;
+        // Retry once with a freshly refreshed session if JWT expired
+        if (res.status === 401) {
+          const { data: refreshed } = await supabase.auth.refreshSession();
+          const refreshedToken = refreshed?.session?.access_token;
+          if (refreshedToken) {
+            ({ res, data } = await callCheckoutApi(refreshedToken));
           }
-
-          // Fallback to Supabase edge function if local route unreached (Stripe only)
-          const { data: fnData, error: fnError } = await supabase.functions.invoke(
-            'create-checkout-session',
-            {
-              body: {
-                priceId,
-                userId,
-                userEmail,
-                plan: targetPlan,
-                cycle,
-                trialPeriodDays: 3,
-              },
-            }
-          );
-
-          if (!fnError && fnData?.url) {
-            openUrlSafe(fnData.url);
-          } else {
-            openUrlSafe(directFallbackUrl);
-          }
-        } catch (invokeErr: any) {
-          if (provider !== 'stripe') {
-            Alert.alert(
-              'Checkout Error',
-              invokeErr?.message || `Unable to connect to ${provider.toUpperCase()} checkout.`
-            );
-            return;
-          }
-          console.warn('Checkout API fallback to direct Stripe link:', invokeErr);
-          openUrlSafe(directFallbackUrl);
         }
+
+        if (res.ok && data?.url) {
+          openUrlSafe(data.url);
+          return;
+        }
+
+        if (res.status === 401) {
+          showCheckoutNotice(
+            'Session Expired',
+            'Your session has expired. Please sign in again to continue to checkout.'
+          );
+          return;
+        }
+
+        showCheckoutNotice(
+          'Checkout Error',
+          data?.error || `Could not open ${provider.toUpperCase()} checkout. Please try again.`
+        );
       } catch (err: any) {
         console.error('Checkout error:', err);
-        const fallbackUrl =
-          targetPlan === 'pro'
-            ? cycle === 'annual'
-              ? STRIPE_PAYMENT_LINKS.PRO_ANNUAL
-              : STRIPE_PAYMENT_LINKS.PRO_MONTHLY
-            : cycle === 'annual'
-            ? STRIPE_PAYMENT_LINKS.STARTER_ANNUAL
-            : STRIPE_PAYMENT_LINKS.STARTER_MONTHLY;
-        openUrlSafe(fallbackUrl);
+        showCheckoutNotice(
+          'Checkout Error',
+          err?.message || 'Unable to connect to secure checkout. Please try again.'
+        );
       } finally {
         setCheckoutLoading(false);
       }
     },
-    [userId, userEmail, openUrlSafe]
+    [userId, openUrlSafe, showCheckoutNotice]
   );
 
   const openCustomerPortal = useCallback(async () => {

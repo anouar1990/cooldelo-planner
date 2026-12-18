@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Platform } from 'react-native';
+import { resolveBillingApiBaseUrl } from '../lib/runtimeEnv';
 
 export type PaymentGatewayId = 'stripe' | 'paypal' | 'nowpayments' | 'razorpay';
 
@@ -30,19 +31,15 @@ let cachedAtMs = 0;
 let inflightGatewaysPromise: Promise<PublicPaymentGateway[] | null> | null = null;
 
 export function getBillingApiBaseUrl(): string {
-  if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    const host = window.location.hostname;
-    const port = window.location.port;
-    if (host === 'localhost' || host === '127.0.0.1') {
-      if (port === '3199' || port === '3000') return '';
-      return 'http://localhost:3199';
-    }
-    if (host === '0machine.com' || host === 'www.0machine.com') {
-      return '';
-    }
-    return 'https://www.0machine.com';
-  }
-  return 'https://www.0machine.com';
+  const isWeb = Platform.OS === 'web' && typeof window !== 'undefined';
+  return resolveBillingApiBaseUrl({
+    configuredUrl: process.env.EXPO_PUBLIC_BILLING_API_URL,
+    appEnv: process.env.EXPO_PUBLIC_APP_ENV,
+    hostname: isWeb ? window.location.hostname : undefined,
+    port: isWeb ? window.location.port : undefined,
+    isWeb,
+    localDefaultPort: '3199',
+  });
 }
 
 function fetchPublicGatewaysCoalesced(): Promise<PublicPaymentGateway[] | null> {

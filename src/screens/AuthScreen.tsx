@@ -83,12 +83,6 @@ export default function AuthScreen() {
                     setResendCooldown(60);
                     setSuccessMessage(`We sent a verification code & confirmation link to ${email.trim()}.`);
                 } else {
-                    const createdUserId = data?.user?.id || data?.session?.user?.id;
-                    trackEvent(
-                        'signup_completed',
-                        { method: 'email', user_id: createdUserId || undefined },
-                        createdUserId ? `signup_completed_${createdUserId}` : undefined
-                    );
                     setPendingSessionData(data);
                     setShowTransition(true);
                 }
@@ -109,7 +103,7 @@ export default function AuthScreen() {
         setLoading(true);
         setOtpError('');
         try {
-            const { data, error } = await verifySignupOtp(email, cleanOtp);
+            const { data, error } = await verifySignupOtp(email, cleanOtp, { deferSession: true });
             if (error) {
                 setOtpError(formatSafeAuthError(error.message));
             } else if (data?.session) {
@@ -184,6 +178,17 @@ export default function AuthScreen() {
                     </ScrollView>
                 </KeyboardAvoidingView>
             </SafeAreaView>
+        );
+    }
+
+    if (showTransition) {
+        return (
+            <SignupSuccessTransition
+                email={email}
+                onComplete={() => {
+                    completeSession(pendingSessionData?.session);
+                }}
+            />
         );
     }
 

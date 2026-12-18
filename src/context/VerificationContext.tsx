@@ -9,10 +9,7 @@ interface VerificationContextType {
 
 const VerificationContext = createContext<VerificationContextType>({
     isEmailVerified: true,
-    requireVerification: (actionName: string, onProceed?: () => void) => {
-        if (onProceed) onProceed();
-        return true;
-    },
+    requireVerification: () => true,
     openVerificationModal: () => {},
     closeVerificationModal: () => {},
 });
@@ -24,10 +21,8 @@ interface VerificationProviderProps {
 }
 
 export function VerificationProvider({ children }: VerificationProviderProps) {
-    const requireVerification = (actionName: string, onProceed?: () => void): boolean => {
-        if (onProceed) onProceed();
-        return true;
-    };
+    // Returns gate decision without invoking onProceed so callers checking `if (requireVerification(...))` execute once.
+    const requireVerification = (): boolean => true;
 
     const openVerificationModal = () => {};
     const closeVerificationModal = () => {};
@@ -45,4 +40,3 @@ export function VerificationProvider({ children }: VerificationProviderProps) {
         </VerificationContext.Provider>
     );
 }
-

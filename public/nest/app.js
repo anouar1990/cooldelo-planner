@@ -121,8 +121,29 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Starter 25-part limit & plan entitlement enforcement (resolved from Supabase user_settings)
     const STARTER_MAX_PARTS = 25;
-    const SUPABASE_REST_URL = 'https://kfydsuuelaxaffntdjxh.supabase.co';
-    const SUPABASE_PUBLIC_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtmeWRzdXVlbGF4YWZmbnRkanhoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI1NDM1NDQsImV4cCI6MjA4ODExOTU0NH0._hb_RTEmoUevs3fjlv3IaZksZo7Ho3AdIdprYA1OaGQ';
+    const PRODUCTION_SUPABASE_REF = 'kfydsuuelaxaffntdjxh';
+    const runtimeCfg = (typeof window !== 'undefined' && window.__OMACHINE_RUNTIME_CONFIG__) || {};
+    const runtimeHost = (typeof window !== 'undefined' && window.location && window.location.hostname || '').toLowerCase();
+    const isStagingNestRuntime =
+        runtimeCfg.appEnv === 'staging' ||
+        runtimeCfg.appEnv === 'preview' ||
+        runtimeHost.endsWith('.vercel.app') ||
+        runtimeHost.startsWith('staging.') ||
+        runtimeHost.startsWith('app-staging.') ||
+        runtimeHost.startsWith('staging-');
+
+    const configuredSupabaseUrl = typeof runtimeCfg.supabaseUrl === 'string' ? runtimeCfg.supabaseUrl.trim() : '';
+    const configuredSupabaseAnonKey = typeof runtimeCfg.supabaseAnonKey === 'string' ? runtimeCfg.supabaseAnonKey.trim() : '';
+    if (isStagingNestRuntime) {
+        if (!configuredSupabaseUrl || configuredSupabaseUrl.includes(PRODUCTION_SUPABASE_REF)) {
+            throw new Error('Staging isolation error: /nest cannot use production Supabase in staging/preview.');
+        }
+        if (!configuredSupabaseAnonKey) {
+            throw new Error('Staging isolation error: /nest requires staging supabaseAnonKey.');
+        }
+    }
+    const SUPABASE_REST_URL = configuredSupabaseUrl || 'https://kfydsuuelaxaffntdjxh.supabase.co';
+    const SUPABASE_PUBLIC_ANON_KEY = configuredSupabaseAnonKey || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtmeWRzdXVlbGF4YWZmbnRkanhoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI1NDM1NDQsImV4cCI6MjA4ODExOTU0NH0._hb_RTEmoUevs3fjlv3IaZksZo7Ho3AdIdprYA1OaGQ';
     let nestingEntitlement = {
         plan: 'free',
         maxParts: 0,
@@ -447,18 +468,28 @@ document.addEventListener('DOMContentLoaded', () => {
                 btn.disabled = !!p.locked;
             });
 
-            // Mini SVG Preview in Inspector
+            // Mini SVG Preview in Inspector (safe DOM nodes, zero innerHTML interpolation)
             if (inspectorPartPreview && p.polygon && p.polygon.length > 2) {
                 const minX = p.bounds ? p.bounds.minX : 0;
                 const minY = p.bounds ? p.bounds.minY : 0;
-                const pw = Math.max(1, p.bounds ? p.bounds.width : 50);
-                const ph = Math.max(1, p.bounds ? p.bounds.height : 50);
-                const pts = p.polygon.map(pt => `${pt.x - minX},${pt.y - minY}`).join(' ');
-                inspectorPartPreview.innerHTML = `
-                    <svg width="44" height="44" viewBox="0 0 ${pw} ${ph}">
-                        <polygon points="${pts}" fill="${p.color || '#FE7733'}" fill-opacity="0.35" stroke="${p.color || '#FE7733'}" stroke-width="2" />
-                    </svg>
-                `;
+                const pw = Math.max(1, Number(p.bounds ? p.bounds.width : 50) || 50);
+                const ph = Math.max(1, Number(p.bounds ? p.bounds.height : 50) || 50);
+                const safeColor = /^#[0-9a-fA-F]{3,8}$|^rgba?\([0-9.,\s%]+\)$/.test(String(p.color || ''))
+                    ? p.color
+                    : '#FE7733';
+                const svgNs = 'http://www.w3.org/2000/svg';
+                const svgEl = document.createElementNS(svgNs, 'svg');
+                svgEl.setAttribute('width', '44');
+                svgEl.setAttribute('height', '44');
+                svgEl.setAttribute('viewBox', `0 0 ${pw} ${ph}`);
+                const polyEl = document.createElementNS(svgNs, 'polygon');
+                polyEl.setAttribute('points', p.polygon.map(pt => `${pt.x - minX},${pt.y - minY}`).join(' '));
+                polyEl.setAttribute('fill', safeColor);
+                polyEl.setAttribute('fill-opacity', '0.35');
+                polyEl.setAttribute('stroke', safeColor);
+                polyEl.setAttribute('stroke-width', '2');
+                svgEl.appendChild(polyEl);
+                inspectorPartPreview.replaceChildren(svgEl);
             }
         } else {
             // Mode A: Sheet & Material Inspector
@@ -1091,7 +1122,6 @@ document.addEventListener('DOMContentLoaded', () => {
             const itemEl = document.createElement('div');
             itemEl.className = 'part-item';
             const hasHoles = part.holes && part.holes.length > 0;
-            const hollowBadge = hasHoles ? `<span style="color:var(--accent);font-size:10px;font-weight:700;margin-left:4px;">[Hollow]</span>` : '';
 
             // Check if this part matches currently selected placement
             const sheet = nester.bestResult && nester.bestResult.sheets && nester.bestResult.sheets[currentSheetIndex];
@@ -1100,29 +1130,88 @@ document.addEventListener('DOMContentLoaded', () => {
                 itemEl.classList.add('selected');
             }
 
-            itemEl.innerHTML = `
-                <div class="part-preview">
-                    <svg width="32" height="32" viewBox="0 0 ${part.bounds.width || 50} ${part.bounds.height || 50}">
-                        <polygon points="${part.polygon.map(p => `${p.x},${p.y}`).join(' ')}"
-                                 fill="${part.color}" fill-opacity="0.35" stroke="${part.color}" stroke-width="2" />
-                    </svg>
-                </div>
-                <div class="part-info">
-                    <div class="part-name" title="${part.name}">${part.name} ${hollowBadge}</div>
-                    <div class="part-meta">${Math.round(part.bounds.width)} × ${Math.round(part.bounds.height)} mm</div>
-                </div>
-                <div class="quantity-control">
-                    <button class="qty-btn" data-action="dec" data-index="${index}" title="Decrease quantity">-</button>
-                    <span class="qty-val">${part.quantity}</span>
-                    <button class="qty-btn" data-action="inc" data-index="${index}" title="Increase quantity">+</button>
-                </div>
-                <button class="part-delete-btn" data-index="${index}" title="Delete design layer" aria-label="Delete design layer">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="3 6 5 6 21 6"></polyline>
-                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                    </svg>
-                </button>
-            `;
+            const safePartColor = /^#[0-9a-fA-F]{3,8}$|^rgba?\([0-9.,\s%]+\)$/.test(String(part.color || ''))
+                ? part.color
+                : '#FE7733';
+            const svgNs = 'http://www.w3.org/2000/svg';
+
+            const previewDiv = document.createElement('div');
+            previewDiv.className = 'part-preview';
+            const previewSvg = document.createElementNS(svgNs, 'svg');
+            previewSvg.setAttribute('width', '32');
+            previewSvg.setAttribute('height', '32');
+            previewSvg.setAttribute('viewBox', `0 0 ${part.bounds.width || 50} ${part.bounds.height || 50}`);
+            const previewPoly = document.createElementNS(svgNs, 'polygon');
+            previewPoly.setAttribute('points', (part.polygon || []).map(p => `${p.x},${p.y}`).join(' '));
+            previewPoly.setAttribute('fill', safePartColor);
+            previewPoly.setAttribute('fill-opacity', '0.35');
+            previewPoly.setAttribute('stroke', safePartColor);
+            previewPoly.setAttribute('stroke-width', '2');
+            previewSvg.appendChild(previewPoly);
+            previewDiv.appendChild(previewSvg);
+
+            const infoDiv = document.createElement('div');
+            infoDiv.className = 'part-info';
+            const nameDiv = document.createElement('div');
+            nameDiv.className = 'part-name';
+            nameDiv.title = String(part.name || '');
+            nameDiv.textContent = String(part.name || '');
+            if (hasHoles) {
+                const hollowSpan = document.createElement('span');
+                hollowSpan.style.cssText = 'color:var(--accent);font-size:10px;font-weight:700;margin-left:4px;';
+                hollowSpan.textContent = '[Hollow]';
+                nameDiv.appendChild(hollowSpan);
+            }
+            const metaDiv = document.createElement('div');
+            metaDiv.className = 'part-meta';
+            metaDiv.textContent = `${Math.round(part.bounds.width)} × ${Math.round(part.bounds.height)} mm`;
+            infoDiv.appendChild(nameDiv);
+            infoDiv.appendChild(metaDiv);
+
+            const qtyCtrl = document.createElement('div');
+            qtyCtrl.className = 'quantity-control';
+            const decBtn = document.createElement('button');
+            decBtn.className = 'qty-btn';
+            decBtn.dataset.action = 'dec';
+            decBtn.dataset.index = String(index);
+            decBtn.title = 'Decrease quantity';
+            decBtn.textContent = '-';
+            const qtySpan = document.createElement('span');
+            qtySpan.className = 'qty-val';
+            qtySpan.textContent = String(part.quantity);
+            const incBtn = document.createElement('button');
+            incBtn.className = 'qty-btn';
+            incBtn.dataset.action = 'inc';
+            incBtn.dataset.index = String(index);
+            incBtn.title = 'Increase quantity';
+            incBtn.textContent = '+';
+            qtyCtrl.appendChild(decBtn);
+            qtyCtrl.appendChild(qtySpan);
+            qtyCtrl.appendChild(incBtn);
+
+            const delBtn = document.createElement('button');
+            delBtn.className = 'part-delete-btn';
+            delBtn.dataset.index = String(index);
+            delBtn.title = 'Delete design layer';
+            delBtn.setAttribute('aria-label', 'Delete design layer');
+            const trashSvg = document.createElementNS(svgNs, 'svg');
+            trashSvg.setAttribute('width', '13');
+            trashSvg.setAttribute('height', '13');
+            trashSvg.setAttribute('viewBox', '0 0 24 24');
+            trashSvg.setAttribute('fill', 'none');
+            trashSvg.setAttribute('stroke', 'currentColor');
+            trashSvg.setAttribute('stroke-width', '2');
+            trashSvg.setAttribute('stroke-linecap', 'round');
+            trashSvg.setAttribute('stroke-linejoin', 'round');
+            const pl = document.createElementNS(svgNs, 'polyline');
+            pl.setAttribute('points', '3 6 5 6 21 6');
+            const pa = document.createElementNS(svgNs, 'path');
+            pa.setAttribute('d', 'M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2');
+            trashSvg.appendChild(pl);
+            trashSvg.appendChild(pa);
+            delBtn.appendChild(trashSvg);
+
+            itemEl.replaceChildren(previewDiv, infoDiv, qtyCtrl, delBtn);
 
             // Click part card to select its placed counterpart on canvas or place it
             itemEl.addEventListener('click', (e) => {
@@ -2178,7 +2267,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (currentUploadedImage) {
                 triggerImageTrace();
             } else {
-                triggerAiGeneration();
+                triggerAiGeneration({ preset: currentActivePreset || null });
             }
         });
     }
@@ -2657,19 +2746,86 @@ document.addEventListener('DOMContentLoaded', () => {
             const sbKey = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
             if (sbKey) {
                 const parsed = JSON.parse(localStorage.getItem(sbKey) || '{}');
-                const userObj = parsed?.user || parsed?.currentSession?.user || null;
-                const accessToken = parsed?.access_token || parsed?.currentSession?.access_token || null;
+                const sessionObj = parsed?.currentSession || parsed;
+                const userObj = sessionObj?.user || parsed?.user || null;
+                const accessToken = sessionObj?.access_token || parsed?.access_token || null;
+                const refreshToken = sessionObj?.refresh_token || parsed?.refresh_token || null;
+                const expiresAt = typeof sessionObj?.expires_at === 'number'
+                    ? sessionObj.expires_at
+                    : (typeof parsed?.expires_at === 'number' ? parsed.expires_at : null);
                 return {
                     userId: userObj?.id || null,
                     userEmail: userObj?.email || null,
-                    accessToken
+                    accessToken,
+                    refreshToken,
+                    expiresAt,
+                    sbKey
                 };
             }
         } catch (_) {}
-        return { userId: null, userEmail: null, accessToken: null };
+        return { userId: null, userEmail: null, accessToken: null, refreshToken: null, expiresAt: null, sbKey: null };
+    }
+
+    async function getValidNestAccessToken(forceRefresh = false) {
+        const info = getLoggedSessionInfo();
+        const nowSec = Math.floor(Date.now() / 1000);
+        const isExpiringSoon = typeof info.expiresAt === 'number' && info.expiresAt <= nowSec + 60;
+
+        if (!forceRefresh && info.accessToken && !isExpiringSoon) {
+            return info.accessToken;
+        }
+
+        if (!info.refreshToken || !info.sbKey) {
+            return forceRefresh ? null : info.accessToken;
+        }
+
+        try {
+            const refreshRes = await fetch(`${SUPABASE_REST_URL}/auth/v1/token?grant_type=refresh_token`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'apikey': SUPABASE_PUBLIC_ANON_KEY,
+                },
+                body: JSON.stringify({ refresh_token: info.refreshToken })
+            });
+            if (!refreshRes.ok) {
+                return null;
+            }
+            const refreshed = await refreshRes.json();
+            if (refreshed && refreshed.access_token) {
+                const existing = JSON.parse(localStorage.getItem(info.sbKey) || '{}');
+                const updated = existing && existing.currentSession
+                    ? { ...existing, currentSession: { ...existing.currentSession, ...refreshed } }
+                    : { ...existing, ...refreshed };
+                localStorage.setItem(info.sbKey, JSON.stringify(updated));
+                return refreshed.access_token;
+            }
+        } catch (err) {
+            console.warn('[Nest Auth] Token refresh failed:', err);
+        }
+        return null;
     }
 
     function resolveBillingApiBase() {
+        const configuredApiBase = typeof runtimeCfg.billingApiUrl === 'string' ? runtimeCfg.billingApiUrl.trim().replace(/\/+$/, '') : '';
+        if (isStagingNestRuntime) {
+            if (!configuredApiBase) {
+                throw new Error('Staging isolation error: missing billingApiUrl in /nest runtime config.');
+            }
+            let apiHost = '';
+            try {
+                apiHost = new URL(configuredApiBase).hostname.toLowerCase();
+            } catch (_) {
+                throw new Error('Staging isolation error: invalid billingApiUrl in /nest runtime config.');
+            }
+            if (apiHost === '0machine.com' || apiHost === 'www.0machine.com' || apiHost === 'app.0machine.com') {
+                throw new Error(`Staging isolation error: /nest billingApiUrl cannot target production (${apiHost}).`);
+            }
+            return configuredApiBase;
+        }
+        if (configuredApiBase) {
+            return configuredApiBase;
+        }
         const host = window.location.hostname;
         if (host === 'localhost' || host === '127.0.0.1') {
             return window.location.port === '3000' ? '' : 'http://localhost:3000';
@@ -2735,23 +2891,46 @@ document.addEventListener('DOMContentLoaded', () => {
             confirmRechargeBtn.disabled = true;
             confirmRechargeBtn.textContent = 'Initializing Stripe Checkout...';
             try {
-                const { userId, userEmail } = getLoggedSessionInfo();
+                let accessToken = await getValidNestAccessToken(false);
+                if (!accessToken) {
+                    const goLogin = confirm('Your session has expired. Please sign in again before purchasing AI credits. Go to sign-in page now?');
+                    if (goLogin) window.location.href = '/';
+                    confirmRechargeBtn.disabled = false;
+                    confirmRechargeBtn.textContent = 'Proceed to Secure Stripe Checkout ↗';
+                    return;
+                }
                 const apiUrl = `${resolveBillingApiBase()}/api/checkout-session`;
-                const res = await fetch(apiUrl, {
+                const requestInit = (token) => ({
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
                     body: JSON.stringify({
                         type: 'ai_recharge',
                         mode: 'payment',
                         packageId: selectedRechargePack,
-                        userId: userId || undefined,
-                        userEmail: userEmail || undefined,
                         redirectOrigin: window.location.origin
                     })
                 });
+                let res = await fetch(apiUrl, requestInit(accessToken));
+                if (res.status === 401) {
+                    const refreshedToken = await getValidNestAccessToken(true);
+                    if (refreshedToken) {
+                        accessToken = refreshedToken;
+                        res = await fetch(apiUrl, requestInit(accessToken));
+                    }
+                }
 
-                const data = await res.json();
-                if (data && data.url) {
+                const data = await res.json().catch(() => ({}));
+                if (res.status === 401) {
+                    const goLogin = confirm('Your session has expired. Please sign in again to continue to checkout. Go to sign-in page now?');
+                    if (goLogin) window.location.href = '/';
+                    confirmRechargeBtn.disabled = false;
+                    confirmRechargeBtn.textContent = 'Proceed to Secure Stripe Checkout ↗';
+                    return;
+                }
+                if (res.ok && data && data.url) {
                     window.location.href = data.url;
                 } else {
                     alert(data.error || 'Unable to open Stripe checkout session.');

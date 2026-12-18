@@ -150,8 +150,22 @@
             const cleanPrompt = (prompt || '').trim();
             const targetWidth = options.targetWidthMm || 120;
 
+            // P0-03: Curated offline presets MUST stay strictly local (0 API calls, 0 paid AI credits burned)
+            if (options && options.preset) {
+                console.log("[LaserAI] Loading zero-cost offline curated preset:", options.preset);
+                const synthesizedImage = this._synthesizeLaserArtwork(String(options.preset).toLowerCase(), mode, options);
+                const presetResult = await this.traceImage(synthesizedImage, {
+                    ...options,
+                    mode: mode === 'keychain-medallion' ? 'keychain' : (mode === 'connected-stencil' ? 'stencil' : 'cut-engrave'),
+                    name: cleanPrompt ? cleanPrompt.slice(0, 24).replace(/[^a-zA-Z0-9_-]/g, '_') : 'Preset_Design'
+                });
+                presetResult.isAiGenerated = false;
+                presetResult.isTemplate = true;
+                return presetResult;
+            }
+
             // Check localStorage cache for instant zero-cost retrieval
-            const cacheKey = `0machine_ai_svg_${mode}_${cleanPrompt.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+            const cacheKey = `0machine_ai_svg_${mode}_${targetWidth}_${cleanPrompt.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
             try {
                 const cached = localStorage.getItem(cacheKey);
                 if (cached) {
@@ -176,7 +190,39 @@
 
             const resolveCloudApiBase = () => {
                 if (typeof window === 'undefined') return 'https://www.0machine.com';
-                const host = window.location.hostname;
+                const runtimeCfg = window.__OMACHINE_RUNTIME_CONFIG__ || {};
+                const host = (window.location.hostname || '').toLowerCase();
+                const inStaging =
+                    runtimeCfg.appEnv === 'staging' ||
+                    runtimeCfg.appEnv === 'preview' ||
+                    host.endsWith('.vercel.app') ||
+                    host.startsWith('staging.') ||
+                    host.startsWith('app-staging.') ||
+                    host.startsWith('staging-');
+                const configuredApiBase =
+                    typeof runtimeCfg.billingApiUrl === 'string'
+                        ? runtimeCfg.billingApiUrl.trim().replace(/\/+$/, '')
+                        : '';
+
+                if (inStaging) {
+                    if (!configuredApiBase) {
+                        throw new Error('Staging isolation error: missing billingApiUrl in LaserAI runtime config.');
+                    }
+                    let apiHost = '';
+                    try {
+                        apiHost = new URL(configuredApiBase).hostname.toLowerCase();
+                    } catch (_) {
+                        throw new Error('Staging isolation error: invalid billingApiUrl in LaserAI runtime config.');
+                    }
+                    if (apiHost === '0machine.com' || apiHost === 'www.0machine.com' || apiHost === 'app.0machine.com') {
+                        throw new Error(`Staging isolation error: LaserAI billingApiUrl cannot target production (${apiHost}).`);
+                    }
+                    return configuredApiBase;
+                }
+
+                if (configuredApiBase) {
+                    return configuredApiBase;
+                }
                 if (host === 'localhost' || host === '127.0.0.1') {
                     return window.location.port === '3000' ? '' : 'http://localhost:3000';
                 }

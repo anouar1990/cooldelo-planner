@@ -9,11 +9,13 @@ import React, {
 } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { clearAllSharedAuthCookies } from '../lib/sharedAuthStorage';
 import { trackEvent } from '../lib/analytics';
 import {
     shouldTrackCompleteRegistration,
     type AuthSessionOrigin,
 } from '../lib/authConversion';
+import { createSignupHandoffController } from '../lib/authSessionHandoff';
 
 export interface AuthContextValue {
     session: Session | null;
@@ -28,7 +30,8 @@ export interface AuthContextValue {
     signIn: (email: string, password: string) => Promise<{ error: any }>;
     verifySignupOtp: (
         email: string,
-        token: string
+        token: string,
+        options?: { deferSession?: boolean }
     ) => Promise<{ data?: any; error: any }>;
     resendConfirmation: (email: string) => Promise<{ error: any }>;
     signOut: () => Promise<void>;
@@ -58,6 +61,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const [user, setUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
     const sessionRef = useRef<Session | null>(null);
+    const handoffRef = useRef(createSignupHandoffController<Session>());
     const ensuredUserIdsRef = useRef<Set<string>>(new Set());
     const inflightEnsureIdsRef = useRef<Set<string>>(new Set());
     const initialAuthCallbackTypeRef = useRef<string | null>(
@@ -178,6 +182,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } = supabase.auth.onAuthStateChange((event, newSession) => {
             if (!isMounted) return;
             if (event === 'SIGNED_OUT' || !newSession) {
+                handoffRef.current.cancelDeferredSignup();
                 ensuredUserIdsRef.current.clear();
                 inflightEnsureIdsRef.current.clear();
                 sessionRef.current = null;
@@ -191,20 +196,56 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                         : event === 'TOKEN_REFRESHED'
                         ? 'token_refresh'
                         : 'other';
+                if (handoffRef.current.stashIfDeferred(newSession, origin)) {
+                    return;
+                }
                 handleAuthSession(newSession, origin);
             }
         });
 
+        const handleWebFocusSync = () => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+            supabase.auth
+                .getSession()
+                .then(({ data: { session: current } }) => {
+                    if (!isMounted) return;
+                    if (!current && sessionRef.current) {
+                        handoffRef.current.cancelDeferredSignup();
+                        ensuredUserIdsRef.current.clear();
+                        inflightEnsureIdsRef.current.clear();
+                        sessionRef.current = null;
+                        setSession(null);
+                        setUser(null);
+                    } else if (
+                        current &&
+                        current.access_token !== sessionRef.current?.access_token
+                    ) {
+                        handleAuthSession(current, 'other');
+                    }
+                })
+                .catch(() => {});
+        };
+
+        if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+            window.addEventListener('focus', handleWebFocusSync);
+            document.addEventListener('visibilitychange', handleWebFocusSync);
+        }
+
         return () => {
             isMounted = false;
             subscription.unsubscribe();
+            if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+                window.removeEventListener('focus', handleWebFocusSync);
+                document.removeEventListener('visibilitychange', handleWebFocusSync);
+            }
         };
     }, [handleAuthSession]);
 
     const completeSession = useCallback(
         (targetSession: Session | null) => {
-            if (targetSession) {
-                handleAuthSession(targetSession, 'signup');
+            const resolved = handoffRef.current.commitDeferredSession(targetSession, 'signup');
+            if (resolved?.session) {
+                handleAuthSession(resolved.session, resolved.origin);
             }
         },
         [handleAuthSession]
@@ -217,6 +258,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 typeof window !== 'undefined'
                     ? window.location.origin
                     : 'https://app.0machine.com';
+            const defer = options?.deferSession === true;
+            if (defer) {
+                handoffRef.current.beginDeferredSignup();
+            }
             const { data, error } = await supabase.auth.signUp({
                 email: cleanEmail,
                 password,
@@ -226,11 +271,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             });
 
             if (error) {
+                if (defer) handoffRef.current.cancelDeferredSignup();
                 return { data, error, confirmationRequired: false };
             }
 
             if (data?.session) {
-                if (!options?.deferSession) {
+                if (defer) {
+                    handoffRef.current.stashIfDeferred(data.session, 'signup');
+                } else {
                     handleAuthSession(data.session, 'signup');
                 }
                 return { data, error: null, confirmationRequired: false };
@@ -242,6 +290,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 Array.isArray(data.user.identities) &&
                 data.user.identities.length === 0
             ) {
+                if (defer) handoffRef.current.cancelDeferredSignup();
                 return {
                     data,
                     error: new Error(
@@ -253,9 +302,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
             // When email confirmation is enabled, session is null until OTP/email link verification
             if (data?.user) {
+                if (defer) handoffRef.current.cancelDeferredSignup();
                 return { data, error: null, confirmationRequired: true };
             }
 
+            if (defer) handoffRef.current.cancelDeferredSignup();
             return {
                 data,
                 error: new Error('Unable to complete registration right now. Please try again.'),
@@ -266,13 +317,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     );
 
     const verifySignupOtp = useCallback(
-        async (email: string, token: string) => {
+        async (email: string, token: string, options?: { deferSession?: boolean }) => {
+            const defer = options?.deferSession === true;
+            if (defer) {
+                handoffRef.current.beginDeferredSignup();
+            }
             const { data, error } = await supabase.auth.verifyOtp({
                 email: email.trim(),
                 token: token.trim(),
                 type: 'signup',
             });
-            if (!error && data?.session) {
+            if (error || !data?.session) {
+                if (defer) handoffRef.current.cancelDeferredSignup();
+                return { data, error };
+            }
+            if (defer) {
+                handoffRef.current.stashIfDeferred(data.session, 'otp_verify');
+            } else {
                 handleAuthSession(data.session, 'otp_verify');
             }
             return { data, error };
@@ -308,6 +369,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const signOut = useCallback(async () => {
         try {
+            // Revoke session and remove shared cross-subdomain cookies first
+            await supabase.auth.signOut();
+        } catch (err) {
+            console.warn('Error during sign out:', err);
+        } finally {
+            if (typeof window !== 'undefined') {
+                clearAllSharedAuthCookies();
+            }
             if (typeof window !== 'undefined' && window.localStorage) {
                 try {
                     const preservedConversionKeys: Array<[string, string]> = [];
@@ -324,10 +393,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                     });
                 } catch (e) {}
             }
-            await supabase.auth.signOut();
-        } catch (err) {
-            console.warn('Error during sign out:', err);
-        } finally {
+            handoffRef.current.cancelDeferredSignup();
             ensuredUserIdsRef.current.clear();
             inflightEnsureIdsRef.current.clear();
             sessionRef.current = null;

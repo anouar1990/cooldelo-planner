@@ -49,7 +49,7 @@ export function LaserExpertBubble({ onOpenFullScreen }: LaserExpertBubbleProps) 
     });
     const { width, height } = useWindowDimensions();
     const insets = useSafeAreaInsets();
-    const isMobile = width < 640;
+    const isMobile = width <= 768;
 
     const handleDismiss = () => {
         setIsDismissed(true);
@@ -148,7 +148,7 @@ export function LaserExpertBubble({ onOpenFullScreen }: LaserExpertBubbleProps) 
                     {...panResponder.panHandlers}
                     style={[
                         styles.bubblePositioner,
-                        isMobile && styles.bubblePositionerMobile,
+                        isMobile && [styles.bubblePositionerMobile, { bottom: 94 + Math.max(insets.bottom, 12) }],
                         { transform: pan.getTranslateTransform() }
                     ]}
                 >
@@ -361,8 +361,8 @@ const styles = StyleSheet.create({
         zIndex: 9999,
     },
     bubblePositionerMobile: {
-        bottom: 85,
-        right: 16,
+        bottom: 106,
+        right: 14,
     },
     bubbleRowContainer: {
         flexDirection: 'row',

@@ -1,10 +1,28 @@
 import { Platform } from 'react-native';
 import { createClient } from '@supabase/supabase-js';
+import { resolveSupabaseRuntimeConfig } from './runtimeEnv';
+import { createSharedAuthStorage } from './sharedAuthStorage';
 
 // Read credentials from environment variables — never hardcode secrets in source.
 // Values are defined in .env.local (gitignored) using the EXPO_PUBLIC_ prefix.
-const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://kfydsuuelaxaffntdjxh.supabase.co';
-const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtmeWRzdXVlbGF4YWZmbnRkanhoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI1NDM1NDQsImV4cCI6MjA4ODExOTU0NH0._hb_RTEmoUevs3fjlv3IaZksZo7Ho3AdIdprYA1OaGQ';
+const DEFAULT_SUPABASE_URL = 'https://kfydsuuelaxaffntdjxh.supabase.co';
+const DEFAULT_SUPABASE_ANON_KEY =
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtmeWRzdXVlbGF4YWZmbnRkanhoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI1NDM1NDQsImV4cCI6MjA4ODExOTU0NH0._hb_RTEmoUevs3fjlv3IaZksZo7Ho3AdIdprYA1OaGQ';
+
+const runtimeHost =
+  Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.hostname : '';
+
+const { url: SUPABASE_URL, anonKey: SUPABASE_ANON_KEY } = resolveSupabaseRuntimeConfig({
+  url: process.env.EXPO_PUBLIC_SUPABASE_URL,
+  anonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
+  appEnv: process.env.EXPO_PUBLIC_APP_ENV,
+  hostname: runtimeHost,
+  defaultUrl: DEFAULT_SUPABASE_URL,
+  defaultAnonKey: DEFAULT_SUPABASE_ANON_KEY,
+});
+
+// Safe public project URL only (zero keys/secrets) for runtime environment verification.
+export const ACTIVE_SUPABASE_URL = SUPABASE_URL;
 
 if (
   typeof __DEV__ !== 'undefined' &&
@@ -22,7 +40,7 @@ if (
 const isWeb = Platform.OS === 'web';
 
 const authStorage = isWeb
-  ? undefined  // web uses localStorage automatically
+  ? createSharedAuthStorage()
   : (() => {
     // Lazy-require so the native module is never bundled on web
     // eslint-disable-next-line @typescript-eslint/no-var-requires

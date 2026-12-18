@@ -8,7 +8,7 @@ export interface Design {
     category: string | null;
     tags: string[];
     thumbnail_url: string | null;
-    file_url: string;
+    file_url?: string | null;
     file_type: string;
     file_size?: number | null;
     file_id?: string | null;
@@ -44,7 +44,12 @@ interface DesignLibraryState {
     setSortBy: (sort: 'newest' | 'downloads' | 'alphabetical') => void;
     fetchDesigns: (reset?: boolean) => Promise<void>;
     incrementDownload: (id: string) => Promise<void>;
+    bumpLocalDownloadCount: (id: string) => void;
 }
+
+// Schema-verified columns from 20260609_create_design_library.sql (omits file_url & unmigrated is_premium).
+const DESIGN_CATALOG_COLUMNS =
+    'id, title, description, category, tags, thumbnail_url, file_type, downloads_count, created_at, updated_at';
 
 const ITEMS_PER_PAGE = 50;
 
@@ -120,7 +125,7 @@ export const useDesignLibrary = create<DesignLibraryState>((set, get) => ({
             const start = querySnapshot.currentPage * ITEMS_PER_PAGE;
             const end = start + ITEMS_PER_PAGE - 1;
 
-            let query = supabase.from('designs').select('*', { count: 'exact' });
+            let query = supabase.from('designs').select(DESIGN_CATALOG_COLUMNS, { count: 'exact' });
 
             // Apply filters
             if (querySnapshot.searchQuery) {
@@ -173,7 +178,7 @@ export const useDesignLibrary = create<DesignLibraryState>((set, get) => ({
             ) {
                 const { data: freeRows } = await supabase
                     .from('designs')
-                    .select('*')
+                    .select(DESIGN_CATALOG_COLUMNS)
                     .contains('tags', ['free'])
                     .limit(10);
                 if (requestSeq !== latestFetchSeq) return;
@@ -197,6 +202,14 @@ export const useDesignLibrary = create<DesignLibraryState>((set, get) => ({
             console.error('Error fetching designs:', err);
             set({ error: err.message, loading: false });
         }
+    },
+
+    bumpLocalDownloadCount: (id: string) => {
+        set((state) => ({
+            designs: state.designs.map((d) =>
+                d.id === id ? { ...d, downloads_count: (d.downloads_count || 0) + 1 } : d
+            ),
+        }));
     },
 
     incrementDownload: async (id: string) => {

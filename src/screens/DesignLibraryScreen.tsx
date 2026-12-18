@@ -82,7 +82,8 @@ export default function DesignLibraryScreen() {
     const [favorites, setFavorites] = useState<Set<string>>(new Set());
     const { session } = useAuth();
     const isAdmin = Boolean(
-        session?.user?.email && ADMIN_EMAILS.has(session.user.email.toLowerCase().trim())
+        session?.user?.app_metadata?.is_admin === true ||
+        (session?.user?.email && ADMIN_EMAILS.has(session.user.email.toLowerCase().trim()))
     );
     const [showAdminModal, setShowAdminModal] = useState(false);
 

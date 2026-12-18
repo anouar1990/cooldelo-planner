@@ -1,9 +1,90 @@
 export type AuthMode = 'signin' | 'signup';
 export type IntendedPlan = 'starter' | 'pro';
 export type IntendedCycle = 'monthly' | 'annual';
+export type WorkspaceDestination = 'dashboard' | 'account' | 'billing' | 'credits' | 'settings';
+
+export const ALLOWED_WORKSPACE_DESTINATIONS: ReadonlySet<WorkspaceDestination> = new Set([
+  'dashboard',
+  'account',
+  'billing',
+  'credits',
+  'settings',
+]);
 
 const PLAN_STORAGE_KEY = '0machine_intended_plan';
 const CYCLE_STORAGE_KEY = '0machine_intended_cycle';
+const DEST_STORAGE_KEY = '0machine_intended_dest';
+
+export function parseWorkspaceDestination(raw?: string | null): WorkspaceDestination | null {
+  if (typeof raw !== 'string') return null;
+  const clean = raw.trim().toLowerCase();
+  if (!clean) return null;
+  if (ALLOWED_WORKSPACE_DESTINATIONS.has(clean as WorkspaceDestination)) {
+    return clean as WorkspaceDestination;
+  }
+  return null;
+}
+
+export function captureWorkspaceDestination(
+  search?: string,
+  storage?: Pick<Storage, 'setItem'> | null
+): WorkspaceDestination | null {
+  const rawSearch =
+    search !== undefined
+      ? search
+      : typeof window !== 'undefined' && window.location
+        ? window.location.search
+        : '';
+  const targetStorage =
+    storage !== undefined
+      ? storage
+      : typeof window !== 'undefined'
+        ? (() => {
+            try {
+              return window.sessionStorage;
+            } catch {
+              return null;
+            }
+          })()
+        : null;
+
+  try {
+    const params = new URLSearchParams(rawSearch);
+    const parsed = parseWorkspaceDestination(params.get('dest'));
+    if (parsed && targetStorage) {
+      targetStorage.setItem(DEST_STORAGE_KEY, parsed);
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function consumeWorkspaceDestination(
+  storage?: Pick<Storage, 'getItem' | 'removeItem'> | null
+): WorkspaceDestination | null {
+  const targetStorage =
+    storage !== undefined
+      ? storage
+      : typeof window !== 'undefined'
+        ? (() => {
+            try {
+              return window.sessionStorage;
+            } catch {
+              return null;
+            }
+          })()
+        : null;
+
+  if (!targetStorage) return null;
+  try {
+    const raw = targetStorage.getItem(DEST_STORAGE_KEY);
+    targetStorage.removeItem(DEST_STORAGE_KEY);
+    return parseWorkspaceDestination(raw);
+  } catch {
+    return null;
+  }
+}
 
 export interface InitialAuthContext {
   initialMode: AuthMode;

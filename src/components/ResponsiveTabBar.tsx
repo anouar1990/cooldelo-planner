@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions, Platform, Image, ScrollView, Linking, Modal } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions, Platform, Image, ScrollView, Linking, Modal, AccessibilityInfo, Animated } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { 
     LayoutDashboard, LogOut, Calculator, Package, Calendar, Zap, 
@@ -12,6 +12,8 @@ import { useSubscription } from '../hooks/useSubscription';
 import { useLanguage } from '../context/LanguageContext';
 import { useRequireVerification } from '../context/VerificationContext';
 import { useSidebar } from '../context/SidebarContext';
+import { useWorkshop } from '../context/WorkshopContext';
+import { EnvironmentBanner, useEnvironmentIdentity } from './EnvironmentBanner';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 const COLORS = {
@@ -48,7 +50,50 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
     const { isPro } = useSubscription();
     const { t } = useLanguage();
     const { isCollapsed, isHovered, isOpen, setHovered, toggleSidebar } = useSidebar();
+    const { orders, isSampleData } = useWorkshop();
+    const envIdentity = useEnvironmentIdentity();
     const [showMobileMore, setShowMobileMore] = useState(false);
+    const [reduceMotion, setReduceMotion] = useState(false);
+    const activeTabScale = useRef(new Animated.Value(1)).current;
+
+    useEffect(() => {
+        let mounted = true;
+        if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+            const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+            setReduceMotion(mq.matches);
+            const listener = (e: MediaQueryListEvent) => { if (mounted) setReduceMotion(e.matches); };
+            if (typeof mq.addEventListener === 'function') {
+                mq.addEventListener('change', listener);
+                return () => { mounted = false; mq.removeEventListener('change', listener); };
+            }
+            return () => { mounted = false; };
+        }
+        AccessibilityInfo.isReduceMotionEnabled()
+            .then((enabled) => { if (mounted) setReduceMotion(Boolean(enabled)); })
+            .catch(() => {});
+        const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', (enabled) => {
+            if (mounted) setReduceMotion(Boolean(enabled));
+        });
+        return () => { mounted = false; sub.remove(); };
+    }, []);
+
+    useEffect(() => {
+        if (reduceMotion) {
+            activeTabScale.setValue(1);
+            return;
+        }
+        activeTabScale.setValue(0.92);
+        Animated.spring(activeTabScale, {
+            toValue: 1,
+            friction: 7,
+            tension: 180,
+            useNativeDriver: Platform.OS !== 'web',
+        }).start();
+    }, [state.index, reduceMotion, activeTabScale]);
+
+    const activeOrdersCount = !isSampleData
+        ? orders.filter((o) => o.status === 'pending' || o.status === 'in-progress').length
+        : 0;
     const initials = displayName.includes(' ')
         ? displayName.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()
         : displayName.charAt(0).toUpperCase();
@@ -309,37 +354,116 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
         );
     }
 
-    // MOBILE BOTTOM BAR
+    // MOBILE FLOATING GLASS BOTTOM NAVIGATION
     const activeRoute = state.routes[state.index];
     const isSecondaryActive = !PRIMARY_MOBILE_TABS.includes(activeRoute?.name);
     const primaryRoutes = state.routes.filter((r: any) => PRIMARY_MOBILE_TABS.includes(r.name));
+    const isNarrowMobile = width < 380;
+    const getMobileTabLabel = (name: string) => {
+        if (name === 'Design Library') return 'Vault';
+        if (name === 'LaserAI Studio') return 'LaserAI';
+        if (name === 'Cost Calculator') return isNarrowMobile ? 'Calc' : 'Calculator';
+        if (name === 'Orders') return 'Orders';
+        return getRouteTitle(name);
+    };
+
+    const moreActiveLabel = (() => {
+        if (!isSecondaryActive) return 'More';
+        const title = getRouteTitle(activeRoute?.name) || 'More';
+        return title.length > 9 ? 'More' : title;
+    })();
 
     return (
         <>
-            <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-                <View style={styles.bottomBarInner}>
+            {/* Subtle ambient bottom edge fade so content scrolls softly under the floating pill */}
+            <View
+                pointerEvents="none"
+                style={[
+                    styles.ambientScrim,
+                    { height: 74 + Math.max(insets.bottom, 12) },
+                ]}
+            />
+
+            <View
+                nativeID="zero-machine-mobile-nav-shell"
+                {...({ id: 'zero-machine-mobile-nav-shell' } as any)}
+                pointerEvents="box-none"
+                style={[
+                    styles.floatingShell,
+                    {
+                        bottom: Math.max(insets.bottom, 12),
+                        paddingHorizontal: isNarrowMobile ? 10 : 14,
+                    },
+                ]}
+            >
+                <View
+                    nativeID="zero-machine-mobile-nav"
+                    {...({ id: 'zero-machine-mobile-nav' } as any)}
+                    accessibilityRole="tablist"
+                    style={[
+                        styles.floatingPill,
+                        { gap: isNarrowMobile ? 2 : 4 },
+                    ]}
+                >
                     {primaryRoutes.map((route: any) => {
                         const isFocused = activeRoute?.name === route.name;
                         const Icon = ICONS[route.name] || LayoutDashboard;
                         const isProTab = PRO_TABS.includes(route.name);
+                        const showProBadge = isProTab && !isPro;
+                        const showOrdersBadge = route.name === 'Orders' && activeOrdersCount > 0;
+                        const label = getMobileTabLabel(route.name);
 
                         return (
                             <TouchableOpacity
                                 key={route.key}
                                 onPress={() => handlePress(route, isFocused)}
-                                style={styles.bottomTab}
-                                activeOpacity={0.7}
+                                style={[
+                                    styles.bottomTab,
+                                    isFocused && styles.bottomTabActive,
+                                ]}
+                                activeOpacity={0.78}
+                                accessibilityRole="tab"
+                                accessibilityState={{ selected: isFocused }}
+                                accessibilityLabel={
+                                    showOrdersBadge
+                                        ? `${label}, ${activeOrdersCount} active`
+                                        : label
+                                }
+                                {...({ dataSet: { mobileTab: isFocused ? 'active' : 'inactive' } } as any)}
                             >
-                                <View style={styles.iconBadgeWrapper}>
-                                    <Icon color={isFocused ? COLORS.primary : COLORS.textSub} size={22} strokeWidth={isFocused ? 2.2 : 1.8} />
-                                    {isProTab && (
+                                <Animated.View
+                                    style={[
+                                        styles.iconBadgeWrapper,
+                                        isFocused && !reduceMotion && { transform: [{ scale: activeTabScale }] },
+                                    ]}
+                                >
+                                    <Icon
+                                        color={isFocused ? COLORS.primary : COLORS.textSub}
+                                        size={20}
+                                        strokeWidth={isFocused ? 2.25 : 1.8}
+                                    />
+                                    {showProBadge && (
                                         <View style={styles.mobileProBadge}>
                                             <Text style={styles.mobileProBadgeText}>PRO</Text>
                                         </View>
                                     )}
-                                </View>
-                                <Text style={[styles.bottomLabel, isFocused && styles.bottomLabelActive]} numberOfLines={1}>
-                                    {route.name === 'Design Library' ? 'Vault' : route.name === 'LaserAI Studio' ? 'LaserAI' : route.name === 'Cost Calculator' ? 'Calculator' : getRouteTitle(route.name)}
+                                    {showOrdersBadge && (
+                                        <View style={styles.orderCountBadge}>
+                                            <Text style={styles.orderCountBadgeText}>
+                                                {activeOrdersCount > 99 ? '99+' : String(activeOrdersCount)}
+                                            </Text>
+                                        </View>
+                                    )}
+                                </Animated.View>
+                                <Text
+                                    style={[
+                                        styles.bottomLabel,
+                                        { fontSize: isNarrowMobile ? 9.5 : 10.5 },
+                                        isFocused && styles.bottomLabelActive,
+                                    ]}
+                                    numberOfLines={1}
+                                >
+                                    {label}
                                 </Text>
                             </TouchableOpacity>
                         );
@@ -348,17 +472,49 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
                     {/* More Tools Button */}
                     <TouchableOpacity
                         onPress={() => setShowMobileMore(true)}
-                        style={styles.bottomTab}
-                        activeOpacity={0.7}
+                        style={[
+                            styles.bottomTab,
+                            isSecondaryActive && styles.bottomTabActive,
+                        ]}
+                        activeOpacity={0.78}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: isSecondaryActive }}
+                        accessibilityLabel="More workshop tools"
+                        {...({ dataSet: { mobileTab: isSecondaryActive ? 'active' : 'inactive' } } as any)}
                     >
-                        <View style={styles.iconBadgeWrapper}>
-                            <Menu color={isSecondaryActive ? COLORS.primary : COLORS.textSub} size={22} strokeWidth={isSecondaryActive ? 2.2 : 1.8} />
-                            {isSecondaryActive && (
-                                <View style={styles.activeDot} />
+                        <Animated.View
+                            style={[
+                                styles.iconBadgeWrapper,
+                                isSecondaryActive && !reduceMotion && { transform: [{ scale: activeTabScale }] },
+                            ]}
+                        >
+                            <Menu
+                                color={isSecondaryActive ? COLORS.primary : COLORS.textSub}
+                                size={20}
+                                strokeWidth={isSecondaryActive ? 2.25 : 1.8}
+                            />
+                            {(isSecondaryActive || envIdentity.status === 'mismatch' || envIdentity.status === 'unknown') && (
+                                <View
+                                    style={[
+                                        styles.activeDot,
+                                        envIdentity.status === 'mismatch'
+                                            ? { backgroundColor: '#EF4444' }
+                                            : envIdentity.status === 'unknown'
+                                            ? { backgroundColor: '#F59E0B' }
+                                            : null,
+                                    ]}
+                                />
                             )}
-                        </View>
-                        <Text style={[styles.bottomLabel, isSecondaryActive && styles.bottomLabelActive]} numberOfLines={1}>
-                            {isSecondaryActive ? (getRouteTitle(activeRoute?.name) || 'Tool') : 'More'}
+                        </Animated.View>
+                        <Text
+                            style={[
+                                styles.bottomLabel,
+                                { fontSize: isNarrowMobile ? 9.5 : 10.5 },
+                                isSecondaryActive && styles.bottomLabelActive,
+                            ]}
+                            numberOfLines={1}
+                        >
+                            {moreActiveLabel}
                         </Text>
                     </TouchableOpacity>
                 </View>
@@ -377,6 +533,8 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
                     onPress={() => setShowMobileMore(false)}
                 >
                     <TouchableOpacity
+                        nativeID="zero-machine-mobile-sheet"
+                        {...({ id: 'zero-machine-mobile-sheet' } as any)}
                         activeOpacity={1}
                         style={[styles.sheetContainer, { paddingBottom: Math.max(insets.bottom, 20) }]}
                     >
@@ -395,6 +553,8 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
                                 <X size={18} color={COLORS.textSub} strokeWidth={2} />
                             </TouchableOpacity>
                         </View>
+
+                        <EnvironmentBanner compact />
 
                         <ScrollView style={styles.sheetScroll} showsVerticalScrollIndicator={false}>
                             {/* Management Tools Section (Mobile Optimized) */}
@@ -706,57 +866,110 @@ const styles = StyleSheet.create({
         marginBottom: 16,
     },
 
-    // Mobile
-    bottomBar: {
-        backgroundColor: COLORS.surface,
-        borderTopWidth: 1,
-        borderTopColor: COLORS.border,
-        paddingTop: 8,
+    // Mobile Floating Glass Dock
+    ambientScrim: {
+        ...Platform.select({
+            web: {
+                position: 'fixed' as any,
+                background: 'linear-gradient(180deg, rgba(9, 9, 11, 0) 0%, rgba(9, 9, 11, 0.72) 100%)',
+            } as any,
+            default: {
+                position: 'absolute',
+                backgroundColor: 'transparent',
+            },
+        }),
+        left: 0,
+        right: 0,
+        bottom: 0,
+        zIndex: 980,
     },
-    bottomBarInner: {
+    floatingShell: {
+        ...Platform.select({
+            web: {
+                position: 'fixed' as any,
+            } as any,
+            default: {
+                position: 'absolute',
+            },
+        }),
+        left: 0,
+        right: 0,
+        bottom: 12,
+        alignItems: 'center',
+        zIndex: 990,
+    },
+    floatingPill: {
+        width: '100%',
+        maxWidth: 460,
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-around',
-        paddingHorizontal: 4,
+        justifyContent: 'space-between',
+        backgroundColor: 'rgba(18, 18, 22, 0.86)',
+        borderRadius: 32,
+        paddingVertical: 6,
+        paddingHorizontal: 6,
+        borderWidth: 1,
+        borderColor: 'rgba(255, 255, 255, 0.11)',
+        ...Platform.select({
+            default: {
+                shadowColor: '#000000',
+                shadowOffset: { width: 0, height: 10 },
+                shadowOpacity: 0.55,
+                shadowRadius: 20,
+                elevation: 18,
+            },
+        }),
     },
     bottomTab: {
         flex: 1,
+        minWidth: 44,
+        minHeight: 50,
+        borderRadius: 24,
+        borderWidth: 1,
+        borderColor: 'transparent',
         alignItems: 'center',
         justifyContent: 'center',
         gap: 3,
         paddingVertical: 6,
-        minHeight: 48,
+        paddingHorizontal: 2,
+    },
+    bottomTabActive: {
+        backgroundColor: 'rgba(254, 119, 51, 0.15)',
+        borderColor: 'rgba(254, 119, 51, 0.34)',
     },
     bottomLabel: {
-        fontSize: 10,
+        fontSize: 10.5,
         fontWeight: '600',
         color: COLORS.textSub,
         textAlign: 'center',
+        letterSpacing: 0.1,
     },
     bottomLabelActive: {
-        color: COLORS.primary,
+        color: COLORS.text,
         fontWeight: '700',
     },
     activeDot: {
         position: 'absolute',
         top: -2,
-        right: -4,
-        width: 6,
-        height: 6,
-        borderRadius: 3,
+        right: -5,
+        width: 7,
+        height: 7,
+        borderRadius: 3.5,
         backgroundColor: COLORS.primary,
+        borderWidth: 1.5,
+        borderColor: 'rgba(18, 18, 22, 0.95)',
     },
     modalBackdrop: {
         flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.72)',
+        backgroundColor: 'rgba(0,0,0,0.68)',
         justifyContent: 'flex-end',
     },
     sheetContainer: {
-        backgroundColor: '#131316',
-        borderTopLeftRadius: 22,
-        borderTopRightRadius: 22,
+        backgroundColor: 'rgba(17, 17, 21, 0.94)',
+        borderTopLeftRadius: 24,
+        borderTopRightRadius: 24,
         borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.1)',
+        borderColor: 'rgba(255,255,255,0.12)',
         maxHeight: '82%',
         paddingHorizontal: 16,
     },
@@ -917,21 +1130,45 @@ const styles = StyleSheet.create({
         position: 'relative',
         alignItems: 'center',
         justifyContent: 'center',
+        width: 24,
+        height: 22,
     },
     mobileProBadge: {
         position: 'absolute',
-        top: -4,
-        right: -10,
-        backgroundColor: '#B1FA63',
-        borderRadius: 4,
-        paddingHorizontal: 3,
+        top: -5,
+        right: -15,
+        backgroundColor: COLORS.neonLime,
+        borderRadius: 999,
+        paddingHorizontal: 3.5,
         paddingVertical: 1,
+        borderWidth: 1,
+        borderColor: 'rgba(9, 9, 11, 0.85)',
     },
     mobileProBadgeText: {
         color: '#09090B',
-        fontSize: 8,
+        fontSize: 7,
         fontWeight: '900',
-        letterSpacing: 0.3,
+        letterSpacing: 0.2,
+    },
+    orderCountBadge: {
+        position: 'absolute',
+        top: -5,
+        right: -10,
+        minWidth: 16,
+        height: 16,
+        borderRadius: 8,
+        paddingHorizontal: 3.5,
+        backgroundColor: COLORS.primary,
+        borderWidth: 1.5,
+        borderColor: 'rgba(18, 18, 22, 0.92)',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    orderCountBadgeText: {
+        color: '#09090B',
+        fontSize: 8.5,
+        fontWeight: '900',
+        lineHeight: 10,
     },
     unverifiedTag: {
         backgroundColor: 'rgba(239, 68, 68, 0.15)',

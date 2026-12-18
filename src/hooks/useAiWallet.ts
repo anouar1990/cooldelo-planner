@@ -173,17 +173,23 @@ export function useAiWallet() {
       });
 
       const apiUrl = `${getBillingApiBaseUrl()}/api/checkout-session`;
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData?.session?.access_token;
+      if (!accessToken) {
+        throw new Error('Please sign in again before recharging AI credits.');
+      }
 
       const response = await fetch(apiUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
         body: JSON.stringify({
           provider,
           type: 'ai_recharge',
           mode: 'payment',
           packageId,
-          userId: user.id,
-          userEmail: user.email,
           redirectOrigin: Platform.OS === 'web' && typeof window !== 'undefined'
             ? window.location.origin
             : 'https://app.0machine.com',

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
     View, Text, StyleSheet, Modal, TouchableOpacity, 
     Image, ActivityIndicator, Linking, Platform, ScrollView, useWindowDimensions,
@@ -9,6 +9,7 @@ import { Design, useDesignLibrary, isFreeSampleDesign } from '../hooks/useDesign
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
 import { useSubscription } from '../hooks/useSubscription';
+import { getBillingApiBaseUrl } from '../hooks/usePaymentGateways';
 import { ProUpgradeModal } from './ProUpgradeModal';
 import AdminUploadScreen from '../screens/AdminUploadScreen';
 import { getDownloadUrl } from '../lib/driveUtils';
@@ -47,60 +48,75 @@ const ADMIN_EMAILS = new Set([
 ]);
 
 export function AssetDetailsModal({ design, visible, onClose, onRefresh }: Props) {
-    const { incrementDownload } = useDesignLibrary();
+    const { bumpLocalDownloadCount } = useDesignLibrary();
     const { isPro, isStarter, isTrial } = useSubscription();
     const isFreeSample = isFreeSampleDesign(design);
     const canDownloadDesign = isFreeSample || ((isPro || isStarter) && !isTrial);
     const [downloading, setDownloading] = useState(false);
+    const [resolvedLinks, setResolvedLinks] = useState<Array<{ provider: string; url: string }> | null>(null);
+    const [resolvedFileSize, setResolvedFileSize] = useState<number | null>(design.file_size ?? null);
+    const [adminDesignForEdit, setAdminDesignForEdit] = useState<Design>(design);
+    const [loadingAdminEdit, setLoadingAdminEdit] = useState(false);
     const [showEditModal, setShowEditModal] = useState(false);
     const [showProModal, setShowProModal] = useState(false);
     const { session } = useAuth();
     const isAdmin = Boolean(
-        session?.user?.email && ADMIN_EMAILS.has(session.user.email.toLowerCase().trim())
+        session?.user?.app_metadata?.is_admin === true ||
+        (session?.user?.email && ADMIN_EMAILS.has(session.user.email.toLowerCase().trim()))
     );
     const { width } = useWindowDimensions();
     const isDesktop = width > 768;
 
-    // Parse multi resources
-    let driveLink = '';
-    let megaLink = '';
-    let isMultiLink = false;
-    
-    const fileVal = design.file_url || '';
-    if (fileVal.startsWith('{')) {
-        try {
-            const parsed = JSON.parse(fileVal);
-            driveLink = parsed.drive || '';
-            megaLink = parsed.mega || '';
-            isMultiLink = !!(driveLink && megaLink);
-        } catch {
-            driveLink = fileVal;
-        }
-    } else {
-        if (fileVal.includes('mega.nz')) {
-            megaLink = fileVal;
+    useEffect(() => {
+        setResolvedLinks(null);
+        setResolvedFileSize(design.file_size ?? null);
+        setAdminDesignForEdit(design);
+        setDownloading(false);
+        setLoadingAdminEdit(false);
+        setShowEditModal(false);
+    }, [design.id, visible]);
+
+    const showModalNotice = (title: string, message: string) => {
+        if (Platform.OS === 'web') {
+            window.alert(message);
         } else {
-            driveLink = fileVal;
+            Alert.alert(title, message);
         }
-    }
+    };
+
+    const openResolvedLink = async (rawUrl: string, sizeHint?: number | null) => {
+        const finalUrl = getDownloadUrl(rawUrl, sizeHint ?? resolvedFileSize ?? design.file_size);
+        if (Platform.OS === 'web') {
+            window.open(finalUrl, '_blank', 'noopener,noreferrer');
+        } else {
+            await Linking.openURL(finalUrl);
+        }
+    };
 
     const handleDirectDownload = async (url: string) => {
-        if (!canDownloadDesign) {
+        if (!canDownloadDesign && !isAdmin) {
             setShowProModal(true);
             return;
         }
         try {
             setDownloading(true);
-            const finalUrl = getDownloadUrl(url, design.file_size);
-            if (Platform.OS === 'web') {
-                window.open(finalUrl, '_blank');
-            } else {
-                await Linking.openURL(finalUrl);
+            await openResolvedLink(url);
+            bumpLocalDownloadCount(design.id);
+            const { data: sessionData } = await supabase.auth.getSession();
+            const accessToken = sessionData?.session?.access_token;
+            if (accessToken) {
+                fetch(`${getBillingApiBaseUrl()}/api/design-download`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${accessToken}`,
+                    },
+                    body: JSON.stringify({ designId: design.id, recordOnly: true }),
+                }).catch(() => {});
             }
-            await incrementDownload(design.id);
         } catch (err) {
             console.error('Error downloading:', err);
-            alert('Failed to open link.');
+            showModalNotice('Download Error', 'Failed to open link.');
         } finally {
             setDownloading(false);
         }
@@ -148,51 +164,89 @@ export function AssetDetailsModal({ design, visible, onClose, onRefresh }: Props
     };
 
     const handleDownload = async () => {
-        if (!canDownloadDesign) {
+        if (!canDownloadDesign && !isAdmin) {
             setShowProModal(true);
             return;
         }
-        const targetUrl = driveLink || megaLink;
-        if (!targetUrl) return;
 
         try {
             setDownloading(true);
-            
-            // Check if it's an external link (like Google Drive)
-            if (targetUrl.startsWith('http://') || targetUrl.startsWith('https://')) {
-                const finalUrl = getDownloadUrl(targetUrl, design.file_size);
-                if (Platform.OS === 'web') {
-                    window.open(finalUrl, '_blank');
-                } else {
-                    await Linking.openURL(finalUrl);
-                }
-                await incrementDownload(design.id);
+            const { data: sessionData } = await supabase.auth.getSession();
+            const accessToken = sessionData?.session?.access_token;
+            if (!accessToken) {
+                alert('Please sign in to download vector files.');
                 return;
             }
 
-            // Get signed URL for the actual file
-            const { data, error } = await supabase.storage
-                .from('designs')
-                .createSignedUrl(targetUrl, 60); // 60 seconds expiry
+            const res = await fetch(`${getBillingApiBaseUrl()}/api/design-download`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${accessToken}`,
+                },
+                body: JSON.stringify({ designId: design.id }),
+            });
 
-            if (error) throw error;
-
-            if (data?.signedUrl) {
-                // Open URL to download
-                if (Platform.OS === 'web') {
-                    window.open(data.signedUrl, '_blank');
-                } else {
-                    await Linking.openURL(data.signedUrl);
-                }
-
-                // Increment count
-                await incrementDownload(design.id);
+            const payload = await res.json().catch(() => ({}));
+            if (res.status === 403 || payload?.upgradeRequired) {
+                setShowProModal(true);
+                return;
             }
-        } catch (err) {
+            if (!res.ok || !Array.isArray(payload?.links) || payload.links.length === 0) {
+                throw new Error(payload?.error || 'Failed to authorize download.');
+            }
+
+            const nextFileSize = typeof payload.fileSize === 'number' ? payload.fileSize : design.file_size;
+            if (typeof nextFileSize === 'number') {
+                setResolvedFileSize(nextFileSize);
+            }
+
+            if (payload.downloadLogged === true) {
+                bumpLocalDownloadCount(design.id);
+            }
+
+            if (payload.links.length === 1) {
+                await openResolvedLink(payload.links[0].url, nextFileSize);
+            } else {
+                setResolvedLinks(payload.links);
+            }
+        } catch (err: any) {
             console.error('Error downloading file:', err);
-            alert('Failed to download file. Please try again.');
+            showModalNotice('Download Error', err?.message || 'Failed to download file. Please try again.');
         } finally {
             setDownloading(false);
+        }
+    };
+
+    const handleOpenAdminEdit = async () => {
+        if (!isAdmin) return;
+        try {
+            setLoadingAdminEdit(true);
+            const { data: sessionData } = await supabase.auth.getSession();
+            const accessToken = sessionData?.session?.access_token;
+            if (!accessToken) {
+                showModalNotice('Session Expired', 'Please sign in again before editing this design.');
+                return;
+            }
+            const res = await fetch(`${getBillingApiBaseUrl()}/api/design-download`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${accessToken}`,
+                },
+                body: JSON.stringify({ designId: design.id, inspectOnly: true }),
+            });
+            const payload = await res.json().catch(() => ({}));
+            if (!res.ok || typeof payload?.rawFileUrl !== 'string') {
+                showModalNotice('Load Failed', payload?.error || 'Could not load design file URL for editing.');
+                return;
+            }
+            setAdminDesignForEdit({ ...design, file_url: payload.rawFileUrl });
+            setShowEditModal(true);
+        } catch (err: any) {
+            showModalNotice('Load Failed', err?.message || 'Could not load design file URL for editing.');
+        } finally {
+            setLoadingAdminEdit(false);
         }
     };
 
@@ -298,32 +352,40 @@ export function AssetDetailsModal({ design, visible, onClose, onRefresh }: Props
                             )}
 
                             <View style={styles.actionSection}>
-                                {isMultiLink ? (
+                                {resolvedLinks && resolvedLinks.length > 1 ? (
                                     <View style={{ gap: 12, width: '100%', marginBottom: 12 }}>
-                                        {driveLink ? (
-                                            <TouchableOpacity 
-                                                style={[styles.downloadButton, downloading && styles.downloadButtonDisabled]} 
-                                                onPress={() => handleDirectDownload(driveLink)}
+                                        {resolvedLinks.map((link) => (
+                                            <TouchableOpacity
+                                                key={`${link.provider}-${link.url}`}
+                                                style={[
+                                                    link.provider === 'mega'
+                                                        ? styles.secondaryDownloadButton
+                                                        : styles.downloadButton,
+                                                    downloading && styles.downloadButtonDisabled,
+                                                ]}
+                                                onPress={() => handleDirectDownload(link.url)}
                                                 disabled={downloading}
                                             >
-                                                <Download color="#09090B" size={18} />
-                                                <Text style={styles.downloadButtonText}>Download from Google Drive</Text>
+                                                <Download color={link.provider === 'mega' ? '#FAFAFA' : '#09090B'} size={18} />
+                                                <Text
+                                                    style={
+                                                        link.provider === 'mega'
+                                                            ? styles.secondaryDownloadButtonText
+                                                            : styles.downloadButtonText
+                                                    }
+                                                >
+                                                    {link.provider === 'mega'
+                                                        ? 'Download from Mega'
+                                                        : link.provider === 'drive'
+                                                        ? 'Download from Google Drive'
+                                                        : `Download ${design.file_type.toUpperCase()}`}
+                                                </Text>
                                             </TouchableOpacity>
-                                        ) : null}
-                                        {megaLink ? (
-                                            <TouchableOpacity 
-                                                style={[styles.secondaryDownloadButton, downloading && styles.downloadButtonDisabled]} 
-                                                onPress={() => handleDirectDownload(megaLink)}
-                                                disabled={downloading}
-                                            >
-                                                <Download color="#FAFAFA" size={18} />
-                                                <Text style={styles.secondaryDownloadButtonText}>Download from Mega</Text>
-                                            </TouchableOpacity>
-                                        ) : null}
+                                        ))}
                                     </View>
                                 ) : (
-                                    <TouchableOpacity 
-                                        style={[styles.downloadButton, downloading && styles.downloadButtonDisabled]} 
+                                    <TouchableOpacity
+                                        style={[styles.downloadButton, downloading && styles.downloadButtonDisabled]}
                                         onPress={handleDownload}
                                         disabled={downloading}
                                     >
@@ -337,18 +399,21 @@ export function AssetDetailsModal({ design, visible, onClose, onRefresh }: Props
                                         )}
                                     </TouchableOpacity>
                                 )}
-                                
+
                                 {isAdmin && (
                                     <View style={styles.adminActions}>
-                                        <TouchableOpacity 
-                                            style={styles.editButton} 
-                                            onPress={() => setShowEditModal(true)}
+                                        <TouchableOpacity
+                                            style={styles.editButton}
+                                            onPress={handleOpenAdminEdit}
+                                            disabled={loadingAdminEdit}
                                         >
                                             <Edit3 color="#FAFAFA" size={16} />
-                                            <Text style={styles.editButtonText}>Edit Design</Text>
+                                            <Text style={styles.editButtonText}>
+                                                {loadingAdminEdit ? 'Loading...' : 'Edit Design'}
+                                            </Text>
                                         </TouchableOpacity>
-                                        <TouchableOpacity 
-                                            style={styles.deleteButton} 
+                                        <TouchableOpacity
+                                            style={styles.deleteButton}
                                             onPress={handleDelete}
                                         >
                                             <Trash2 color="#F87171" size={16} />
@@ -372,7 +437,7 @@ export function AssetDetailsModal({ design, visible, onClose, onRefresh }: Props
                 onRequestClose={() => setShowEditModal(false)}
             >
                 <AdminUploadScreen 
-                    design={design} 
+                    design={adminDesignForEdit} 
                     onClose={() => {
                         setShowEditModal(false);
                         onClose();

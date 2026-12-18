@@ -11,10 +11,14 @@ import {
   STRIPE_SESSION_ID_REGEX,
   type CheckoutVerificationState,
 } from './src/lib/checkoutVerification';
+import {
+  captureWorkspaceDestination,
+  consumeWorkspaceDestination,
+} from './src/lib/authHandoff';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar, View, StyleSheet, ActivityIndicator, Text, TouchableOpacity, useWindowDimensions, Platform } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import DashboardScreen from './src/screens/DashboardScreen';
 import ProjectsListScreen from './src/screens/ProjectsListScreen';
@@ -45,6 +49,7 @@ import { AuthProvider, useAuth } from './src/hooks/useAuth';
 import { SubscriptionProvider, useSubscription } from './src/hooks/useSubscription';
 import { getBillingApiBaseUrl } from './src/hooks/usePaymentGateways';
 import { ResponsiveTabBar } from './src/components/ResponsiveTabBar';
+import { EnvironmentBanner } from './src/components/EnvironmentBanner';
 import { LaserExpertBubble } from './src/components/LaserExpertBubble';
 import { ThemeProvider } from './src/context/ThemeContext';
 import { LanguageProvider } from './src/context/LanguageContext';
@@ -95,54 +100,60 @@ function ProjectsNavigator() {
 function MainAppContent() {
   const { isCollapsed } = useSidebar();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const isDesktop = width > 768;
 
   // In desktop mode: 68px when in compact icon rail, 260px when pinned open
   const marginLeft = isDesktop ? (isCollapsed ? 68 : 260) : 0;
+  const mobileBottomClearance = isDesktop ? 0 : 90 + Math.max(insets.bottom, 12);
 
   return (
-    <Tab.Navigator
-      initialRouteName="Dashboard"
-      tabBar={(props) => <ResponsiveTabBar {...props} />}
-      screenOptions={{
-        headerShown: false,
-        sceneStyle: {
-          backgroundColor: COLORS.bg,
-          marginLeft,
-          flex: 1,
-          ...Platform.select({
-            web: {
-              transition: 'margin-left 0.22s cubic-bezier(0.16, 1, 0.3, 1)',
-            } as any,
-          }),
-        }
-      }}
-    >
-      {/* OVERVIEW */}
-      <Tab.Screen name="Dashboard" component={DashboardNavigator} />
+    <View style={{ flex: 1, backgroundColor: COLORS.bg }}>
+      <EnvironmentBanner desktopOffset={marginLeft} respectTopInset={!isDesktop} />
+      <Tab.Navigator
+        initialRouteName="Dashboard"
+        tabBar={(props) => <ResponsiveTabBar {...props} />}
+        screenOptions={{
+          headerShown: false,
+          sceneStyle: {
+            backgroundColor: COLORS.bg,
+            marginLeft,
+            paddingBottom: mobileBottomClearance,
+            flex: 1,
+            ...Platform.select({
+              web: {
+                transition: 'margin-left 0.22s cubic-bezier(0.16, 1, 0.3, 1)',
+              } as any,
+            }),
+          }
+        }}
+      >
+        {/* OVERVIEW */}
+        <Tab.Screen name="Dashboard" component={DashboardNavigator} />
 
-      {/* PRO TOOLS */}
-      <Tab.Screen name="Design Library" component={DesignLibraryScreen} />
-      <Tab.Screen name="LaserAI Studio" component={LaserAiScreen} />
-      <Tab.Screen name="Laser Tools" component={LaserToolsScreen} />
-      <Tab.Screen name="Nesting Estimator" component={NestingEstimatorScreen} />
-      <Tab.Screen name="Invoice Generator" component={InvoiceGeneratorScreen} />
+        {/* PRO TOOLS */}
+        <Tab.Screen name="Design Library" component={DesignLibraryScreen} />
+        <Tab.Screen name="LaserAI Studio" component={LaserAiScreen} />
+        <Tab.Screen name="Laser Tools" component={LaserToolsScreen} />
+        <Tab.Screen name="Nesting Estimator" component={NestingEstimatorScreen} />
+        <Tab.Screen name="Invoice Generator" component={InvoiceGeneratorScreen} />
 
-      {/* WORKSHOP TOOLS */}
-      <Tab.Screen name="Cost Calculator" component={CostCalculatorScreen} />
-      <Tab.Screen name="Materials" component={MaterialsScreen} />
-      <Tab.Screen name="Orders" component={OrdersScreen} />
-      <Tab.Screen name="Production" component={ProductionScreen} />
-      <Tab.Screen name="Laser Presets" component={LaserPresetsScreen} />
-      <Tab.Screen name="Quote Generator" component={QuoteGeneratorScreen} />
-      <Tab.Screen name="Laser Expert" component={LaserExpertScreen} />
-    </Tab.Navigator>
+        {/* WORKSHOP TOOLS */}
+        <Tab.Screen name="Cost Calculator" component={CostCalculatorScreen} />
+        <Tab.Screen name="Materials" component={MaterialsScreen} />
+        <Tab.Screen name="Orders" component={OrdersScreen} />
+        <Tab.Screen name="Production" component={ProductionScreen} />
+        <Tab.Screen name="Laser Presets" component={LaserPresetsScreen} />
+        <Tab.Screen name="Quote Generator" component={QuoteGeneratorScreen} />
+        <Tab.Screen name="Laser Expert" component={LaserExpertScreen} />
+      </Tab.Navigator>
+    </View>
   );
 }
 
 function AppShell() {
   const { session, loading } = useAuth();
-  const { refetch: refreshSubscription } = useSubscription();
+  const { refetch: refreshSubscription, isPro, isStarter, loading: subLoading } = useSubscription();
   const { width } = useWindowDimensions();
   const isDesktop = width > 768;
   const navigationRef = useRef<any>(null);
@@ -150,6 +161,52 @@ function AppShell() {
   const verifiedCheckoutSessionRef = useRef<string | null>(null);
   const renderedAuthScreenRef = useRef<boolean>(false);
   const [checkoutState, setCheckoutState] = useState<CheckoutVerificationState>({ status: 'idle' });
+  const [isNavReady, setIsNavReady] = useState(false);
+
+  // Capture allowlisted ?dest= early (before auth gate) so destination survives login/OAuth
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    captureWorkspaceDestination();
+  }, []);
+
+  // Reset navigation readiness when signed out so next sign-in waits for fresh mount
+  useEffect(() => {
+    if (!session) setIsNavReady(false);
+  }, [session]);
+
+  // Route authenticated user straight to their preserved allowlisted destination
+  useEffect(() => {
+    if (!session || !isNavReady || subLoading || !navigationRef.current) return;
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+
+    const pendingDest = consumeWorkspaceDestination();
+    if (!pendingDest) return;
+
+    if (pendingDest === 'account' || pendingDest === 'settings') {
+      navigationRef.current.navigate('Dashboard', { screen: 'Settings' });
+    } else if (pendingDest === 'billing') {
+      navigationRef.current.navigate('Dashboard', {
+        screen: isPro || isStarter ? 'Settings' : 'Paywall',
+      });
+    } else if (pendingDest === 'credits') {
+      navigationRef.current.navigate('LaserAI Studio');
+    }
+
+    try {
+      const cleanUrl = new URL(window.location.href);
+      if (cleanUrl.searchParams.has('dest') || cleanUrl.searchParams.has('mode')) {
+        cleanUrl.searchParams.delete('dest');
+        cleanUrl.searchParams.delete('mode');
+        window.history.replaceState(
+          {},
+          document.title,
+          `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`
+        );
+      }
+    } catch {
+      // Ignore history API errors in restricted modes
+    }
+  }, [session, isNavReady, subLoading, isPro, isStarter]);
 
   const cleanSuccessUrl = () => {
     if (typeof window === 'undefined' || !window.history?.replaceState) return;
@@ -435,7 +492,12 @@ function AppShell() {
     return (
       <SafeAreaProvider>
         <StatusBar barStyle="light-content" backgroundColor={COLORS.bg} />
-        {isDesktop ? <DesktopAuthScreen /> : <AuthScreen />}
+        <View style={{ flex: 1, backgroundColor: COLORS.bg }}>
+          <EnvironmentBanner respectTopInset />
+          <View style={{ flex: 1 }}>
+            {isDesktop ? <DesktopAuthScreen /> : <AuthScreen />}
+          </View>
+        </View>
       </SafeAreaProvider>
     );
   }
@@ -451,6 +513,7 @@ function AppShell() {
                 <NavigationContainer
                   ref={navigationRef}
                   onReady={() => {
+                    setIsNavReady(true);
                     routeNameRef.current = navigationRef.current?.getCurrentRoute()?.name;
                     const currentRouteName = routeNameRef.current;
                     if (currentRouteName) {
