@@ -13,7 +13,6 @@ import { useLanguage } from '../context/LanguageContext';
 import { useRequireVerification } from '../context/VerificationContext';
 import { useSidebar } from '../context/SidebarContext';
 import { useWorkshop } from '../context/WorkshopContext';
-import { EnvironmentBanner, useEnvironmentIdentity } from './EnvironmentBanner';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 const COLORS = {
@@ -51,7 +50,6 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
     const { t } = useLanguage();
     const { isCollapsed, isHovered, isOpen, setHovered, toggleSidebar } = useSidebar();
     const { orders, isSampleData } = useWorkshop();
-    const envIdentity = useEnvironmentIdentity();
     const [showMobileMore, setShowMobileMore] = useState(false);
     const [reduceMotion, setReduceMotion] = useState(false);
     const activeTabScale = useRef(new Animated.Value(1)).current;
@@ -493,18 +491,7 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
                                 size={20}
                                 strokeWidth={isSecondaryActive ? 2.25 : 1.8}
                             />
-                            {(isSecondaryActive || envIdentity.status === 'mismatch' || envIdentity.status === 'unknown') && (
-                                <View
-                                    style={[
-                                        styles.activeDot,
-                                        envIdentity.status === 'mismatch'
-                                            ? { backgroundColor: '#EF4444' }
-                                            : envIdentity.status === 'unknown'
-                                            ? { backgroundColor: '#F59E0B' }
-                                            : null,
-                                    ]}
-                                />
-                            )}
+                            {isSecondaryActive && <View style={styles.activeDot} />}
                         </Animated.View>
                         <Text
                             style={[
@@ -553,8 +540,6 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
                                 <X size={18} color={COLORS.textSub} strokeWidth={2} />
                             </TouchableOpacity>
                         </View>
-
-                        <EnvironmentBanner compact />
 
                         <ScrollView style={styles.sheetScroll} showsVerticalScrollIndicator={false}>
                             {/* Management Tools Section (Mobile Optimized) */}

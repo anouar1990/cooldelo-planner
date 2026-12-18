@@ -49,7 +49,6 @@ import { AuthProvider, useAuth } from './src/hooks/useAuth';
 import { SubscriptionProvider, useSubscription } from './src/hooks/useSubscription';
 import { getBillingApiBaseUrl } from './src/hooks/usePaymentGateways';
 import { ResponsiveTabBar } from './src/components/ResponsiveTabBar';
-import { EnvironmentBanner } from './src/components/EnvironmentBanner';
 import { LaserExpertBubble } from './src/components/LaserExpertBubble';
 import { ThemeProvider } from './src/context/ThemeContext';
 import { LanguageProvider } from './src/context/LanguageContext';
@@ -109,7 +108,6 @@ function MainAppContent() {
 
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.bg }}>
-      <EnvironmentBanner desktopOffset={marginLeft} respectTopInset={!isDesktop} />
       <Tab.Navigator
         initialRouteName="Dashboard"
         tabBar={(props) => <ResponsiveTabBar {...props} />}
@@ -492,12 +490,7 @@ function AppShell() {
     return (
       <SafeAreaProvider>
         <StatusBar barStyle="light-content" backgroundColor={COLORS.bg} />
-        <View style={{ flex: 1, backgroundColor: COLORS.bg }}>
-          <EnvironmentBanner respectTopInset />
-          <View style={{ flex: 1 }}>
-            {isDesktop ? <DesktopAuthScreen /> : <AuthScreen />}
-          </View>
-        </View>
+        {isDesktop ? <DesktopAuthScreen /> : <AuthScreen />}
       </SafeAreaProvider>
     );
   }
