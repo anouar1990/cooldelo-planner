@@ -99,6 +99,16 @@
         pointer-events: auto !important;
       }
 
+      /* Breathing room between sidebar icons and text labels when expanded only */
+      #zero-machine-sidebar [data-sidebar-gap="true"] {
+        margin-left: 0 !important;
+        transition: opacity 0.15s ease, max-width 0.22s ease, margin-left 0.22s ease !important;
+      }
+      #zero-machine-sidebar:hover [data-sidebar-gap="true"],
+      #zero-machine-sidebar[data-pinned="true"] [data-sidebar-gap="true"] {
+        margin-left: 12px !important;
+      }
+
       /* Compact-only items */
       #zero-machine-sidebar [data-sidebar-show] {
         display: flex !important;
@@ -159,9 +169,237 @@
         backdrop-filter: blur(24px) saturate(160%) !important;
         -webkit-backdrop-filter: blur(24px) saturate(160%) !important;
       }
+      /* Custom Per-Tool Animated Sidebar Icons */
+      #zero-machine-sidebar [data-sidebar-item="true"] {
+        transition: background-color 160ms ease, border-color 160ms ease !important;
+      }
+      #zero-machine-sidebar [data-sidebar-item="true"][data-active="false"]:hover {
+        background-color: rgba(255, 255, 255, 0.045) !important;
+      }
+      #zero-machine-sidebar [data-icon-anim],
+      #zero-machine-sidebar [data-icon-anim] svg,
+      #zero-machine-sidebar [data-icon-anim] svg * {
+        transform-box: fill-box;
+        transform-origin: center;
+        transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), filter 0.22s ease;
+      }
+
+      @keyframes zm-tile-pop {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.18); }
+      }
+      @keyframes zm-laserai-spin {
+        0% { transform: rotate(0deg) scale(1); filter: drop-shadow(0 0 0 rgba(254, 119, 51, 0)); }
+        38% { transform: rotate(18deg) scale(1.14); filter: drop-shadow(0 0 6px rgba(254, 119, 51, 0.55)); }
+        72% { transform: rotate(-6deg) scale(1.06); filter: drop-shadow(0 0 3px rgba(254, 119, 51, 0.25)); }
+        100% { transform: rotate(0deg) scale(1); filter: drop-shadow(0 0 0 rgba(254, 119, 51, 0)); }
+      }
+      @keyframes zm-nesting-snap {
+        0% { transform: rotate(0deg) scale(1); }
+        55% { transform: rotate(90deg) scale(1.08); }
+        100% { transform: rotate(90deg) scale(1); }
+      }
+      @keyframes zm-invoice-feed {
+        0%, 100% { transform: translateY(0); }
+        40% { transform: translateY(-3px); }
+        72% { transform: translateY(0.5px); }
+      }
+      @keyframes zm-calc-tap {
+        0%, 100% { transform: scale(1) translateY(0); }
+        30% { transform: scale(0.92) translateY(1px); }
+        68% { transform: scale(1.08) translateY(-1px); }
+      }
+      @keyframes zm-wrench-torque {
+        0%, 100% { transform: rotate(0deg); }
+        25% { transform: rotate(-24deg); }
+        55% { transform: rotate(12deg); }
+        80% { transform: rotate(-6deg); }
+      }
+      @keyframes zm-materials-lift {
+        0%, 100% { transform: translateY(0) rotate(0deg); }
+        40% { transform: translateY(-3px) rotate(-5deg); }
+        75% { transform: translateY(-1px) rotate(4deg); }
+      }
+      @keyframes zm-orders-flip {
+        0%, 100% { transform: rotate(0deg) scale(1); }
+        38% { transform: rotate(-8deg) scale(1.06); }
+        72% { transform: rotate(5deg) scale(1.02); }
+      }
+      @keyframes zm-factory-thrum {
+        0%, 100% { transform: translateX(0) scaleY(1); }
+        30% { transform: translateX(-1.5px) scaleY(1.06); }
+        65% { transform: translateX(1.5px) scaleY(0.96); }
+      }
+      @keyframes zm-presets-strike {
+        0%, 100% { transform: scale(1) rotate(0deg); filter: drop-shadow(0 0 0 rgba(254, 119, 51, 0)); }
+        35% { transform: scale(1.2) rotate(-6deg); filter: drop-shadow(0 0 6px rgba(254, 119, 51, 0.65)); }
+        70% { transform: scale(1.06) rotate(3deg); filter: drop-shadow(0 0 2px rgba(254, 119, 51, 0.25)); }
+      }
+      @keyframes zm-bot-nod {
+        0%, 100% { transform: rotate(0deg); }
+        32% { transform: rotate(-10deg); }
+        68% { transform: rotate(8deg); }
+      }
+      @keyframes zm-crown-glint {
+        0%, 100% { transform: rotate(0deg) scale(1); filter: drop-shadow(0 0 0 rgba(245, 184, 65, 0)); }
+        38% { transform: rotate(-10deg) scale(1.14); filter: drop-shadow(0 0 5px rgba(245, 184, 65, 0.55)); }
+        72% { transform: rotate(6deg) scale(1.06); filter: drop-shadow(0 0 2px rgba(245, 184, 65, 0.2)); }
+      }
+      @keyframes zm-help-tilt {
+        0%, 100% { transform: rotate(0deg); }
+        38% { transform: rotate(-10deg); }
+        72% { transform: rotate(8deg); }
+      }
+      @keyframes zm-puzzle-twist {
+        0%, 100% { transform: rotate(0deg) scale(1); }
+        50% { transform: rotate(14deg) scale(1.12); }
+      }
+      @keyframes zm-cpu-pulse {
+        0%, 100% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(254, 119, 51, 0)); }
+        50% { transform: scale(1.12); filter: drop-shadow(0 0 5px rgba(254, 119, 51, 0.5)); }
+      }
+      @keyframes zm-halftone-pulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.16); }
+      }
+
+      /* Dashboard: staggered 4-tile bento pop */
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="dashboard"] svg rect:nth-of-type(1) {
+        animation: zm-tile-pop 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0ms both;
+      }
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="dashboard"] svg rect:nth-of-type(2) {
+        animation: zm-tile-pop 0.42s cubic-bezier(0.16, 1, 0.3, 1) 45ms both;
+      }
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="dashboard"] svg rect:nth-of-type(3) {
+        animation: zm-tile-pop 0.42s cubic-bezier(0.16, 1, 0.3, 1) 90ms both;
+      }
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="dashboard"] svg rect:nth-of-type(4) {
+        animation: zm-tile-pop 0.42s cubic-bezier(0.16, 1, 0.3, 1) 135ms both;
+      }
+
+      /* Design Vault: book-pull fan */
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="vault"] svg {
+        transform: translateY(-1px);
+      }
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="vault"] svg path:last-of-type,
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="vault"] svg line:last-of-type {
+        transform: rotate(9deg) translateX(1px);
+      }
+
+      /* LaserAI Studio & Credits Sparkles */
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="laserai"] svg {
+        animation: zm-laserai-spin 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      /* Laser Tools: alternating fader calibration */
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="sliders"] svg line:nth-of-type(odd) {
+        transform: translateY(-1.6px);
+      }
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="sliders"] svg line:nth-of-type(even) {
+        transform: translateY(1.6px);
+      }
+
+      /* Nesting Estimator */
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="nesting"] svg {
+        animation: zm-nesting-snap 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      }
+
+      /* Invoice Generator */
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="invoice"] svg {
+        animation: zm-invoice-feed 0.48s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      /* Cost Calculator */
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="calculator"] svg {
+        animation: zm-calc-tap 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      /* Free Tools (Wrench) */
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="wrench"] svg {
+        animation: zm-wrench-torque 0.56s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      /* Materials */
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="materials"] svg {
+        animation: zm-materials-lift 0.52s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      /* Orders */
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="orders"] svg {
+        animation: zm-orders-flip 0.48s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      /* Production */
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="production"] svg {
+        animation: zm-factory-thrum 0.48s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      /* Laser Presets */
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="presets"] svg {
+        animation: zm-presets-strike 0.46s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      /* Quote Generator */
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="quote"] svg {
+        transform: rotate(-6deg) translateY(-1.5px);
+      }
+
+      /* Laser Expert */
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="bot"] svg {
+        animation: zm-bot-nod 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      /* Pro Golden Crown */
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="crown"] svg {
+        animation: zm-crown-glint 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      /* Privacy & Support */
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="help"] svg {
+        animation: zm-help-tilt 0.48s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      /* Sign Out */
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="logout"] svg {
+        transform: translateX(3px);
+      }
+
+      /* 10 Free Tools Sub-Items */
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="free-box"] svg {
+        animation: zm-materials-lift 0.48s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="free-home"] svg {
+        transform: translateY(-2px) scale(1.08);
+      }
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="free-grid"] svg,
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="free-grid-2x2"] svg {
+        animation: zm-nesting-snap 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      }
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="free-layers"] svg {
+        transform: translateY(-2px);
+      }
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="free-image"] svg {
+        transform: rotate(-6deg) scale(1.1);
+      }
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="free-cpu"] svg {
+        animation: zm-cpu-pulse 0.48s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="free-circle-dot"] svg {
+        animation: zm-halftone-pulse 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="free-mountain"] svg {
+        transform: translateY(-2px) scale(1.08);
+      }
+      #zero-machine-sidebar [data-sidebar-item="true"]:hover [data-icon-anim="free-puzzle"] svg {
+        animation: zm-puzzle-twist 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
       @media (prefers-reduced-motion: reduce) {
         #zero-machine-mobile-nav,
-        #zero-machine-mobile-nav [data-mobile-tab] {
+        #zero-machine-mobile-nav [data-mobile-tab],
+        #zero-machine-sidebar [data-icon-anim],
+        #zero-machine-sidebar [data-icon-anim] * {
+          animation: none !important;
           transition: none !important;
           transform: none !important;
         }

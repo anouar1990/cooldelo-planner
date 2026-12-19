@@ -5,10 +5,18 @@ import {
     LayoutDashboard, LogOut, Calculator, Package, Calendar, Zap, 
     FileText, Grid, Library, HelpCircle, Receipt, Factory, 
     Bot, Sliders, Sparkles, Menu, X, Settings,
-    PanelLeftClose, PanelLeftOpen, Monitor
+    PanelLeftClose, PanelLeftOpen, Monitor, Crown,
+    Wrench, ChevronRight, ChevronDown, Box, Home, Layers,
+    Image as ImageIcon, Cpu, CircleDot, Puzzle, Grid2x2, Mountain
 } from 'lucide-react-native';
+import {
+    FREE_WORKSHOP_TOOLS,
+    DEFAULT_FREE_TOOL_SLUG,
+    type FreeToolIconName,
+} from '../lib/freeToolsCatalog';
 import { useAuth } from '../hooks/useAuth';
 import { useSubscription } from '../hooks/useSubscription';
+import { useAiWallet } from '../hooks/useAiWallet';
 import { useLanguage } from '../context/LanguageContext';
 import { useRequireVerification } from '../context/VerificationContext';
 import { useSidebar } from '../context/SidebarContext';
@@ -39,6 +47,37 @@ const ICONS: Record<string, any> = {
     'Design Library': Library,
     'Nesting Estimator': Grid,
     'Laser Expert': Bot,
+    'Free Tools': Wrench,
+};
+
+const ICON_ANIM_KEYS: Record<string, string> = {
+    'Dashboard': 'dashboard',
+    'Design Library': 'vault',
+    'LaserAI Studio': 'laserai',
+    'Laser Tools': 'sliders',
+    'Nesting Estimator': 'nesting',
+    'Invoice Generator': 'invoice',
+    'Cost Calculator': 'calculator',
+    'Free Tools': 'wrench',
+    'Materials': 'materials',
+    'Orders': 'orders',
+    'Production': 'production',
+    'Laser Presets': 'presets',
+    'Quote Generator': 'quote',
+    'Laser Expert': 'bot',
+};
+
+const FREE_TOOL_ICONS: Record<FreeToolIconName, any> = {
+    box: Box,
+    home: Home,
+    grid: Grid,
+    layers: Layers,
+    image: ImageIcon,
+    cpu: Cpu,
+    'circle-dot': CircleDot,
+    mountain: Mountain,
+    puzzle: Puzzle,
+    'grid-2x2': Grid2x2,
 };
 
 export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
@@ -47,12 +86,29 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
     const { signOut, displayName, avatarUrl, isEmailVerified } = useAuth();
     const { openVerificationModal } = useRequireVerification();
     const { isPro } = useSubscription();
+    const { wallet, balance, loading: walletLoading } = useAiWallet();
+    const creditsPool = Math.max(balance + wallet.lifetimeUsed, wallet.lifetimePurchased, balance, isPro ? 100 : 10);
+    const creditsPct = creditsPool > 0
+        ? Math.max(0, Math.min(100, Math.round((balance / creditsPool) * 100)))
+        : 0;
+    const creditsFillPct = balance > 0 ? Math.max(4, creditsPct) : 0;
+    const isCreditsLow = !walletLoading && balance > 0 && creditsPct <= 15;
     const { t } = useLanguage();
     const { isCollapsed, isHovered, isOpen, setHovered, toggleSidebar } = useSidebar();
     const { orders, isSampleData } = useWorkshop();
     const [showMobileMore, setShowMobileMore] = useState(false);
+    const [freeToolsExpanded, setFreeToolsExpanded] = useState(false);
+    const prevRouteNameRef = useRef<string | undefined>(state.routes[state.index]?.name);
     const [reduceMotion, setReduceMotion] = useState(false);
     const activeTabScale = useRef(new Animated.Value(1)).current;
+
+    const currentRouteName = state.routes[state.index]?.name;
+    useEffect(() => {
+        if (currentRouteName === 'Free Tools' && prevRouteNameRef.current !== 'Free Tools') {
+            setFreeToolsExpanded(true);
+        }
+        prevRouteNameRef.current = currentRouteName;
+    }, [currentRouteName]);
 
     useEffect(() => {
         let mounted = true;
@@ -97,9 +153,9 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
         : displayName.charAt(0).toUpperCase();
 
     const isDesktop = width > 768;
-    const PRO_TABS = ['Design Library', 'LaserAI Studio', 'Laser Tools', 'Nesting Estimator', 'Invoice Generator'];
+    const PRO_TABS = ['Design Library', 'LaserAI Studio', 'Nesting Estimator', 'Invoice Generator'];
     const PRIMARY_MOBILE_TABS = ['Dashboard', 'Design Library', 'Cost Calculator', 'Orders'];
-    const DESKTOP_FIRST_TABS = ['LaserAI Studio', 'Laser Tools', 'Nesting Estimator'];
+    const DESKTOP_FIRST_TABS = ['LaserAI Studio', 'Nesting Estimator'];
 
     const routeTitleMap: Record<string, string> = {
         'Dashboard': 'nav_dashboard',
@@ -114,9 +170,11 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
         'Invoice Generator': 'nav_invoices',
         'Design Library': 'nav_designs',
         'Nesting Estimator': 'nav_nesting',
+        'Free Tools': 'CAD & Tools',
     };
 
     const getRouteTitle = (name: string) => {
+        if (name === 'Free Tools') return 'CAD & Tools';
         const key = routeTitleMap[name];
         return key ? t(key) : name;
     };
@@ -197,13 +255,20 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
                         const Icon = ICONS[route.name] || LayoutDashboard;
                         const isProTab = PRO_TABS.includes(route.name);
                         const isWhatsAppTab = route.name === 'Quote Generator' || route.name === 'Invoice Generator';
-                        const isProHeader = route.name === 'Design Library';
-                        const isWorkshopHeader = route.name === 'Cost Calculator';
+                        const isStudioHeader = route.name === 'LaserAI Studio';
+                        const isWorkshopHeader = route.name === 'Orders';
+                        const isSalesHeader = route.name === 'Cost Calculator';
+                        const isOrdersTab = route.name === 'Orders';
+                        const isFreeToolsGroup = route.name === 'Free Tools';
+                        const activeFreeToolSlug =
+                            isFreeToolsGroup && typeof route.params?.toolSlug === 'string'
+                                ? route.params.toolSlug
+                                : DEFAULT_FREE_TOOL_SLUG;
 
                         return (
                             <React.Fragment key={route.key}>
-                                {/* Only one mini divider after Dashboard in compact mode */}
-                                {route.name === 'Design Library' && (
+                                {/* Subtle compact dividers between workflow groups in collapsed rail */}
+                                {(isStudioHeader || isWorkshopHeader || isSalesHeader) && (
                                     <View 
                                         // @ts-ignore
                                         dataSet={{ sidebarShow: 'true' }} 
@@ -211,14 +276,14 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
                                     />
                                 )}
 
-                                {/* Section titles visible ONLY when expanded, 0 height when collapsed */}
-                                {isProHeader && (
+                                {/* Workflow section titles visible ONLY when expanded */}
+                                {isStudioHeader && (
                                     <View 
                                         // @ts-ignore
                                         dataSet={{ sidebarBlockHide: 'true' }} 
                                         style={styles.sectionHeader}
                                     >
-                                        <Text style={styles.sectionHeaderText}>PRO TOOLS</Text>
+                                        <Text style={styles.sectionHeaderText}>STUDIO & TOOLS</Text>
                                     </View>
                                 )}
                                 {isWorkshopHeader && (
@@ -227,20 +292,47 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
                                         dataSet={{ sidebarBlockHide: 'true' }} 
                                         style={styles.sectionHeader}
                                     >
-                                        <Text style={styles.sectionHeaderText}>WORKSHOP TOOLS</Text>
+                                        <Text style={styles.sectionHeaderText}>WORKSHOP</Text>
+                                    </View>
+                                )}
+                                {isSalesHeader && (
+                                    <View 
+                                        // @ts-ignore
+                                        dataSet={{ sidebarBlockHide: 'true' }} 
+                                        style={styles.sectionHeader}
+                                    >
+                                        <Text style={styles.sectionHeaderText}>SALES & PRICING</Text>
                                     </View>
                                 )}
 
                                 <TouchableOpacity
-                                    onPress={() => handlePress(route, isFocused)}
+                                    onPress={() => {
+                                        if (isFreeToolsGroup) {
+                                            if (!isFocused) {
+                                                navigation.navigate('Free Tools');
+                                                setFreeToolsExpanded(true);
+                                            } else {
+                                                setFreeToolsExpanded((prev) => !prev);
+                                            }
+                                            return;
+                                        }
+                                        handlePress(route, isFocused);
+                                    }}
                                     style={[
                                         styles.sidebarLink, 
                                         isFocused && styles.sidebarLinkActive
                                     ]}
                                     activeOpacity={0.7}
-                                    {...({ title: getRouteTitle(route.name) } as any)}
+                                    {...({
+                                        title: getRouteTitle(route.name),
+                                        dataSet: { sidebarItem: 'true', active: String(isFocused) },
+                                    } as any)}
                                 >
-                                    <View style={styles.sidebarLinkIconWrap}>
+                                    <View
+                                        // @ts-ignore
+                                        dataSet={{ iconAnim: ICON_ANIM_KEYS[route.name] || 'default' }}
+                                        style={styles.sidebarLinkIconWrap}
+                                    >
                                         <Icon 
                                             color={isFocused ? COLORS.primary : COLORS.textSub} 
                                             size={20} 
@@ -249,7 +341,7 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
                                     </View>
                                     <View 
                                         // @ts-ignore
-                                        dataSet={{ sidebarHide: 'true' }}
+                                        dataSet={{ sidebarHide: 'true', sidebarGap: 'true' }}
                                         style={styles.sidebarLabelContainer}
                                     >
                                         <Text 
@@ -258,95 +350,266 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
                                         >
                                             {getRouteTitle(route.name)}
                                         </Text>
+                                        {isOrdersTab && activeOrdersCount > 0 && (
+                                            <View style={styles.ordersSidebarBadge}>
+                                                <Text style={styles.ordersSidebarBadgeText}>{activeOrdersCount}</Text>
+                                            </View>
+                                        )}
                                         {isWhatsAppTab && (
                                             <View style={{ backgroundColor: 'rgba(37,211,102,0.15)', borderColor: 'rgba(37,211,102,0.35)', borderWidth: 1, borderRadius: 8, paddingHorizontal: 5, paddingVertical: 1, marginRight: isProTab ? 4 : 0 }}>
                                                 <Text style={{ color: '#25D366', fontSize: 9, fontWeight: '800' }}>WA</Text>
                                             </View>
                                         )}
                                         {isProTab && (
-                                            <View style={styles.proBadge}>
-                                                <Text style={styles.proBadgeText}>PRO</Text>
+                                            <View
+                                                // @ts-ignore
+                                                dataSet={{ iconAnim: 'crown' }}
+                                                style={styles.proCrownWrap}
+                                                accessibilityLabel="Pro feature"
+                                            >
+                                                <Crown size={14} color="#F5B841" strokeWidth={2.1} />
+                                            </View>
+                                        )}
+                                        {isFreeToolsGroup && (
+                                            <View style={styles.freeToolsRightMeta}>
+                                                <View style={styles.freeCountBadge}>
+                                                    <Text style={styles.freeCountText}>{FREE_WORKSHOP_TOOLS.length}</Text>
+                                                </View>
+                                                <TouchableOpacity
+                                                    onPress={(e) => {
+                                                        e.stopPropagation();
+                                                        setFreeToolsExpanded((prev) => !prev);
+                                                    }}
+                                                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                                                    accessibilityLabel={freeToolsExpanded ? 'Collapse CAD & Tools' : 'Expand CAD & Tools'}
+                                                >
+                                                    {freeToolsExpanded ? (
+                                                        <ChevronDown size={14} color={isFocused ? COLORS.primary : '#71717A'} strokeWidth={2} />
+                                                    ) : (
+                                                        <ChevronRight size={14} color={isFocused ? COLORS.primary : '#71717A'} strokeWidth={2} />
+                                                    )}
+                                                </TouchableOpacity>
                                             </View>
                                         )}
                                     </View>
                                 </TouchableOpacity>
+
+                                {isFreeToolsGroup && freeToolsExpanded && (
+                                    <View
+                                        // @ts-ignore
+                                        dataSet={{ sidebarBlockHide: 'true' }}
+                                        style={styles.freeToolsTree}
+                                    >
+                                        {FREE_WORKSHOP_TOOLS.map((tool) => {
+                                            const ToolIcon = FREE_TOOL_ICONS[tool.icon] || Box;
+                                            const isToolActive = isFocused && activeFreeToolSlug === tool.slug;
+                                            return (
+                                                <TouchableOpacity
+                                                    key={tool.slug}
+                                                    onPress={() => navigation.navigate('Free Tools', { toolSlug: tool.slug })}
+                                                    activeOpacity={0.75}
+                                                    style={[
+                                                        styles.freeToolItem,
+                                                        isToolActive && styles.freeToolItemActive,
+                                                    ]}
+                                                    {...({
+                                                        title: tool.title,
+                                                        dataSet: { sidebarItem: 'true', active: String(isToolActive) },
+                                                    } as any)}
+                                                >
+                                                    <View
+                                                        // @ts-ignore
+                                                        dataSet={{ iconAnim: `free-${tool.icon}` }}
+                                                        style={styles.freeToolIconWrap}
+                                                    >
+                                                        <ToolIcon
+                                                            size={14}
+                                                            color={isToolActive ? COLORS.primary : '#71717A'}
+                                                            strokeWidth={isToolActive ? 2.1 : 1.8}
+                                                        />
+                                                    </View>
+                                                    <Text
+                                                        style={[
+                                                            styles.freeToolLabel,
+                                                            isToolActive && styles.freeToolLabelActive,
+                                                        ]}
+                                                        numberOfLines={1}
+                                                    >
+                                                        {tool.label}
+                                                    </Text>
+                                                </TouchableOpacity>
+                                            );
+                                        })}
+                                    </View>
+                                )}
                             </React.Fragment>
                         );
                     })}
                 </ScrollView>
 
-                {/* Bottom section */}
+                {/* Unified Compact Bottom Section */}
                 <View style={styles.sidebarBottom}>
-                    {/* User profile pill */}
-                    <TouchableOpacity 
-                        style={styles.userPill}
-                        onPress={() => navigation.navigate('Dashboard', { screen: 'Settings' })}
-                        activeOpacity={0.8}
-                        {...({ title: displayName } as any)}
+                    {/* Expanded: Single Obsidian card combining Profile + Quick Actions + AI Credits */}
+                    <View
+                        // @ts-ignore
+                        dataSet={{ sidebarBlockHide: 'true' }}
+                        style={styles.bottomUnifiedCard}
                     >
-                        {avatarUrl ? (
-                            <Image source={{ uri: avatarUrl }} style={styles.sidebarAvatar} />
-                        ) : (
-                            <View style={styles.sidebarAvatarFallback}>
-                                <Text style={styles.sidebarAvatarInitial}>{initials}</Text>
-                            </View>
-                        )}
-                        <View 
-                            // @ts-ignore
-                            dataSet={{ sidebarHide: 'true' }}
-                            style={styles.userInfo}
-                        >
-                            <Text style={styles.userName} numberOfLines={1}>{displayName}</Text>
-                            {!isEmailVerified ? (
-                                <TouchableOpacity 
-                                    onPress={(e) => {
-                                        e.stopPropagation();
-                                        openVerificationModal('0machine profile');
-                                    }}
-                                    style={styles.unverifiedTag}
+                        <View style={styles.bottomProfileRow}>
+                            <TouchableOpacity
+                                style={styles.bottomProfileMain}
+                                onPress={() => navigation.navigate('Dashboard', { screen: 'Settings' })}
+                                activeOpacity={0.8}
+                                {...({ title: displayName } as any)}
+                            >
+                                {avatarUrl ? (
+                                    <Image source={{ uri: avatarUrl }} style={styles.bottomAvatar} />
+                                ) : (
+                                    <View style={styles.bottomAvatarFallback}>
+                                        <Text style={styles.bottomAvatarInitial}>{initials}</Text>
+                                    </View>
+                                )}
+                                <View style={styles.userInfo}>
+                                    <Text style={styles.bottomUserName} numberOfLines={1}>{displayName}</Text>
+                                    {!isEmailVerified ? (
+                                        <TouchableOpacity
+                                            onPress={(e) => {
+                                                e.stopPropagation();
+                                                openVerificationModal('0machine profile');
+                                            }}
+                                            style={styles.unverifiedTag}
+                                        >
+                                            <Text style={styles.unverifiedTagText}>Verify email</Text>
+                                        </TouchableOpacity>
+                                    ) : (
+                                        <Text style={styles.bottomUserRole}>{isPro ? 'Pro Member' : 'Free Plan'}</Text>
+                                    )}
+                                </View>
+                            </TouchableOpacity>
+
+                            <View style={styles.bottomQuickActions}>
+                                <TouchableOpacity
+                                    onPress={() => Linking.openURL('https://0machine.com/privacy')}
+                                    style={styles.bottomActionBtn}
+                                    activeOpacity={0.75}
+                                    accessibilityLabel="Privacy & Support"
+                                    {...({
+                                        title: 'Privacy & Support',
+                                        dataSet: { sidebarItem: 'true', active: 'false' },
+                                    } as any)}
                                 >
-                                    <Text style={styles.unverifiedTagText}>Verify email</Text>
+                                    <View
+                                        // @ts-ignore
+                                        dataSet={{ iconAnim: 'help' }}
+                                    >
+                                        <HelpCircle color={COLORS.textSub} size={15} strokeWidth={1.9} />
+                                    </View>
                                 </TouchableOpacity>
+
+                                <TouchableOpacity
+                                    onPress={signOut}
+                                    style={styles.bottomActionBtn}
+                                    activeOpacity={0.75}
+                                    accessibilityLabel="Sign Out"
+                                    {...({
+                                        title: 'Sign Out',
+                                        dataSet: { sidebarItem: 'true', active: 'false' },
+                                    } as any)}
+                                >
+                                    <View
+                                        // @ts-ignore
+                                        dataSet={{ iconAnim: 'logout' }}
+                                    >
+                                        <LogOut color={COLORS.textSub} size={15} strokeWidth={1.9} />
+                                    </View>
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+
+                        <View style={styles.bottomCardDivider} />
+
+                        <TouchableOpacity
+                            style={styles.bottomCreditsBtn}
+                            onPress={() => navigation.navigate('LaserAI Studio')}
+                            activeOpacity={0.8}
+                            accessibilityRole="button"
+                            accessibilityLabel={`AI Credits: ${walletLoading ? 'loading' : `${balance} left`}`}
+                            {...({
+                                title: 'AI Credits — click to open LaserAI Studio',
+                                dataSet: { sidebarItem: 'true', active: 'false' },
+                            } as any)}
+                        >
+                            <View style={styles.creditsStripHeader}>
+                                <View style={styles.creditsStripLabelRow}>
+                                    <View
+                                        // @ts-ignore
+                                        dataSet={{ iconAnim: 'laserai' }}
+                                    >
+                                        <Sparkles size={12} color={COLORS.primary} strokeWidth={2.1} />
+                                    </View>
+                                    <Text style={styles.creditsStripLabel}>AI Credits</Text>
+                                </View>
+                                {!walletLoading && balance === 0 ? (
+                                    <Text style={styles.creditsStripTopUp}>+ Top up</Text>
+                                ) : (
+                                    <Text style={styles.creditsStripValue}>
+                                        {walletLoading ? '—' : `${balance.toLocaleString()} left`}
+                                    </Text>
+                                )}
+                            </View>
+                            <View style={styles.creditsTrack}>
+                                <View
+                                    style={[
+                                        styles.creditsFill,
+                                        {
+                                            width: `${creditsFillPct}%` as any,
+                                            backgroundColor: isCreditsLow ? '#EF4444' : COLORS.primary,
+                                        },
+                                    ]}
+                                />
+                            </View>
+                        </TouchableOpacity>
+                    </View>
+
+                    {/* Collapsed 68px rail: clean Avatar + Sign Out icon stack */}
+                    <View
+                        // @ts-ignore
+                        dataSet={{ sidebarShow: 'true' }}
+                        style={styles.bottomCompactStack}
+                    >
+                        <TouchableOpacity
+                            onPress={() => navigation.navigate('Dashboard', { screen: 'Settings' })}
+                            style={styles.bottomCompactAvatarBtn}
+                            activeOpacity={0.8}
+                            accessibilityLabel={displayName}
+                            {...({ title: displayName } as any)}
+                        >
+                            {avatarUrl ? (
+                                <Image source={{ uri: avatarUrl }} style={styles.bottomAvatar} />
                             ) : (
-                                <Text style={styles.userRole}>Pro Member</Text>
+                                <View style={styles.bottomAvatarFallback}>
+                                    <Text style={styles.bottomAvatarInitial}>{initials}</Text>
+                                </View>
                             )}
-                        </View>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity 
-                        onPress={() => Linking.openURL('https://0machine.com/privacy')} 
-                        style={[styles.sidebarLink, { marginBottom: 4 }]}
-                        activeOpacity={0.7}
-                        {...({ title: "Privacy & Support" } as any)}
-                    >
-                        <View style={styles.sidebarLinkIconWrap}>
-                            <HelpCircle color={COLORS.textSub} size={20} strokeWidth={1.9} />
-                        </View>
-                        <View 
-                            // @ts-ignore
-                            dataSet={{ sidebarHide: 'true' }}
-                            style={styles.sidebarLabelContainer}
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            onPress={signOut}
+                            style={styles.bottomCompactIconBtn}
+                            activeOpacity={0.75}
+                            accessibilityLabel="Sign Out"
+                            {...({
+                                title: 'Sign Out',
+                                dataSet: { sidebarItem: 'true', active: 'false' },
+                            } as any)}
                         >
-                            <Text style={styles.sidebarLabel}>Privacy & Support</Text>
-                        </View>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity 
-                        onPress={signOut} 
-                        style={styles.sidebarSignOut}
-                        {...({ title: "Sign Out" } as any)}
-                    >
-                        <View style={styles.sidebarLinkIconWrap}>
-                            <LogOut color={COLORS.textSub} size={20} strokeWidth={1.9} />
-                        </View>
-                        <View 
-                            // @ts-ignore
-                            dataSet={{ sidebarHide: 'true' }}
-                            style={styles.sidebarLabelContainer}
-                        >
-                            <Text style={styles.sidebarLabel}>Sign Out</Text>
-                        </View>
-                    </TouchableOpacity>
+                            <View
+                                // @ts-ignore
+                                dataSet={{ iconAnim: 'logout' }}
+                            >
+                                <LogOut color={COLORS.textSub} size={17} strokeWidth={1.9} />
+                            </View>
+                        </TouchableOpacity>
+                    </View>
                 </View>
             </View>
         );
@@ -735,10 +998,10 @@ const styles = StyleSheet.create({
         marginTop: 1,
     },
     brandContainer: { 
-        minHeight: 42,
+        minHeight: 40,
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: 12,
+        marginBottom: 8,
     },
     brandContainerCompact: {
         justifyContent: 'center',
@@ -780,15 +1043,14 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     sidebarLinks: {
-        gap: 5,
-        paddingBottom: 8,
+        gap: 3,
+        paddingBottom: 6,
     },
     sidebarBottom: {
         borderTopWidth: 1,
         borderTopColor: 'rgba(255, 255, 255, 0.06)',
         paddingTop: 8,
         paddingBottom: 8,
-        gap: 4,
     },
     sidebarBottomCompact: {
         alignItems: 'center',
@@ -797,9 +1059,9 @@ const styles = StyleSheet.create({
     sidebarLink: {
         flexDirection: 'row',
         alignItems: 'center',
-        height: 40,
+        height: 36,
         paddingHorizontal: 10,
-        borderRadius: 10,
+        borderRadius: 9,
         width: '100%',
     },
     sidebarLinkCompact: {
@@ -1085,25 +1347,90 @@ const styles = StyleSheet.create({
         fontWeight: '600',
         color: COLORS.textSub,
     },
-    proBadge: {
-        backgroundColor: 'rgba(255,107,53,0.15)',
-        borderWidth: 1,
-        borderColor: 'rgba(255,107,53,0.3)',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 6,
-        marginLeft: 6,
+    proCrownWrap: {
+        width: 22,
+        height: 22,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginLeft: 4,
     },
-    proBadgeText: {
-        color: COLORS.primary,
+    freeToolsRightMeta: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    freeCountBadge: {
+        backgroundColor: 'rgba(255,255,255,0.06)',
+        borderColor: 'rgba(255,255,255,0.09)',
+        borderWidth: 1,
+        borderRadius: 6,
+        paddingHorizontal: 5,
+        paddingVertical: 1,
+    },
+    freeCountText: {
+        color: COLORS.textSub,
         fontSize: 10,
-        fontWeight: '800',
-        letterSpacing: 0.5,
+        fontWeight: '700',
+    },
+    freeToolsTree: {
+        marginLeft: 21,
+        paddingLeft: 12,
+        marginTop: 2,
+        marginBottom: 4,
+        borderLeftWidth: 1,
+        borderLeftColor: 'rgba(255,255,255,0.08)',
+        gap: 2,
+    },
+    freeToolItem: {
+        height: 32,
+        borderRadius: 8,
+        paddingHorizontal: 8,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 9,
+        borderWidth: 1,
+        borderColor: 'transparent',
+    },
+    freeToolItemActive: {
+        backgroundColor: 'rgba(254, 119, 51, 0.11)',
+        borderColor: 'rgba(254, 119, 51, 0.25)',
+    },
+    freeToolIconWrap: {
+        width: 16,
+        height: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    freeToolLabel: {
+        flex: 1,
+        fontSize: 12.5,
+        fontWeight: '500',
+        color: COLORS.textSub,
+    },
+    freeToolLabelActive: {
+        color: COLORS.text,
+        fontWeight: '600',
     },
     sectionHeader: {
-        paddingHorizontal: 16,
-        paddingTop: 12,
-        paddingBottom: 6,
+        paddingHorizontal: 10,
+        paddingTop: 10,
+        paddingBottom: 4,
+    },
+    ordersSidebarBadge: {
+        backgroundColor: 'rgba(254, 119, 51, 0.14)',
+        borderColor: 'rgba(254, 119, 51, 0.32)',
+        borderWidth: 1,
+        borderRadius: 6,
+        minWidth: 18,
+        paddingHorizontal: 5,
+        paddingVertical: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    ordersSidebarBadgeText: {
+        color: COLORS.primary,
+        fontSize: 10,
+        fontWeight: '700',
     },
     sectionHeaderText: {
         color: '#64748B',
@@ -1169,5 +1496,145 @@ const styles = StyleSheet.create({
         color: '#EF4444',
         fontSize: 10,
         fontWeight: '700',
+    },
+    bottomUnifiedCard: {
+        backgroundColor: '#131316',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.08)',
+        borderRadius: 12,
+        padding: 10,
+        flexDirection: 'column',
+        gap: 8,
+    },
+    bottomProfileRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    bottomProfileMain: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 9,
+        minWidth: 0,
+    },
+    bottomAvatar: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.16)',
+    },
+    bottomAvatarFallback: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        backgroundColor: '#18181D',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.16)',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    bottomAvatarInitial: {
+        fontSize: 11.5,
+        fontWeight: '800',
+        color: COLORS.text,
+    },
+    bottomUserName: {
+        fontSize: 12.5,
+        fontWeight: '700',
+        color: COLORS.text,
+    },
+    bottomUserRole: {
+        fontSize: 10.5,
+        fontWeight: '600',
+        color: COLORS.textSub,
+        marginTop: 1,
+    },
+    bottomQuickActions: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+    },
+    bottomActionBtn: {
+        width: 28,
+        height: 28,
+        borderRadius: 7,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.06)',
+        backgroundColor: 'rgba(255,255,255,0.02)',
+    },
+    bottomCardDivider: {
+        height: 1,
+        backgroundColor: 'rgba(255,255,255,0.06)',
+        width: '100%',
+    },
+    bottomCreditsBtn: {
+        borderRadius: 8,
+        paddingVertical: 2,
+        paddingHorizontal: 2,
+    },
+    bottomCompactStack: {
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: 6,
+    },
+    bottomCompactAvatarBtn: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    bottomCompactIconBtn: {
+        width: 36,
+        height: 36,
+        borderRadius: 9,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.06)',
+        backgroundColor: '#131316',
+    },
+    creditsStripHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        width: '100%',
+    },
+    creditsStripLabelRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+    },
+    creditsStripLabel: {
+        fontSize: 11,
+        fontWeight: '600',
+        color: COLORS.textSub,
+    },
+    creditsStripValue: {
+        fontSize: 11.5,
+        fontWeight: '700',
+        color: COLORS.text,
+    },
+    creditsStripTopUp: {
+        fontSize: 10.5,
+        fontWeight: '700',
+        color: COLORS.primary,
+    },
+    creditsTrack: {
+        width: '100%',
+        height: 4,
+        borderRadius: 999,
+        backgroundColor: 'rgba(255,255,255,0.08)',
+        overflow: 'hidden',
+        marginTop: 7,
+    },
+    creditsFill: {
+        height: '100%',
+        borderRadius: 999,
+        backgroundColor: COLORS.primary,
     },
 });

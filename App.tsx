@@ -33,9 +33,9 @@ import LaserPresetsScreen from './src/screens/LaserPresetsScreen';
 import QuoteGeneratorScreen from './src/screens/QuoteGeneratorScreen';
 import InvoiceGeneratorScreen from './src/screens/InvoiceGeneratorScreen';
 import NestingEstimatorScreen from './src/screens/NestingEstimatorScreen';
-import LaserToolsScreen from './src/screens/LaserToolsScreen';
 import LaserAiScreen from './src/screens/LaserAiScreen';
 import LaserExpertScreen from './src/screens/LaserExpertScreen';
+import FreeToolsScreen from './src/screens/FreeToolsScreen';
 import AuthScreen from './src/screens/AuthScreen';
 import DesktopAuthScreen from './src/screens/DesktopAuthScreen';
 import PaywallScreen from './src/screens/PaywallScreen';
@@ -129,21 +129,23 @@ function MainAppContent() {
         {/* OVERVIEW */}
         <Tab.Screen name="Dashboard" component={DashboardNavigator} />
 
-        {/* PRO TOOLS */}
-        <Tab.Screen name="Design Library" component={DesignLibraryScreen} />
+        {/* STUDIO & TOOLS */}
         <Tab.Screen name="LaserAI Studio" component={LaserAiScreen} />
-        <Tab.Screen name="Laser Tools" component={LaserToolsScreen} />
+        <Tab.Screen name="Design Library" component={DesignLibraryScreen} />
         <Tab.Screen name="Nesting Estimator" component={NestingEstimatorScreen} />
-        <Tab.Screen name="Invoice Generator" component={InvoiceGeneratorScreen} />
+        <Tab.Screen name="Free Tools" component={FreeToolsScreen} />
+        <Tab.Screen name="Laser Presets" component={LaserPresetsScreen} />
+        <Tab.Screen name="Laser Expert" component={LaserExpertScreen} />
 
-        {/* WORKSHOP TOOLS */}
-        <Tab.Screen name="Cost Calculator" component={CostCalculatorScreen} />
-        <Tab.Screen name="Materials" component={MaterialsScreen} />
+        {/* WORKSHOP */}
         <Tab.Screen name="Orders" component={OrdersScreen} />
         <Tab.Screen name="Production" component={ProductionScreen} />
-        <Tab.Screen name="Laser Presets" component={LaserPresetsScreen} />
+        <Tab.Screen name="Materials" component={MaterialsScreen} />
+
+        {/* SALES & PRICING */}
+        <Tab.Screen name="Cost Calculator" component={CostCalculatorScreen} />
         <Tab.Screen name="Quote Generator" component={QuoteGeneratorScreen} />
-        <Tab.Screen name="Laser Expert" component={LaserExpertScreen} />
+        <Tab.Screen name="Invoice Generator" component={InvoiceGeneratorScreen} />
       </Tab.Navigator>
     </View>
   );
