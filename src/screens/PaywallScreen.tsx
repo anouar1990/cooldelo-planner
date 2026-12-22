@@ -80,7 +80,7 @@ export default function PaywallScreen() {
                     >
                         <X color={C.text} size={22} />
                     </TouchableOpacity>
-                    <Text style={styles.headerTitle}>0machine Pro</Text>
+                    <Text style={styles.headerTitle}>0Machine Pro</Text>
                     <TouchableOpacity
                         style={styles.restoreHeaderBtn}
                         onPress={handleRestorePurchase}
@@ -121,28 +121,28 @@ export default function PaywallScreen() {
                         </Text>
                         <View style={styles.impactPill}>
                             <Text style={styles.impactPillText}>
-                                Just $0.49/day — Pays for itself on your first single order
+                                Transparent pricing · AI Credit Packs sold separately
                             </Text>
                         </View>
                     </View>
 
-                    {/* 10x ROI Comparison Card */}
+                    {/* Value Comparison Card */}
                     <View style={styles.roiCard}>
                         <View style={styles.roiHeader}>
                             <Sparkles color="#B1FA63" size={14} />
-                            <Text style={styles.roiHeaderText}>HOW 0MACHINE PRO PAYS FOR ITSELF</Text>
+                            <Text style={styles.roiHeaderText}>WHAT WORKSHOP PRO UNLOCKS</Text>
                         </View>
                         <View style={styles.roiBody}>
                             <View style={styles.roiRow}>
-                                <Text style={styles.roiWithoutText}>Manual layout: 3–4 sheets scrap waste/mo (-$120)</Text>
+                                <Text style={styles.roiWithoutText}>Free Plan: Calculators, parametric CAD tools &amp; 3 sample packs</Text>
                             </View>
                             <View style={styles.roiRow}>
-                                <Text style={styles.roiWithText}>0machine Pro: True-Shape nesting + instant WhatsApp quotes</Text>
+                                <Text style={styles.roiWithText}>0Machine Pro: Unlimited nesting, full Design Vault &amp; WhatsApp invoices</Text>
                             </View>
                         </View>
                         <View style={styles.roiFooter}>
                             <Text style={styles.roiFooterText}>
-                                <Text style={{ color: '#B1FA63', fontWeight: '900' }}>$0.49/day</Text> recovers ~$105+ net workshop profit every month!
+                                <Text style={{ color: '#B1FA63', fontWeight: '900' }}>$0.41/day</Text> billed annually ($149/yr) · Cancel anytime in Settings
                             </Text>
                         </View>
                     </View>
@@ -188,7 +188,7 @@ export default function PaywallScreen() {
                         >
                             <View style={styles.popularRibbon}>
                                 <Sparkles color="#09090B" size={11} />
-                                <Text style={styles.popularRibbonText}>RECOMMENDED · 10X WORKSHOP ROI</Text>
+                                <Text style={styles.popularRibbonText}>RECOMMENDED</Text>
                             </View>
 
                             <View style={styles.planCardHeader}>
@@ -198,21 +198,21 @@ export default function PaywallScreen() {
                                 </View>
                                 <View style={{ alignItems: 'flex-end' }}>
                                     <Text style={styles.priceNumber}>
-                                        {cycle === 'annual' ? '$14.90' : '$19'}
+                                        {cycle === 'annual' ? '$12.42' : '$19'}
                                     </Text>
                                     <Text style={styles.pricePeriod}>
-                                        {cycle === 'annual' ? '/mo ($0.49/day · $149/yr)' : '/month'}
+                                        {cycle === 'annual' ? '/mo ($0.41/day · $149/yr)' : '/month'}
                                     </Text>
                                 </View>
                             </View>
 
                             <View style={styles.benefitList}>
-                                <BenefitRow text="300 LaserAI CAD Generations / mo (Prompt-to-SVG)" bold />
-                                <BenefitRow text="Unlimited True-Shape Nesting (Save ~30% scrap)" bold />
-                                <BenefitRow text="Unlimited Commercial Vault (5,000+ Ready DXFs)" bold />
+                                <BenefitRow text="LaserAI Vector Studio Access (Credit Packs Separate)" bold />
+                                <BenefitRow text="Unlimited True-Shape Sheet Nesting" bold />
+                                <BenefitRow text="Commercial DXF & SVG Design Vault Access" bold />
                                 <BenefitRow text="1-Click WhatsApp Direct PDF Quotes & Invoices" bold />
-                                <BenefitRow text="LightBurn, Ruida & xTool 1-Click CAD Export" bold />
-                                <BenefitRow text="Automatic Kerf Math & Pierce/Speed Optimization" bold />
+                                <BenefitRow text="LightBurn, Ruida & xTool Ready SVG/DXF Export" bold />
+                                <BenefitRow text="Laser Presets, Cost Calculator & Production Tracker" bold />
                             </View>
                         </TouchableOpacity>
 
@@ -233,39 +233,30 @@ export default function PaywallScreen() {
                                 </View>
                                 <View style={{ alignItems: 'flex-end' }}>
                                     <Text style={styles.priceNumberStarter}>
-                                        {cycle === 'annual' ? '$7.90' : '$9'}
+                                        {cycle === 'annual' ? '$4.92' : '$9'}
                                     </Text>
                                     <Text style={styles.pricePeriod}>
-                                        {cycle === 'annual' ? '/mo ($79/yr)' : '/month'}
+                                        {cycle === 'annual' ? '/mo ($59/yr)' : '/month'}
                                     </Text>
                                 </View>
                             </View>
 
                             <View style={styles.benefitList}>
-                                <BenefitRow text="50 LaserAI Generations / mo" />
-                                <BenefitRow text="50 Commercial Packs / mo" />
+                                <BenefitRow text="Pay-As-You-Go AI Credit Packs" />
+                                <BenefitRow text="Commercial DXF & SVG Design Vault Access" />
                                 <BenefitRow text="True-Shape Nesting (25 parts)" />
-                                <BenefitRow text="Material Inventory & Laser Presets" />
-                                <BenefitRow text="PDF Quotes & WhatsApp Dispatch" />
+                                <BenefitRow text="PDF Quotes & Material Inventory" />
+                                <BenefitRow text="Laser Presets & Production Tracker" />
                             </View>
                         </TouchableOpacity>
                     </View>
 
-                    {/* Social Proof & Verified Workshop Testimonial */}
+                    {/* Commercial Terms & Guarantee Note */}
                     <View style={styles.socialProofBox}>
-                        <View style={styles.starsRow}>
-                            <View style={{ flexDirection: 'row', gap: 2 }}>
-                                {[1, 2, 3, 4, 5].map((i) => (
-                                    <Star key={i} color="#FBBF24" fill="#FBBF24" size={13} />
-                                ))}
-                            </View>
-                            <Text style={styles.starsRating}>4.9/5</Text>
-                            <Text style={styles.starsSub}>from 420+ fabrication workshops</Text>
-                        </View>
                         <Text style={styles.testimonialQuote}>
-                            "0machine paid for itself on my very first 50-piece sign batch. The nesting engine alone saved us over $200 in acrylic sheet scrap."
+                            Commercial resale license included for physical laser-cut products. Instant Stripe activation. AI Vector Studio uses separate pay-as-you-go Credit Packs.
                         </Text>
-                        <Text style={styles.testimonialAuthor}>— Marc D., Apex Custom Laser Studio</Text>
+                        <Text style={styles.testimonialAuthor}>14-day money-back guarantee · Cancel anytime in Settings</Text>
                     </View>
 
                     {/* Dynamic Payment Method Selector (renders when >1 gateway is enabled in /admin) */}

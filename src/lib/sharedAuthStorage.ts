@@ -166,6 +166,8 @@ function writeCookieValue(
   }
 }
 
+const SIGNED_OUT_MARKER_COOKIE = '0machine_auth_signed_out';
+
 export function createSharedAuthStorage({
   getDocument = defaultGetDocument,
   getLocation = defaultGetLocation,
@@ -186,6 +188,18 @@ export function createSharedAuthStorage({
       const fromCookie = readCookieValue(doc, key);
       if (fromCookie !== null) {
         return fromCookie;
+      }
+
+      // Never resurrect a session from localStorage after a cross-subdomain sign-out
+      if (doc && readCookieValue(doc, SIGNED_OUT_MARKER_COOKIE) === '1') {
+        if (storage) {
+          try {
+            storage.removeItem(key);
+          } catch {
+            // Ignore restricted storage errors
+          }
+        }
+        return null;
       }
 
       if (storage) {
@@ -209,6 +223,7 @@ export function createSharedAuthStorage({
       const strValue = typeof value === 'string' ? value : String(value ?? '');
       if (doc) {
         writeCookieValue(doc, key, strValue, domain, isSecure);
+        expireCookieVariants(doc, SIGNED_OUT_MARKER_COOKIE, domain, isSecure);
       }
       if (storage) {
         try {
@@ -226,6 +241,12 @@ export function createSharedAuthStorage({
         for (let i = 0; i < MAX_CLEARED_CHUNKS; i += 1) {
           expireCookieVariants(doc, `${key}.${i}`, domain, isSecure);
         }
+        const markerAttrs = buildCookieAttributes({
+          maxAge: COOKIE_MAX_AGE_SECONDS,
+          domain,
+          isSecure,
+        });
+        doc.cookie = `${SIGNED_OUT_MARKER_COOKIE}=1; ${markerAttrs}`;
       }
       if (storage) {
         try {
@@ -264,6 +285,12 @@ export function clearAllSharedAuthCookies({
         expireCookieVariants(doc, `${base}.${i}`, domain, isSecure);
       }
     }
+    const markerAttrs = buildCookieAttributes({
+      maxAge: COOKIE_MAX_AGE_SECONDS,
+      domain,
+      isSecure,
+    });
+    doc.cookie = `${SIGNED_OUT_MARKER_COOKIE}=1; ${markerAttrs}`;
   }
 
   if (storage) {

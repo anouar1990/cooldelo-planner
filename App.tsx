@@ -14,6 +14,7 @@ import {
 import {
   captureWorkspaceDestination,
   consumeWorkspaceDestination,
+  peekIntendedPlanSelection,
 } from './src/lib/authHandoff';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -36,8 +37,10 @@ import NestingEstimatorScreen from './src/screens/NestingEstimatorScreen';
 import LaserAiScreen from './src/screens/LaserAiScreen';
 import LaserExpertScreen from './src/screens/LaserExpertScreen';
 import FreeToolsScreen from './src/screens/FreeToolsScreen';
+import BetaLabScreen from './src/screens/BetaLabScreen';
 import AuthScreen from './src/screens/AuthScreen';
 import DesktopAuthScreen from './src/screens/DesktopAuthScreen';
+import ResetPasswordScreen from './src/screens/ResetPasswordScreen';
 import PaywallScreen from './src/screens/PaywallScreen';
 import MachineProfilesScreen from './src/screens/MachineProfilesScreen';
 import TemplatesScreen from './src/screens/TemplatesScreen';
@@ -134,6 +137,7 @@ function MainAppContent() {
         <Tab.Screen name="Design Library" component={DesignLibraryScreen} />
         <Tab.Screen name="Nesting Estimator" component={NestingEstimatorScreen} />
         <Tab.Screen name="Free Tools" component={FreeToolsScreen} />
+        <Tab.Screen name="Beta Lab" component={BetaLabScreen} />
         <Tab.Screen name="Laser Presets" component={LaserPresetsScreen} />
         <Tab.Screen name="Laser Expert" component={LaserExpertScreen} />
 
@@ -152,7 +156,7 @@ function MainAppContent() {
 }
 
 function AppShell() {
-  const { session, loading } = useAuth();
+  const { session, loading, isPasswordRecovery } = useAuth();
   const { refetch: refreshSubscription, isPro, isStarter, loading: subLoading } = useSubscription();
   const { width } = useWindowDimensions();
   const isDesktop = width > 768;
@@ -174,22 +178,29 @@ function AppShell() {
     if (!session) setIsNavReady(false);
   }, [session]);
 
-  // Route authenticated user straight to their preserved allowlisted destination
+  // Route authenticated user straight to their preserved allowlisted destination or intended paid plan
   useEffect(() => {
-    if (!session || !isNavReady || subLoading || !navigationRef.current) return;
+    if (!session || !isNavReady || subLoading || !navigationRef.current || isPasswordRecovery) return;
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
 
     const pendingDest = consumeWorkspaceDestination();
-    if (!pendingDest) return;
-
-    if (pendingDest === 'account' || pendingDest === 'settings') {
-      navigationRef.current.navigate('Dashboard', { screen: 'Settings' });
-    } else if (pendingDest === 'billing') {
-      navigationRef.current.navigate('Dashboard', {
-        screen: isPro || isStarter ? 'Settings' : 'Paywall',
-      });
-    } else if (pendingDest === 'credits') {
-      navigationRef.current.navigate('LaserAI Studio');
+    if (pendingDest) {
+      if (pendingDest === 'account' || pendingDest === 'settings') {
+        navigationRef.current.navigate('Dashboard', { screen: 'Settings' });
+      } else if (pendingDest === 'billing') {
+        navigationRef.current.navigate('Dashboard', {
+          screen: isPro || isStarter ? 'Settings' : 'Paywall',
+        });
+      } else if (pendingDest === 'credits') {
+        navigationRef.current.navigate('LaserAI Studio');
+      }
+    } else if (!isPro && !isStarter) {
+      const intended = peekIntendedPlanSelection();
+      if (intended.plan === 'starter' || intended.plan === 'pro') {
+        navigationRef.current.navigate('Dashboard', { screen: 'Paywall' });
+      }
+    } else {
+      return;
     }
 
     try {
@@ -206,7 +217,7 @@ function AppShell() {
     } catch {
       // Ignore history API errors in restricted modes
     }
-  }, [session, isNavReady, subLoading, isPro, isStarter]);
+  }, [session, isNavReady, subLoading, isPro, isStarter, isPasswordRecovery]);
 
   const cleanSuccessUrl = () => {
     if (typeof window === 'undefined' || !window.history?.replaceState) return;
@@ -236,6 +247,22 @@ function AppShell() {
 
     if (!csId) {
       if (isSuccessRoute) {
+        const provider = (params.get('provider') || '').trim().toLowerCase();
+        if (provider === 'paypal' || provider === 'razorpay' || provider === 'nowpayments') {
+          const providerLabel =
+            provider === 'paypal'
+              ? 'PayPal'
+              : provider === 'razorpay'
+              ? 'Razorpay'
+              : 'NOWPayments';
+          setCheckoutState({
+            status: 'activated',
+            message: `Payment received via ${providerLabel} — syncing your account now. If your plan does not update within a minute, open Settings to refresh your status.`,
+          });
+          refreshSubscription().catch(() => {});
+          cleanSuccessUrl();
+          return;
+        }
         setCheckoutState({
           status: 'missing',
           message: 'No Stripe checkout session was provided in this URL. If you already paid, check Settings to restore your subscription.',
@@ -497,6 +524,15 @@ function AppShell() {
     );
   }
 
+  if (session && isPasswordRecovery) {
+    return (
+      <SafeAreaProvider>
+        <StatusBar barStyle="light-content" backgroundColor={COLORS.bg} />
+        <ResetPasswordScreen />
+      </SafeAreaProvider>
+    );
+  }
+
   return (
     <LanguageProvider>
       <ThemeProvider>
@@ -507,6 +543,22 @@ function AppShell() {
                 <StatusBar barStyle="light-content" backgroundColor={COLORS.bg} />
                 <NavigationContainer
                   ref={navigationRef}
+                  linking={
+                    {
+                      prefixes: ['https://app.0machine.com', 'http://localhost:8085'],
+                      config: {
+                        screens: {
+                          Dashboard: {
+                            screens: {
+                              DashboardMain: '',
+                              Settings: 'settings',
+                              Paywall: 'paywall',
+                            },
+                          },
+                        },
+                      },
+                    } as any
+                  }
                   onReady={() => {
                     setIsNavReady(true);
                     routeNameRef.current = navigationRef.current?.getCurrentRoute()?.name;

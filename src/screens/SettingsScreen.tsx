@@ -8,6 +8,7 @@ import { ResponsiveContainer } from '../components/ResponsiveContainer';
 import { ArrowLeft, User, CreditCard, Landmark, Trash2, Save, ExternalLink, Sun, Moon, Download, Upload, Cpu, Globe, Shield, AlertTriangle } from 'lucide-react-native';
 import { useAuth } from '../hooks/useAuth';
 import { useSubscription } from '../hooks/useSubscription';
+import { getBillingApiBaseUrl } from '../hooks/usePaymentGateways';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useWorkshop, WorkshopType } from '../context/WorkshopContext';
@@ -26,7 +27,7 @@ const WORKSHOP_TYPES: WorkshopType[] = [
 export default function SettingsScreen() {
     const navigation = useNavigation<any>();
     const { user, displayName, signOut } = useAuth();
-    const { subscription, isFree, isStarter, isPro } = useSubscription();
+    const { subscription, isFree, isStarter, isPro, openCustomerPortal, checkoutLoading } = useSubscription();
     const { theme } = useTheme();
     const { language, setLanguage } = useLanguage();
     const { profile, updateProfile, exportBackupData, importBackupData } = useWorkshop();
@@ -132,20 +133,51 @@ export default function SettingsScreen() {
 
     const accountId = user?.id ? `ACC-${user.id.substring(0, 8).toUpperCase()}` : 'N/A';
 
+    const [deletingAccount, setDeletingAccount] = useState(false);
+
     const executeAccountDeletion = async () => {
-        if (!user) return;
+        if (!user || deletingAccount) return;
         try {
+            setDeletingAccount(true);
             setIsDeleteModalVisible(false);
-            await supabase.from('projects').delete().eq('user_id', user.id);
-            await supabase.from('materials').delete().eq('user_id', user.id);
-            await supabase.from('clients').delete().eq('user_id', user.id);
-            await supabase.from('machine_profiles').delete().eq('user_id', user.id);
-            await supabase.from('business_settings').delete().eq('user_id', user.id);
+
+            const { data: sessionData } = await supabase.auth.getSession();
+            const accessToken = sessionData?.session?.access_token;
+            if (!accessToken) {
+                const msg = 'Please sign in again before deleting your account.';
+                if (Platform.OS === 'web') window.alert(msg);
+                else Alert.alert('Authentication Required', msg);
+                return;
+            }
+
+            const deleteUrl = `${getBillingApiBaseUrl()}/api/account/delete`;
+            const res = await fetch(deleteUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${accessToken}`,
+                },
+            });
+            const data = await res.json().catch(() => ({}));
+
+            if (!res.ok || !data?.deleted) {
+                const msg =
+                    data?.error ||
+                    'Unable to delete your account right now. Please cancel any active subscription or contact support@0machine.com.';
+                if (Platform.OS === 'web') window.alert(msg);
+                else Alert.alert('Deletion Failed', msg);
+                return;
+            }
+
             await signOut();
-            if (Platform.OS === 'web') window.alert('Your profile and data have been removed.');
-            else Alert.alert('Account Deleted', 'Your profile and data have been removed.');
+            if (Platform.OS === 'web') window.alert('Your account, active subscriptions, and data have been removed.');
+            else Alert.alert('Account Deleted', 'Your account, active subscriptions, and data have been removed.');
         } catch (err: any) {
-            Alert.alert('Deletion Failed', err.message);
+            const msg = err?.message || 'Unable to delete your account right now.';
+            if (Platform.OS === 'web') window.alert(msg);
+            else Alert.alert('Deletion Failed', msg);
+        } finally {
+            setDeletingAccount(false);
         }
     };
 
@@ -347,13 +379,69 @@ export default function SettingsScreen() {
                         <View style={styles.subInfo}>
                             <View>
                                 <Text style={styles.subPlanLabel}>Active Plan</Text>
-                                <Text style={styles.subPlanValue}>{subscription.plan === 'pro' ? 'Workshop Pro' : subscription.plan === 'starter' ? 'Starter' : 'Free Plan'}</Text>
+                                <Text style={styles.subPlanValue}>
+                                    {subscription.plan === 'pro'
+                                        ? 'Workshop Pro'
+                                        : subscription.plan === 'starter'
+                                        ? 'Starter Plan'
+                                        : 'Free Plan'}
+                                </Text>
                             </View>
                             <View style={{ alignItems: 'flex-end' }}>
                                 <Text style={styles.subPlanLabel}>Billing</Text>
-                                <Text style={styles.subPlanValue}>{subscription.plan === 'pro' ? '$19/mo' : '$0 Free'}</Text>
+                                <Text style={styles.subPlanValue}>
+                                    {subscription.plan === 'pro'
+                                        ? subscription.billingCycle === 'annual'
+                                            ? '$149/yr'
+                                            : '$19/mo'
+                                        : subscription.plan === 'starter'
+                                        ? subscription.billingCycle === 'annual'
+                                            ? '$59/yr'
+                                            : '$9/mo'
+                                        : '$0 Free'}
+                                </Text>
                             </View>
                         </View>
+                        <Text style={{ fontSize: 12, color: '#A1A1AA', marginTop: 10, lineHeight: 17 }}>
+                            AI Vector Studio generations use separate pay-as-you-go AI Wallet Credit Packs and are not included in monthly subscription allowances.
+                        </Text>
+                        <TouchableOpacity
+                            onPress={() => {
+                                if (isPro || isStarter) {
+                                    openCustomerPortal();
+                                } else {
+                                    navigation.navigate('Paywall');
+                                }
+                            }}
+                            disabled={checkoutLoading}
+                            style={{
+                                marginTop: 14,
+                                backgroundColor: isPro || isStarter ? 'rgba(254,119,51,0.14)' : '#FE7733',
+                                borderWidth: 1,
+                                borderColor: '#FE7733',
+                                borderRadius: 10,
+                                paddingVertical: 12,
+                                paddingHorizontal: 14,
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: 8,
+                                opacity: checkoutLoading ? 0.65 : 1,
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel={isPro || isStarter ? 'Manage Subscription and Cancel' : 'Upgrade to Starter or Pro'}
+                        >
+                            {checkoutLoading ? (
+                                <ActivityIndicator color={isPro || isStarter ? '#FE7733' : '#09090B'} size="small" />
+                            ) : (
+                                <>
+                                    <ExternalLink color={isPro || isStarter ? '#FE7733' : '#09090B'} size={15} />
+                                    <Text style={{ color: isPro || isStarter ? '#FE7733' : '#09090B', fontWeight: '800', fontSize: 13 }}>
+                                        {isPro || isStarter ? 'Manage Subscription & Cancel' : 'Upgrade to Starter or Pro'}
+                                    </Text>
+                                </>
+                            )}
+                        </TouchableOpacity>
                     </View>
 
                     {/* Danger Zone */}

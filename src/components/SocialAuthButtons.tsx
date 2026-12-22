@@ -22,9 +22,17 @@ function GoogleIcon({ size = 20 }: { size?: number }) {
 interface SocialAuthButtonsProps {
     /** Called when Google returns an error */
     onError?: (msg: string) => void;
+    dividerPosition?: 'top' | 'bottom';
+    dividerLabel?: string;
+    variant?: 'light' | 'dark';
 }
 
-export function SocialAuthButtons({ onError }: SocialAuthButtonsProps) {
+export function SocialAuthButtons({
+    onError,
+    dividerPosition = 'bottom',
+    dividerLabel = 'or continue with email',
+    variant = 'light',
+}: SocialAuthButtonsProps) {
     const { signInWithGoogle } = useAuth();
     const [googleLoading, setGoogleLoading] = useState(false);
 
@@ -35,30 +43,41 @@ export function SocialAuthButtons({ onError }: SocialAuthButtonsProps) {
         if (error) onError?.(error.message);
     };
 
+    const isDark = variant === 'dark';
+
+    const divider = (
+        <View style={styles.dividerRow}>
+            <View style={[styles.dividerLine, !isDark && styles.dividerLineLight]} />
+            <Text style={[styles.dividerText, !isDark && styles.dividerTextLight]}>{dividerLabel}</Text>
+            <View style={[styles.dividerLine, !isDark && styles.dividerLineLight]} />
+        </View>
+    );
+
     return (
         <View style={styles.container}>
+            {dividerPosition === 'top' && divider}
+
             <TouchableOpacity
-                style={styles.googleBtn}
+                style={[styles.googleBtn, isDark && styles.googleBtnDark]}
                 onPress={handleGoogle}
                 disabled={googleLoading}
                 activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="Continue with Google"
             >
                 {googleLoading ? (
-                    <ActivityIndicator color="#444" size="small" />
+                    <ActivityIndicator color={isDark ? '#FAFAFA' : '#444'} size="small" />
                 ) : (
                     <>
-                        <GoogleIcon size={20} />
-                        <Text style={styles.googleText}>Continue with Google</Text>
+                        <GoogleIcon size={18} />
+                        <Text style={[styles.googleText, isDark && styles.googleTextDark]}>
+                            Continue with Google
+                        </Text>
                     </>
                 )}
             </TouchableOpacity>
 
-            {/* Divider */}
-            <View style={styles.dividerRow}>
-                <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>or continue with email</Text>
-                <View style={styles.dividerLine} />
-            </View>
+            {dividerPosition === 'bottom' && divider}
         </View>
     );
 }
@@ -74,26 +93,27 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         gap: 10,
         backgroundColor: '#FFFFFF',
-        borderRadius: 14,
-        height: 52,
+        borderRadius: 12,
+        height: 48,
         borderWidth: 1,
-        borderColor: '#E5E7EB',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.08,
-        shadowRadius: 4,
-        elevation: 2,
+        borderColor: '#E4E4E7',
+    },
+    googleBtnDark: {
+        backgroundColor: '#131316',
+        borderColor: 'rgba(255,255,255,0.12)',
     },
     googleText: {
-        fontSize: 15,
-        fontWeight: '700',
-        color: '#1F2937',
-        letterSpacing: 0.2,
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#18181B',
+    },
+    googleTextDark: {
+        color: '#FAFAFA',
     },
     dividerRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 10,
+        gap: 12,
         marginTop: 4,
     },
     dividerLine: {
@@ -101,10 +121,16 @@ const styles = StyleSheet.create({
         height: 1,
         backgroundColor: 'rgba(255,255,255,0.08)',
     },
+    dividerLineLight: {
+        backgroundColor: '#E4E4E7',
+    },
     dividerText: {
         fontSize: 12,
         color: '#94A3B8',
-        fontWeight: '600',
-        letterSpacing: 0.3,
+        fontWeight: '500',
+        letterSpacing: 0,
+    },
+    dividerTextLight: {
+        color: '#71717A',
     },
 });

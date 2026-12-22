@@ -7,7 +7,8 @@ import {
     Bot, Sliders, Sparkles, Menu, X, Settings,
     PanelLeftClose, PanelLeftOpen, Monitor, Crown,
     Wrench, ChevronRight, ChevronDown, Box, Home, Layers,
-    Image as ImageIcon, Cpu, CircleDot, Puzzle, Grid2x2, Mountain
+    Image as ImageIcon, Cpu, CircleDot, Puzzle, Grid2x2, Mountain,
+    FlaskConical, Users, Eye, ShieldCheck, Link2
 } from 'lucide-react-native';
 import {
     FREE_WORKSHOP_TOOLS,
@@ -21,6 +22,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useRequireVerification } from '../context/VerificationContext';
 import { useSidebar } from '../context/SidebarContext';
 import { useWorkshop } from '../context/WorkshopContext';
+import { AnimatedLogo } from './AnimatedLogo';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 const COLORS = {
@@ -48,7 +50,15 @@ const ICONS: Record<string, any> = {
     'Nesting Estimator': Grid,
     'Laser Expert': Bot,
     'Free Tools': Wrench,
+    'Beta Lab': FlaskConical,
 };
+
+const BETA_LAB_ITEMS = [
+    { id: 'batch', label: 'Batch Names', icon: Users, anim: 'beta-batch' },
+    { id: 'proof', label: 'Client Proof', icon: Eye, anim: 'beta-proof' },
+    { id: 'cleaner', label: 'SVG Cleaner', icon: ShieldCheck, anim: 'beta-cleaner' },
+    { id: 'quotelink', label: 'Quote Link', icon: Link2, anim: 'beta-link' },
+];
 
 const ICON_ANIM_KEYS: Record<string, string> = {
     'Dashboard': 'dashboard',
@@ -59,6 +69,7 @@ const ICON_ANIM_KEYS: Record<string, string> = {
     'Invoice Generator': 'invoice',
     'Cost Calculator': 'calculator',
     'Free Tools': 'wrench',
+    'Beta Lab': 'prolab',
     'Materials': 'materials',
     'Orders': 'orders',
     'Production': 'production',
@@ -85,7 +96,7 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
     const insets = useSafeAreaInsets();
     const { signOut, displayName, avatarUrl, isEmailVerified } = useAuth();
     const { openVerificationModal } = useRequireVerification();
-    const { isPro } = useSubscription();
+    const { isPro, isStarter } = useSubscription();
     const { wallet, balance, loading: walletLoading } = useAiWallet();
     const creditsPool = Math.max(balance + wallet.lifetimeUsed, wallet.lifetimePurchased, balance, isPro ? 100 : 10);
     const creditsPct = creditsPool > 0
@@ -98,6 +109,7 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
     const { orders, isSampleData } = useWorkshop();
     const [showMobileMore, setShowMobileMore] = useState(false);
     const [freeToolsExpanded, setFreeToolsExpanded] = useState(false);
+    const [betaLabExpanded, setBetaLabExpanded] = useState(false);
     const prevRouteNameRef = useRef<string | undefined>(state.routes[state.index]?.name);
     const [reduceMotion, setReduceMotion] = useState(false);
     const activeTabScale = useRef(new Animated.Value(1)).current;
@@ -106,6 +118,9 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
     useEffect(() => {
         if (currentRouteName === 'Free Tools' && prevRouteNameRef.current !== 'Free Tools') {
             setFreeToolsExpanded(true);
+        }
+        if (currentRouteName === 'Beta Lab' && prevRouteNameRef.current !== 'Beta Lab') {
+            setBetaLabExpanded(true);
         }
         prevRouteNameRef.current = currentRouteName;
     }, [currentRouteName]);
@@ -171,10 +186,12 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
         'Design Library': 'nav_designs',
         'Nesting Estimator': 'nav_nesting',
         'Free Tools': 'CAD & Tools',
+        'Beta Lab': 'Pro Lab',
     };
 
     const getRouteTitle = (name: string) => {
         if (name === 'Free Tools') return 'CAD & Tools';
+        if (name === 'Beta Lab') return 'Pro Lab';
         const key = routeTitleMap[name];
         return key ? t(key) : name;
     };
@@ -227,11 +244,7 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
                         dataSet={{ sidebarHide: 'true' }}
                         style={styles.fullHeaderRow}
                     >
-                        <Image 
-                            source={{ uri: '/logo.png' }} 
-                            style={{ width: 135, height: 34 }} 
-                            resizeMode="contain" 
-                        />
+                        <AnimatedLogo size={28} />
                         <TouchableOpacity
                             onPress={toggleSidebar}
                             style={styles.collapseToggleBtn}
@@ -260,10 +273,15 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
                         const isSalesHeader = route.name === 'Cost Calculator';
                         const isOrdersTab = route.name === 'Orders';
                         const isFreeToolsGroup = route.name === 'Free Tools';
+                        const isBetaLabGroup = route.name === 'Beta Lab';
                         const activeFreeToolSlug =
                             isFreeToolsGroup && typeof route.params?.toolSlug === 'string'
                                 ? route.params.toolSlug
                                 : DEFAULT_FREE_TOOL_SLUG;
+                        const activeBetaTab =
+                            isBetaLabGroup && typeof route.params?.betaTab === 'string'
+                                ? route.params.betaTab
+                                : 'batch';
 
                         return (
                             <React.Fragment key={route.key}>
@@ -313,6 +331,15 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
                                                 setFreeToolsExpanded(true);
                                             } else {
                                                 setFreeToolsExpanded((prev) => !prev);
+                                            }
+                                            return;
+                                        }
+                                        if (isBetaLabGroup) {
+                                            if (!isFocused) {
+                                                navigation.navigate('Beta Lab');
+                                                setBetaLabExpanded(true);
+                                            } else {
+                                                setBetaLabExpanded((prev) => !prev);
                                             }
                                             return;
                                         }
@@ -391,6 +418,27 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
                                                 </TouchableOpacity>
                                             </View>
                                         )}
+                                        {isBetaLabGroup && (
+                                            <View style={styles.freeToolsRightMeta}>
+                                                <View style={styles.betaSidebarBadge}>
+                                                    <Text style={styles.betaSidebarBadgeText}>BETA</Text>
+                                                </View>
+                                                <TouchableOpacity
+                                                    onPress={(e) => {
+                                                        e.stopPropagation();
+                                                        setBetaLabExpanded((prev) => !prev);
+                                                    }}
+                                                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                                                    accessibilityLabel={betaLabExpanded ? 'Collapse Pro Lab' : 'Expand Pro Lab'}
+                                                >
+                                                    {betaLabExpanded ? (
+                                                        <ChevronDown size={14} color={isFocused ? COLORS.neonLime : '#71717A'} strokeWidth={2} />
+                                                    ) : (
+                                                        <ChevronRight size={14} color={isFocused ? COLORS.neonLime : '#71717A'} strokeWidth={2} />
+                                                    )}
+                                                </TouchableOpacity>
+                                            </View>
+                                        )}
                                     </View>
                                 </TouchableOpacity>
 
@@ -442,6 +490,58 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
                                         })}
                                     </View>
                                 )}
+
+                                {isBetaLabGroup && betaLabExpanded && (
+                                    <View
+                                        // @ts-ignore
+                                        dataSet={{ sidebarBlockHide: 'true' }}
+                                        style={styles.freeToolsTree}
+                                    >
+                                        {BETA_LAB_ITEMS.map((item) => {
+                                            const BetaIcon = item.icon;
+                                            const isBetaActive = isFocused && activeBetaTab === item.id;
+                                            return (
+                                                <TouchableOpacity
+                                                    key={item.id}
+                                                    onPress={() => navigation.navigate('Beta Lab', { betaTab: item.id })}
+                                                    activeOpacity={0.75}
+                                                    style={[
+                                                        styles.freeToolItem,
+                                                        isBetaActive && styles.freeToolItemActive,
+                                                    ]}
+                                                    {...({
+                                                        title: `${item.label} (BETA)`,
+                                                        dataSet: { sidebarItem: 'true', active: String(isBetaActive) },
+                                                    } as any)}
+                                                >
+                                                    <View
+                                                        // @ts-ignore
+                                                        dataSet={{ iconAnim: item.anim }}
+                                                        style={styles.freeToolIconWrap}
+                                                    >
+                                                        <BetaIcon
+                                                            size={14}
+                                                            color={isBetaActive ? COLORS.primary : '#71717A'}
+                                                            strokeWidth={isBetaActive ? 2.1 : 1.8}
+                                                        />
+                                                    </View>
+                                                    <Text
+                                                        style={[
+                                                            styles.freeToolLabel,
+                                                            isBetaActive && styles.freeToolLabelActive,
+                                                        ]}
+                                                        numberOfLines={1}
+                                                    >
+                                                        {item.label}
+                                                    </Text>
+                                                    <View style={styles.betaSubBadge}>
+                                                        <Text style={styles.betaSubBadgeText}>BETA</Text>
+                                                    </View>
+                                                </TouchableOpacity>
+                                            );
+                                        })}
+                                    </View>
+                                )}
                             </React.Fragment>
                         );
                     })}
@@ -482,7 +582,7 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
                                             <Text style={styles.unverifiedTagText}>Verify email</Text>
                                         </TouchableOpacity>
                                     ) : (
-                                        <Text style={styles.bottomUserRole}>{isPro ? 'Pro Member' : 'Free Plan'}</Text>
+                                        <Text style={styles.bottomUserRole}>{isPro ? 'Pro Member' : isStarter ? 'Starter Plan' : 'Free Plan'}</Text>
                                     )}
                                 </View>
                             </TouchableOpacity>
@@ -1371,6 +1471,34 @@ const styles = StyleSheet.create({
         color: COLORS.textSub,
         fontSize: 10,
         fontWeight: '700',
+    },
+    betaSidebarBadge: {
+        backgroundColor: 'rgba(177,250,99,0.12)',
+        borderColor: 'rgba(177,250,99,0.32)',
+        borderWidth: 1,
+        borderRadius: 5,
+        paddingHorizontal: 4.5,
+        paddingVertical: 1,
+    },
+    betaSidebarBadgeText: {
+        color: COLORS.neonLime,
+        fontSize: 8.5,
+        fontWeight: '800',
+        letterSpacing: 0.5,
+    },
+    betaSubBadge: {
+        backgroundColor: 'rgba(177,250,99,0.1)',
+        borderColor: 'rgba(177,250,99,0.24)',
+        borderWidth: 1,
+        borderRadius: 4,
+        paddingHorizontal: 3.5,
+        paddingVertical: 0.5,
+    },
+    betaSubBadgeText: {
+        color: COLORS.neonLime,
+        fontSize: 7.5,
+        fontWeight: '800',
+        letterSpacing: 0.4,
     },
     freeToolsTree: {
         marginLeft: 21,

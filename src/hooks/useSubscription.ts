@@ -261,7 +261,7 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
         const expectedValue =
           targetPlan === 'starter'
             ? cycle === 'annual'
-              ? 79
+              ? 59
               : 9
             : cycle === 'annual'
             ? 149

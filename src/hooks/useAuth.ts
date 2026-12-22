@@ -22,6 +22,7 @@ export interface AuthContextValue {
     user: User | null;
     loading: boolean;
     isEmailVerified: boolean;
+    isPasswordRecovery: boolean;
     signUp: (
         email: string,
         password: string,
@@ -36,6 +37,8 @@ export interface AuthContextValue {
     resendConfirmation: (email: string) => Promise<{ error: any }>;
     signOut: () => Promise<void>;
     resetPassword: (email: string) => Promise<{ error: any }>;
+    updatePassword: (newPassword: string) => Promise<{ error: any }>;
+    cancelPasswordRecovery: () => void;
     signInWithGoogle: () => Promise<{ error: any }>;
     refreshSession: () => Promise<Session | null>;
     completeSession: (targetSession: Session | null) => void;
@@ -60,6 +63,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const [session, setSession] = useState<Session | null>(null);
     const [user, setUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
+    const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(() => {
+        if (typeof window === 'undefined') return false;
+        try {
+            const searchType = new URLSearchParams(window.location.search).get('type');
+            if (searchType === 'recovery') return true;
+            const hash = window.location.hash.startsWith('#')
+                ? window.location.hash.slice(1)
+                : window.location.hash;
+            return new URLSearchParams(hash).get('type') === 'recovery';
+        } catch {
+            return false;
+        }
+    });
     const sessionRef = useRef<Session | null>(null);
     const handoffRef = useRef(createSignupHandoffController<Session>());
     const ensuredUserIdsRef = useRef<Set<string>>(new Set());
@@ -186,10 +202,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 ensuredUserIdsRef.current.clear();
                 inflightEnsureIdsRef.current.clear();
                 sessionRef.current = null;
+                setIsPasswordRecovery(false);
                 setSession(null);
                 setUser(null);
                 setLoading(false);
             } else if (newSession) {
+                if (event === 'PASSWORD_RECOVERY') {
+                    setIsPasswordRecovery(true);
+                }
                 const origin: AuthSessionOrigin =
                     event === 'SIGNED_IN'
                         ? 'auth_state_signed_in'
@@ -369,27 +389,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const signOut = useCallback(async () => {
         try {
-            // Revoke session and remove shared cross-subdomain cookies first
-            await supabase.auth.signOut();
+            // Revoke session globally and remove shared cross-subdomain cookies
+            await supabase.auth.signOut({ scope: 'global' });
         } catch (err) {
             console.warn('Error during sign out:', err);
         } finally {
             if (typeof window !== 'undefined') {
                 clearAllSharedAuthCookies();
             }
+            // Only clear auth/handoff keys — NEVER wipe user workshop data on sign-out
             if (typeof window !== 'undefined' && window.localStorage) {
                 try {
-                    const preservedConversionKeys: Array<[string, string]> = [];
+                    const keysToRemove: string[] = [];
                     for (let i = 0; i < localStorage.length; i += 1) {
                         const key = localStorage.key(i);
-                        if (key && key.startsWith('0machine_conv_')) {
-                            const val = localStorage.getItem(key);
-                            if (val !== null) preservedConversionKeys.push([key, val]);
+                        if (!key) continue;
+                        if (
+                            key.startsWith('sb-') ||
+                            key.startsWith('supabase.') ||
+                            key.startsWith('0machine_intended_') ||
+                            key === '0machine_workspace_dest'
+                        ) {
+                            keysToRemove.push(key);
                         }
                     }
-                    localStorage.clear();
-                    preservedConversionKeys.forEach(([key, val]) => {
-                        localStorage.setItem(key, val);
+                    keysToRemove.forEach((key) => {
+                        localStorage.removeItem(key);
                     });
                 } catch (e) {}
             }
@@ -397,10 +422,48 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             ensuredUserIdsRef.current.clear();
             inflightEnsureIdsRef.current.clear();
             sessionRef.current = null;
+            setIsPasswordRecovery(false);
             setSession(null);
             setUser(null);
         }
     }, []);
+
+    const clearRecoveryUrlParams = useCallback(() => {
+        if (typeof window === 'undefined' || !window.history?.replaceState) return;
+        try {
+            const cleanUrl = new URL(window.location.href);
+            cleanUrl.searchParams.delete('type');
+            cleanUrl.searchParams.delete('code');
+            const hashStr = cleanUrl.hash.startsWith('#') ? cleanUrl.hash.slice(1) : cleanUrl.hash;
+            if (hashStr && hashStr.includes('type=recovery')) {
+                cleanUrl.hash = '';
+            }
+            window.history.replaceState(
+                {},
+                document.title,
+                `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`
+            );
+        } catch {
+            // Ignore history API errors
+        }
+    }, []);
+
+    const updatePassword = useCallback(
+        async (newPassword: string) => {
+            const { error } = await supabase.auth.updateUser({ password: newPassword });
+            if (!error) {
+                setIsPasswordRecovery(false);
+                clearRecoveryUrlParams();
+            }
+            return { error };
+        },
+        [clearRecoveryUrlParams]
+    );
+
+    const cancelPasswordRecovery = useCallback(() => {
+        setIsPasswordRecovery(false);
+        clearRecoveryUrlParams();
+    }, [clearRecoveryUrlParams]);
 
     const resetPassword = useCallback(async (email: string) => {
         const origin =
@@ -469,12 +532,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             user,
             loading,
             isEmailVerified,
+            isPasswordRecovery,
             signUp,
             signIn,
             verifySignupOtp,
             resendConfirmation,
             signOut,
             resetPassword,
+            updatePassword,
+            cancelPasswordRecovery,
             signInWithGoogle,
             refreshSession,
             completeSession,
@@ -486,12 +552,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             user,
             loading,
             isEmailVerified,
+            isPasswordRecovery,
             signUp,
             signIn,
             verifySignupOtp,
             resendConfirmation,
             signOut,
             resetPassword,
+            updatePassword,
+            cancelPasswordRecovery,
             signInWithGoogle,
             refreshSession,
             completeSession,

@@ -157,6 +157,26 @@ export function resolveInitialAuthContext(): InitialAuthContext {
 }
 
 /**
+ * Peeks at any landing-page plan/cycle selection stored during signup handoff without clearing it.
+ */
+export function peekIntendedPlanSelection(): {
+  plan?: IntendedPlan;
+  cycle?: IntendedCycle;
+} {
+  if (typeof window === 'undefined') return {};
+  try {
+    const rawPlan = (sessionStorage.getItem(PLAN_STORAGE_KEY) || '').toLowerCase();
+    const rawCycle = (sessionStorage.getItem(CYCLE_STORAGE_KEY) || '').toLowerCase();
+    return {
+      plan: rawPlan === 'starter' || rawPlan === 'pro' ? rawPlan : undefined,
+      cycle: rawCycle === 'monthly' || rawCycle === 'annual' ? rawCycle : undefined,
+    };
+  } catch {
+    return {};
+  }
+}
+
+/**
  * Reads and clears any landing-page plan/cycle selection stored during signup handoff.
  */
 export function consumeIntendedPlanSelection(): {

@@ -13,6 +13,7 @@ import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { ResponsiveContainer } from '../components/ResponsiveContainer';
 import { useRequireVerification } from '../context/VerificationContext';
 import { trackEvent } from '../lib/analytics';
+import { escapeHtml } from '../lib/htmlEscape';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 
@@ -250,13 +251,13 @@ export default function InvoiceGeneratorScreen() {
 
             if (error && error.code !== '42P01') console.error('Supabase invoice error:', error.message);
 
-            // Sync to WorkshopContext
+            // Sync to WorkshopContext with accurate unpaid status (never hardcode 'Paid' on creation)
             if (addInvoice) {
                 addInvoice({
                     clientName: clientName.trim() || 'Client',
                     clientEmail: clientEmail.trim(),
                     amount: total,
-                    status: 'Paid',
+                    status: 'Pending',
                     date: new Date().toISOString().slice(0, 10),
                 });
             }
@@ -337,21 +338,21 @@ export default function InvoiceGeneratorScreen() {
 
         const itemsHtml = invoice.items.map((item: any) => `
             <tr>
-                <td style="padding: 12px; border-bottom: 1px solid #E2E8F0; text-align: left; font-size: 14px;">${item.description}</td>
-                <td style="padding: 12px; border-bottom: 1px solid #E2E8F0; text-align: center; font-size: 14px;">${item.quantity}</td>
-                <td style="padding: 12px; border-bottom: 1px solid #E2E8F0; text-align: right; font-size: 14px;">$${parseFloat(item.unitPrice).toFixed(2)}</td>
-                <td style="padding: 12px; border-bottom: 1px solid #E2E8F0; text-align: right; font-size: 14px; font-weight: 600;">$${(item.quantity * item.unitPrice).toFixed(2)}</td>
+                <td style="padding: 12px; border-bottom: 1px solid #E2E8F0; text-align: left; font-size: 14px;">${escapeHtml(item.description)}</td>
+                <td style="padding: 12px; border-bottom: 1px solid #E2E8F0; text-align: center; font-size: 14px;">${escapeHtml(item.quantity)}</td>
+                <td style="padding: 12px; border-bottom: 1px solid #E2E8F0; text-align: right; font-size: 14px;">$${parseFloat(item.unitPrice || 0).toFixed(2)}</td>
+                <td style="padding: 12px; border-bottom: 1px solid #E2E8F0; text-align: right; font-size: 14px; font-weight: 600;">$${((Number(item.quantity) || 0) * (Number(item.unitPrice) || 0)).toFixed(2)}</td>
             </tr>
         `).join('');
 
-        const sub = invoice.items.reduce((sum: number, item: any) => sum + (item.quantity * item.unitPrice), 0);
-        const tax = sub * (parseFloat(invoice.tax_rate) / 100);
+        const sub = invoice.items.reduce((sum: number, item: any) => sum + ((Number(item.quantity) || 0) * (Number(item.unitPrice) || 0)), 0);
+        const tax = sub * ((parseFloat(invoice.tax_rate) || 0) / 100);
         const grand = sub + tax;
 
         const htmlContent = `
             <html>
                 <head>
-                    <title>Invoice ${invoice.invoice_number}</title>
+                    <title>Invoice ${escapeHtml(invoice.invoice_number)}</title>
                     <style>
                         body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #1E293B; margin: 40px; background: #fff; line-height: 1.5; }
                         .invoice-box { max-width: 800px; margin: auto; padding: 20px; }
@@ -373,32 +374,32 @@ export default function InvoiceGeneratorScreen() {
                     <div class="invoice-box">
                         <div class="header">
                             <div>
-                                <div class="brand-title">${businessName || 'INVOICE'}</div>
+                                <div class="brand-title">${escapeHtml(businessName || 'INVOICE')}</div>
                                 <div style="font-size: 13px; color: #64748B; margin-top: 6px; white-space: pre-line;">
-                                    ${businessAddress}
+                                    ${escapeHtml(businessAddress)}
                                 </div>
                             </div>
                             <div class="meta-info">
                                 <div style="font-size: 24px; font-weight: 900; color: #94A3B8; letter-spacing: 1px; margin-bottom: 10px;">INVOICE</div>
-                                <div><strong>Invoice Number:</strong> ${invoice.invoice_number}</div>
-                                <div><strong>Issued On:</strong> ${new Date(invoice.created_at).toLocaleDateString()}</div>
-                                ${invoice.due_date ? `<div><strong>Due Date:</strong> ${new Date(invoice.due_date).toLocaleDateString()}</div>` : ''}
+                                <div><strong>Invoice Number:</strong> ${escapeHtml(invoice.invoice_number)}</div>
+                                <div><strong>Issued On:</strong> ${escapeHtml(new Date(invoice.created_at).toLocaleDateString())}</div>
+                                ${invoice.due_date ? `<div><strong>Due Date:</strong> ${escapeHtml(new Date(invoice.due_date).toLocaleDateString())}</div>` : ''}
                             </div>
                         </div>
 
                         <div class="details-row">
                             <div class="details-box">
                                 <div class="details-title">Billed To</div>
-                                <div><strong>${invoice.client_name}</strong></div>
-                                ${invoice.client_email ? `<div style="color: #475569; margin-top: 2px;">${invoice.client_email}</div>` : ''}
-                                ${invoice.client_address ? `<div style="color: #475569; margin-top: 4px; white-space: pre-line;">${invoice.client_address}</div>` : ''}
+                                <div><strong>${escapeHtml(invoice.client_name)}</strong></div>
+                                ${invoice.client_email ? `<div style="color: #475569; margin-top: 2px;">${escapeHtml(invoice.client_email)}</div>` : ''}
+                                ${invoice.client_address ? `<div style="color: #475569; margin-top: 4px; white-space: pre-line;">${escapeHtml(invoice.client_address)}</div>` : ''}
                             </div>
                             <div class="details-box" style="text-align: right;">
                                 <div class="details-title">Payment details</div>
-                                ${businessTaxId ? `<div><strong>Tax ID / Reg:</strong> ${businessTaxId}</div>` : ''}
-                                ${businessEmail ? `<div><strong>Contact Email:</strong> ${businessEmail}</div>` : ''}
-                                ${businessPhone ? `<div><strong>Phone:</strong> ${businessPhone}</div>` : ''}
-                                ${businessBankDetails ? `<div style="margin-top: 10px; font-size: 12px; color: #64748B; white-space: pre-line; text-align: right;">${businessBankDetails}</div>` : ''}
+                                ${businessTaxId ? `<div><strong>Tax ID / Reg:</strong> ${escapeHtml(businessTaxId)}</div>` : ''}
+                                ${businessEmail ? `<div><strong>Contact Email:</strong> ${escapeHtml(businessEmail)}</div>` : ''}
+                                ${businessPhone ? `<div><strong>Phone:</strong> ${escapeHtml(businessPhone)}</div>` : ''}
+                                ${businessBankDetails ? `<div style="margin-top: 10px; font-size: 12px; color: #64748B; white-space: pre-line; text-align: right;">${escapeHtml(businessBankDetails)}</div>` : ''}
                             </div>
                         </div>
 
@@ -423,7 +424,7 @@ export default function InvoiceGeneratorScreen() {
                             </div>
                             ${tax > 0 ? `
                             <div class="summary-row">
-                                <span>Tax (${invoice.tax_rate}%):</span>
+                                <span>Tax (${escapeHtml(invoice.tax_rate)}%):</span>
                                 <span>$${tax.toFixed(2)}</span>
                             </div>
                             ` : ''}

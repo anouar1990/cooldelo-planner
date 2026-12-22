@@ -165,23 +165,37 @@ Deno.serve(async (req: Request) => {
     // ─── 3. GET USER PLAN ──────────────────────────────────────────
     const { data: userSettings } = await supabaseAdmin
       .from('user_settings')
-      .select('plan, subscription_status')
+      .select('plan, subscription_status, current_period_end')
       .eq('user_id', userId)
       .single();
 
-    // Admin override
-    const userEmail = user.email?.toLowerCase() || '';
-    const isAdmin = userEmail.endsWith('@0machine.com') ||
-                    userEmail.endsWith('@cooldelo.com') ||
-                    userEmail === 'anouarkharbache@gmail.com' ||
-                    userEmail === 'cooldelodxf@gmail.com';
+    // Strict admin override: require app_metadata.is_admin or confirmed explicit admin email
+    const EXPLICIT_ADMIN_EMAILS = new Set([
+      'admin@0machine.com',
+      'admin@cooldelo.com',
+      'anouar@cooldelo.com',
+      'anouarkharbache@gmail.com',
+      'cooldelodxf@gmail.com',
+      'jocasisto@gmail.com',
+      'anwarreal120@gmail.com',
+      'anouar.kharbache@gmail.com',
+    ]);
+    const userEmail = user.email?.toLowerCase().trim() || '';
+    const isAdminClaim = user.app_metadata?.is_admin === true;
+    const isConfirmedAdminEmail =
+      Boolean(user.email_confirmed_at) && EXPLICIT_ADMIN_EMAILS.has(userEmail);
+    const isAdmin = isAdminClaim || isConfirmedAdminEmail;
 
     let plan = 'free';
     if (isAdmin) {
       plan = 'pro';
     } else if (userSettings) {
       const status = userSettings.subscription_status;
-      if (status === 'active' || status === 'trialing') {
+      const periodEndMs = userSettings.current_period_end
+        ? new Date(userSettings.current_period_end).getTime()
+        : null;
+      const isPeriodActive = periodEndMs === null || Number.isNaN(periodEndMs) || periodEndMs > Date.now();
+      if ((status === 'active' || status === 'trialing') && isPeriodActive) {
         plan = userSettings.plan || 'pro';
       }
     }

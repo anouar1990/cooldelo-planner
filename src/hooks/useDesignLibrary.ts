@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { supabase } from '../lib/supabase';
+import { sanitizePostgrestSearch } from '../lib/htmlEscape';
 
 export interface Design {
     id: string;
@@ -127,11 +128,14 @@ export const useDesignLibrary = create<DesignLibraryState>((set, get) => ({
 
             let query = supabase.from('designs').select(DESIGN_CATALOG_COLUMNS, { count: 'exact' });
 
-            // Apply filters
+            // Apply filters (sanitize search input to prevent PostgREST .or() filter injection)
             if (querySnapshot.searchQuery) {
-                query = query.or(
-                    `title.ilike.%${querySnapshot.searchQuery}%,tags.cs.{${querySnapshot.searchQuery}}`
-                );
+                const safeSearch = sanitizePostgrestSearch(querySnapshot.searchQuery);
+                if (safeSearch) {
+                    query = query.or(
+                        `title.ilike.%${safeSearch}%,tags.cs.{${safeSearch}}`
+                    );
+                }
             }
             if (querySnapshot.selectedCategory === '__free__') {
                 query = query.contains('tags', ['free']);

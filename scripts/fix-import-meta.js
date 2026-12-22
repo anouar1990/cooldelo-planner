@@ -109,6 +109,19 @@ for (const file of publicFiles) {
     }
 }
 
+// Copy layered logo parts used by AnimatedLogo
+const logoPartsSource = path.join(__dirname, '../public/logo-parts');
+const logoPartsDest = path.join(__dirname, '../web-build/logo-parts');
+if (fs.existsSync(logoPartsSource)) {
+    if (fs.cpSync) {
+        fs.cpSync(logoPartsSource, logoPartsDest, { recursive: true });
+    } else {
+        const { execSync } = require('child_process');
+        execSync(`cp -r "${logoPartsSource}" "${logoPartsDest}"`);
+    }
+    console.log('Successfully copied public/logo-parts to web-build/logo-parts');
+}
+
 // Replace %PUBLIC_URL% in web-build/index.html
 const indexHtmlPath = path.join(__dirname, '../web-build/index.html');
 if (fs.existsSync(indexHtmlPath)) {

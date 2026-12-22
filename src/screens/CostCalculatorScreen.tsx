@@ -3,7 +3,8 @@ import {
     View, Text, StyleSheet, SafeAreaView, ScrollView,
     TextInput, TouchableOpacity, Platform, ActivityIndicator, Alert
 } from 'react-native';
-import { Calculator, RotateCcw, Save, DollarSign, Zap, Wrench, Clock, UploadCloud, FileText, Check, Trash2 } from 'lucide-react-native';
+import { Calculator, RotateCcw, Save, DollarSign, Zap, Wrench, Clock, UploadCloud, FileText, Check, Trash2, Store, AlertTriangle } from 'lucide-react-native';
+import { calculateChannelProfit, type SalesChannel } from '../lib/betaEngines';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
 import { trackEvent } from '../lib/analytics';
@@ -72,6 +73,14 @@ export default function CostCalculatorScreen() {
     const [f, setF] = useState<Inputs>(DEFAULT);
     const [showOnboarding, setShowOnboarding] = useState(false);
     const [showResetModal, setShowResetModal] = useState(false);
+
+    // Sales Channel & True Net Profit (BETA)
+    const [salesChannel, setSalesChannel] = useState<SalesChannel>('local');
+    const [packagingCost, setPackagingCost] = useState('1.50');
+    const [shippingOrderCost, setShippingOrderCost] = useState('0');
+    const [scrapPct, setScrapPct] = useState('10');
+    const [etsyOffsiteAds, setEtsyOffsiteAds] = useState(false);
+    const [wholesaleDiscountPct, setWholesaleDiscountPct] = useState('40');
 
     useEffect(() => {
         if (typeof window !== 'undefined') {
@@ -304,6 +313,22 @@ export default function CostCalculatorScreen() {
 
     const { user } = useAuth();
 
+    const channelCalc = useMemo(
+        () =>
+            calculateChannelProfit({
+                productionCostPerUnit: calc.productionCostPerUnit,
+                qty: calc.qty,
+                targetMarginPct: n(f.profitMargin),
+                channel: salesChannel,
+                packagingPerUnit: n(packagingCost),
+                shippingPerOrder: n(shippingOrderCost),
+                scrapPct: n(scrapPct),
+                etsyOffsiteAds,
+                wholesaleDiscountPct: n(wholesaleDiscountPct),
+            }),
+        [calc.productionCostPerUnit, calc.qty, f.profitMargin, salesChannel, packagingCost, shippingOrderCost, scrapPct, etsyOffsiteAds, wholesaleDiscountPct]
+    );
+
     useEffect(() => {
         if (calc && calc.productionCostTotal > 0) {
             trackEvent('activated', { feature: 'cost_calculator' }, `activated_${user?.id || 'guest'}`);
@@ -506,6 +531,93 @@ export default function CostCalculatorScreen() {
                             </View>
                         </View>
 
+                        {/* Sales Channel & True Net Profit (BETA) */}
+                        <View style={styles.card}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                    <Store color={C.primary} size={17} />
+                                    <Text style={[styles.cardTitle, { marginBottom: 0 }]}>Sales Channel Net Profit</Text>
+                                </View>
+                                <View style={styles.betaBadge}>
+                                    <Text style={styles.betaBadgeText}>BETA</Text>
+                                </View>
+                            </View>
+
+                            <View style={styles.channelRow}>
+                                {([
+                                    { id: 'local', label: 'Local' },
+                                    { id: 'etsy', label: 'Etsy' },
+                                    { id: 'shopify', label: 'Shopify' },
+                                    { id: 'wholesale', label: 'Wholesale' },
+                                ] as { id: SalesChannel; label: string }[]).map((ch) => {
+                                    const active = salesChannel === ch.id;
+                                    return (
+                                        <TouchableOpacity
+                                            key={ch.id}
+                                            style={[styles.channelPill, active && styles.channelPillActive]}
+                                            onPress={() => setSalesChannel(ch.id)}
+                                        >
+                                            <Text style={[styles.channelPillText, active && styles.channelPillTextActive]}>
+                                                {ch.label}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </View>
+
+                            <View style={[styles.row, { marginTop: 10 }]}>
+                                <InputField label="Packaging / unit" value={packagingCost} onChange={setPackagingCost} prefix="$" />
+                                <InputField label="Shipping / order" value={shippingOrderCost} onChange={setShippingOrderCost} prefix="$" />
+                                <InputField label="Scrap buffer %" value={scrapPct} onChange={setScrapPct} placeholder="10" />
+                            </View>
+
+                            {salesChannel === 'etsy' && (
+                                <TouchableOpacity
+                                    style={styles.adsToggleRow}
+                                    onPress={() => setEtsyOffsiteAds((v) => !v)}
+                                    activeOpacity={0.8}
+                                >
+                                    <View style={[styles.adsCheck, etsyOffsiteAds && styles.adsCheckOn]}>
+                                        {etsyOffsiteAds && <Check size={11} color="#09090B" strokeWidth={3} />}
+                                    </View>
+                                    <Text style={styles.adsToggleText}>Include Etsy Offsite Ads fee (+12%)</Text>
+                                </TouchableOpacity>
+                            )}
+
+                            {salesChannel === 'wholesale' && (
+                                <View style={{ marginTop: 4 }}>
+                                    <InputField label="Wholesale discount % (50+ pcs)" value={wholesaleDiscountPct} onChange={setWholesaleDiscountPct} placeholder="40" />
+                                </View>
+                            )}
+
+                            <View style={styles.divider} />
+
+                            <View style={styles.channelMetrics}>
+                                <ProfitStat
+                                    label={`Platform Fees (${channelCalc.platformFeePct}%)`}
+                                    value={fmt(channelCalc.platformFeePerUnit)}
+                                    color={C.amber}
+                                />
+                                <ProfitStat label="Break-Even" value={fmt(channelCalc.breakEvenUnitPrice)} color={C.sub} />
+                                <ProfitStat label="Channel Retail" value={fmt(channelCalc.recommendedUnitPrice)} color={C.primary} />
+                                <ProfitStat label="True Net / unit" value={fmt(channelCalc.netProfitPerUnit)} color={C.green} />
+                            </View>
+
+                            <View style={styles.wholesaleBox}>
+                                <Text style={styles.wholesaleLabel}>
+                                    Wholesale Price ({wholesaleDiscountPct}% off): <Text style={{ color: C.text, fontWeight: '800' }}>{fmt(channelCalc.wholesaleUnitPrice)}/unit</Text>
+                                </Text>
+                                {channelCalc.wholesaleBelowBreakEven && (
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 }}>
+                                        <AlertTriangle size={12} color={C.amber} />
+                                        <Text style={{ color: '#FDE68A', fontSize: 11 }}>
+                                            Below adjusted unit cost ({fmt(channelCalc.adjustedUnitCost)}) — reduce discount.
+                                        </Text>
+                                    </View>
+                                )}
+                            </View>
+                        </View>
+
                         {/* Actions */}
                         <View style={styles.actionsRow}>
                             <TouchableOpacity style={styles.resetBtn} onPress={() => setShowResetModal(true)}>
@@ -598,6 +710,20 @@ const styles = StyleSheet.create({
     inputGroup: { flex: 1, minWidth: 140, marginBottom: 12 },
     label: { fontSize: 12, fontWeight: '600', color: C.text, marginBottom: 6 },
     inputWrap: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: C.border, borderRadius: 8, backgroundColor: C.surface, overflow: 'hidden' },
+    betaBadge: { backgroundColor: 'rgba(177,250,99,0.12)', borderColor: 'rgba(177,250,99,0.34)', borderWidth: 1, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+    betaBadgeText: { color: '#B1FA63', fontSize: 9.5, fontWeight: '800', letterSpacing: 0.6 },
+    channelRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    channelPill: { flex: 1, minWidth: 68, paddingVertical: 7, paddingHorizontal: 8, borderRadius: 8, borderWidth: 1, borderColor: C.border, backgroundColor: C.bg, alignItems: 'center' },
+    channelPillActive: { backgroundColor: 'rgba(254,119,51,0.14)', borderColor: 'rgba(254,119,51,0.45)' },
+    channelPillText: { fontSize: 12, fontWeight: '600', color: C.sub },
+    channelPillTextActive: { color: C.text },
+    adsToggleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4, marginBottom: 4 },
+    adsCheck: { width: 16, height: 16, borderRadius: 4, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+    adsCheckOn: { backgroundColor: C.primary, borderColor: C.primary },
+    adsToggleText: { fontSize: 12, color: C.sub },
+    channelMetrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    wholesaleBox: { marginTop: 10, padding: 10, borderRadius: 8, backgroundColor: C.bg, borderWidth: 1, borderColor: C.border },
+    wholesaleLabel: { fontSize: 11.5, color: C.sub },
     inputPrefix: { paddingHorizontal: 10, fontSize: 14, color: C.sub, backgroundColor: C.surface2, alignSelf: 'stretch', textAlignVertical: 'center', lineHeight: 44 },
     input: { flex: 1, height: 44, paddingHorizontal: 12, color: C.text, fontSize: 14, ...(Platform.OS === 'web' ? { outlineStyle: 'none' } as any : {}) },
     inputPrefixed: { borderRadius: 0 },

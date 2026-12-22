@@ -1,15 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
     View, Text, TextInput, TouchableOpacity,
     StyleSheet, SafeAreaView, KeyboardAvoidingView,
-    Platform, ActivityIndicator, Alert, ScrollView, Image
+    Platform, ActivityIndicator, Alert, ScrollView, Animated, Easing
 } from 'react-native';
 import { useAuth } from '../hooks/useAuth';
 import { trackEvent } from '../lib/analytics';
 import { formatSafeAuthError, resolveInitialAuthContext } from '../lib/authHandoff';
-import { Mail, Lock, Eye, EyeOff, LogIn, UserPlus } from 'lucide-react-native';
+import { Mail, Lock, Eye, EyeOff } from 'lucide-react-native';
 import { SocialAuthButtons } from '../components/SocialAuthButtons';
 import { SignupSuccessTransition } from '../components/SignupSuccessTransition';
+import { AuthSplashOverlay, AuthWaveHeader, usePrefersReducedMotion } from '../components/AuthMotionChrome';
 
 const C = {
     bg: '#09090B', surface: '#131316', surface2: '#18181D',
@@ -40,6 +41,50 @@ export default function AuthScreen() {
     const [otpCode, setOtpCode] = useState('');
     const [otpError, setOtpError] = useState('');
     const [resendCooldown, setResendCooldown] = useState(0);
+    const [isEmailFocused, setIsEmailFocused] = useState(false);
+    const [isPasswordFocused, setIsPasswordFocused] = useState(false);
+    const [isConfirmFocused, setIsConfirmFocused] = useState(false);
+    const reducedMotion = usePrefersReducedMotion();
+    const sheetY = useRef(new Animated.Value(18)).current;
+    const sheetOpacity = useRef(new Animated.Value(0.01)).current;
+    const confirmAnim = useRef(new Animated.Value(initialAuth.initialMode === 'signup' ? 1 : 0)).current;
+
+    useEffect(() => {
+        if (reducedMotion) {
+            sheetY.setValue(0);
+            sheetOpacity.setValue(1);
+            return;
+        }
+        Animated.parallel([
+            Animated.timing(sheetY, {
+                toValue: 0,
+                duration: 440,
+                delay: 620,
+                easing: Easing.bezier(0.22, 1, 0.36, 1),
+                useNativeDriver: Platform.OS !== 'web',
+            }),
+            Animated.timing(sheetOpacity, {
+                toValue: 1,
+                duration: 400,
+                delay: 620,
+                easing: Easing.out(Easing.cubic),
+                useNativeDriver: Platform.OS !== 'web',
+            }),
+        ]).start();
+    }, [reducedMotion]);
+
+    useEffect(() => {
+        if (reducedMotion) {
+            confirmAnim.setValue(mode === 'signup' ? 1 : 0);
+            return;
+        }
+        Animated.timing(confirmAnim, {
+            toValue: mode === 'signup' ? 1 : 0,
+            duration: 300,
+            easing: Easing.bezier(0.22, 1, 0.36, 1),
+            useNativeDriver: Platform.OS !== 'web',
+        }).start();
+    }, [mode, reducedMotion]);
 
     useEffect(() => {
         if (resendCooldown <= 0) return;
@@ -140,16 +185,16 @@ export default function AuthScreen() {
                 <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}>
                     <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
                         <View style={{ width: '100%', maxWidth: 440, alignSelf: 'center', backgroundColor: C.surface, borderRadius: 20, borderWidth: 1, borderColor: C.border, padding: 24 }}>
-                            <Text style={{ fontSize: 22, fontWeight: '800', color: C.text, marginBottom: 8 }}>Confirm your email</Text>
-                            <Text style={{ fontSize: 13, color: C.sub, lineHeight: 20, marginBottom: 16 }}>
-                                Check your inbox at <Text style={{ color: C.text, fontWeight: '700' }}>{email.trim()}</Text> and click the confirmation link or enter the verification code below.
+                            <Text style={{ fontSize: 22, fontWeight: '600', color: C.text, marginBottom: 8 }}>Confirm your email</Text>
+                            <Text style={{ fontSize: 14, color: C.sub, lineHeight: 20, marginBottom: 16 }}>
+                                Check your inbox at <Text style={{ color: C.text, fontWeight: '600' }}>{email.trim()}</Text> and click the confirmation link or enter the verification code below.
                             </Text>
                             {successMessage ? (
                                 <View style={styles.successBanner}>
                                     <Text style={styles.successBannerText}>{successMessage}</Text>
                                 </View>
                             ) : null}
-                            <Text style={styles.label}>VERIFICATION CODE</Text>
+                            <Text style={styles.label}>Verification code</Text>
                             <View style={[styles.inputRow, otpError ? styles.inputError : null]}>
                                 <TextInput
                                     nativeID="otp-code"
@@ -219,206 +264,298 @@ export default function AuthScreen() {
                     keyboardShouldPersistTaps="handled"
                     showsVerticalScrollIndicator={false}
                 >
-                    <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center' }}>
-                        {/* Brand */}
-                        <View style={styles.hero}>
-                            <Image 
-                                source={{ uri: '/logo.png' }} 
-                                style={{ width: 200, height: 50, alignSelf: 'center', marginBottom: 8 }} 
-                                resizeMode="contain" 
-                            />
-                            <Text style={styles.tagline}>Laser & CNC project hub</Text>
-                        </View>
+                    <Animated.View
+                        style={[
+                            styles.authCard,
+                            {
+                                opacity: sheetOpacity,
+                                transform: [{ translateY: sheetY }],
+                            },
+                        ]}
+                    >
+                        {/* Curved Obsidian + Laser Orange morphing wave header */}
+                        <AuthWaveHeader
+                            mode={mode}
+                            onBackToSignIn={() => {
+                                setMode('signin');
+                                clearErrors();
+                            }}
+                        />
 
-                        {/* Social Auth */}
-                        <SocialAuthButtons onError={(msg) => setPasswordError(msg)} />
+                        <View style={styles.cardBody}>
+                            {successMessage ? (
+                                <View style={styles.successBanner}>
+                                    <Text style={styles.successBannerText}>{successMessage}</Text>
+                                </View>
+                            ) : null}
 
-                        {successMessage ? (
-                            <View style={styles.successBanner}>
-                                <Text style={styles.successBannerText}>{successMessage}</Text>
-                            </View>
-                        ) : null}
-
-                        {/* Tab switcher */}
-                        <View style={styles.tabRow}>
-                            <TouchableOpacity
-                                style={[styles.tabBtn, mode === 'signin' && styles.tabBtnActive]}
-                                onPress={() => { setMode('signin'); clearErrors(); }}
-                                accessibilityRole="tab"
-                                accessibilityState={{ selected: mode === 'signin' }}
-                            >
-                                <LogIn color={mode === 'signin' ? C.ctaInk : C.sub} size={16} />
-                                <Text style={[styles.tabText, mode === 'signin' && styles.tabTextActive]}>Sign In</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                                style={[styles.tabBtn, mode === 'signup' && styles.tabBtnActive]}
-                                onPress={() => { setMode('signup'); clearErrors(); }}
-                                accessibilityRole="tab"
-                                accessibilityState={{ selected: mode === 'signup' }}
-                            >
-                                <UserPlus color={mode === 'signup' ? C.ctaInk : C.sub} size={16} />
-                                <Text style={[styles.tabText, mode === 'signup' && styles.tabTextActive]}>Create Account</Text>
-                            </TouchableOpacity>
-                        </View>
-
-                        {/* Form */}
-                        <View style={styles.form}>
-                            {/* Email */}
-                            <Text style={styles.label}>EMAIL</Text>
-                            <View style={[styles.inputRow, emailError ? styles.inputError : null]}>
-                                <Mail color={C.sub} size={18} style={styles.inputIcon} />
-                                <TextInput
-                                    nativeID="auth-email"
-                                    accessibilityLabel="Email address"
-                                    autoComplete="email"
-                                    style={styles.input}
-                                    placeholder="you@example.com"
-                                    placeholderTextColor={C.dim}
-                                    autoCapitalize="none"
-                                    keyboardType="email-address"
-                                    value={email}
-                                    onChangeText={(t) => { setEmail(t); setEmailError(''); }}
-                                />
-                            </View>
-                            {emailError ? <Text style={styles.errorText}>{emailError}</Text> : null}
-
-                            {/* Password */}
-                            <Text style={[styles.label, { marginTop: 16 }]}>PASSWORD</Text>
-                            <View style={[styles.inputRow, passwordError ? styles.inputError : null]}>
-                                <Lock color={C.sub} size={18} style={styles.inputIcon} />
-                                <TextInput
-                                    nativeID="auth-password"
-                                    accessibilityLabel="Password"
-                                    autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                                    style={styles.input}
-                                    placeholder="Min. 6 characters"
-                                    placeholderTextColor={C.dim}
-                                    secureTextEntry={!showPassword}
-                                    value={password}
-                                    onChangeText={(t) => { setPassword(t); setPasswordError(''); }}
-                                    onSubmitEditing={mode === 'signin' ? handleSubmit : undefined}
-                                    returnKeyType={mode === 'signin' ? 'done' : 'next'}
-                                />
-                                <TouchableOpacity
-                                    onPress={() => setShowPassword(!showPassword)}
-                                    style={styles.eyeBtn}
-                                    accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                            {/* Form */}
+                            <View style={styles.form}>
+                                {/* Email */}
+                                <View
+                                    style={[
+                                        styles.inputRow,
+                                        isEmailFocused && styles.inputRowFocused,
+                                        emailError ? styles.inputError : null,
+                                    ]}
                                 >
-                                    {showPassword ? <EyeOff color={C.sub} size={18} /> : <Eye color={C.sub} size={18} />}
+                                    <Mail
+                                        color={isEmailFocused ? '#C2410C' : '#71717A'}
+                                        size={18}
+                                        strokeWidth={1.75}
+                                        style={styles.inputIcon}
+                                    />
+                                    <TextInput
+                                        nativeID="auth-email"
+                                        accessibilityLabel="Email address"
+                                        autoComplete="email"
+                                        style={styles.input}
+                                        placeholder="Email"
+                                        placeholderTextColor="#71717A"
+                                        autoCapitalize="none"
+                                        keyboardType="email-address"
+                                        value={email}
+                                        onChangeText={(t) => { setEmail(t); setEmailError(''); }}
+                                        onFocus={() => setIsEmailFocused(true)}
+                                        onBlur={() => setIsEmailFocused(false)}
+                                    />
+                                </View>
+                                {emailError ? <Text style={styles.errorText}>{emailError}</Text> : null}
+
+                                {/* Password */}
+                                <View
+                                    style={[
+                                        styles.inputRow,
+                                        { marginTop: 12 },
+                                        isPasswordFocused && styles.inputRowFocused,
+                                        passwordError ? styles.inputError : null,
+                                    ]}
+                                >
+                                    <Lock
+                                        color={isPasswordFocused ? '#C2410C' : '#71717A'}
+                                        size={18}
+                                        strokeWidth={1.75}
+                                        style={styles.inputIcon}
+                                    />
+                                    <TextInput
+                                        nativeID="auth-password"
+                                        accessibilityLabel="Password"
+                                        autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                                        style={styles.input}
+                                        placeholder="Password"
+                                        placeholderTextColor="#71717A"
+                                        secureTextEntry={!showPassword}
+                                        value={password}
+                                        onChangeText={(t) => { setPassword(t); setPasswordError(''); }}
+                                        onFocus={() => setIsPasswordFocused(true)}
+                                        onBlur={() => setIsPasswordFocused(false)}
+                                        onSubmitEditing={mode === 'signin' ? handleSubmit : undefined}
+                                        returnKeyType={mode === 'signin' ? 'done' : 'next'}
+                                    />
+                                    <TouchableOpacity
+                                        onPress={() => setShowPassword(!showPassword)}
+                                        style={styles.eyeBtn}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                                    >
+                                        {showPassword ? (
+                                            <EyeOff color="#71717A" size={18} strokeWidth={1.75} />
+                                        ) : (
+                                            <Eye color="#71717A" size={18} strokeWidth={1.75} />
+                                        )}
+                                    </TouchableOpacity>
+                                </View>
+                                {passwordError ? <Text style={styles.errorText}>{passwordError}</Text> : null}
+
+                                {/* Confirm password (sign up only — smooth slide/fade reveal) */}
+                                {mode === 'signup' && (
+                                    <Animated.View
+                                        style={{
+                                            opacity: confirmAnim,
+                                            transform: [
+                                                {
+                                                    translateY: confirmAnim.interpolate({
+                                                        inputRange: [0, 1],
+                                                        outputRange: [-8, 0],
+                                                    }),
+                                                },
+                                            ],
+                                        }}
+                                    >
+                                        <View
+                                            style={[
+                                                styles.inputRow,
+                                                { marginTop: 12 },
+                                                isConfirmFocused && styles.inputRowFocused,
+                                                passwordError ? styles.inputError : null,
+                                            ]}
+                                        >
+                                            <Lock
+                                                color={isConfirmFocused ? '#C2410C' : '#71717A'}
+                                                size={18}
+                                                strokeWidth={1.75}
+                                                style={styles.inputIcon}
+                                            />
+                                            <TextInput
+                                                nativeID="auth-confirm-password"
+                                                accessibilityLabel="Confirm password"
+                                                autoComplete="new-password"
+                                                style={styles.input}
+                                                placeholder="Confirm password"
+                                                placeholderTextColor="#71717A"
+                                                secureTextEntry={!showPassword}
+                                                value={confirmPassword}
+                                                onChangeText={setConfirmPassword}
+                                                onFocus={() => setIsConfirmFocused(true)}
+                                                onBlur={() => setIsConfirmFocused(false)}
+                                                onSubmitEditing={handleSubmit}
+                                                returnKeyType="done"
+                                            />
+                                        </View>
+                                    </Animated.View>
+                                )}
+
+                                {/* Forgot password */}
+                                {mode === 'signin' && (
+                                    <TouchableOpacity
+                                        style={styles.forgotRightBtn}
+                                        onPress={handleForgotPassword}
+                                        accessibilityRole="button"
+                                    >
+                                        <Text style={styles.forgotText}>Forgot password?</Text>
+                                    </TouchableOpacity>
+                                )}
+
+                                {/* Submit */}
+                                <TouchableOpacity
+                                    style={[styles.submitBtn, loading && styles.submitBtnLoading]}
+                                    onPress={handleSubmit}
+                                    disabled={loading}
+                                    accessibilityRole="button"
+                                    activeOpacity={0.88}
+                                >
+                                    {loading ? (
+                                        <ActivityIndicator color="#FFFFFF" />
+                                    ) : (
+                                        <Text style={styles.submitText}>
+                                            {mode === 'signin' ? 'Log in' : 'Create account'}
+                                        </Text>
+                                    )}
                                 </TouchableOpacity>
                             </View>
-                            {passwordError ? <Text style={styles.errorText}>{passwordError}</Text> : null}
 
-                            {/* Confirm password (sign up only) */}
-                            {mode === 'signup' && (
-                                <>
-                                    <Text style={[styles.label, { marginTop: 16 }]}>CONFIRM PASSWORD</Text>
-                                    <View style={[styles.inputRow, passwordError ? styles.inputError : null]}>
-                                        <Lock color={C.sub} size={18} style={styles.inputIcon} />
-                                        <TextInput
-                                            nativeID="auth-confirm-password"
-                                            accessibilityLabel="Confirm password"
-                                            autoComplete="new-password"
-                                            style={styles.input}
-                                            placeholder="Repeat password"
-                                            placeholderTextColor={C.dim}
-                                            secureTextEntry={!showPassword}
-                                            value={confirmPassword}
-                                            onChangeText={setConfirmPassword}
-                                            onSubmitEditing={handleSubmit}
-                                            returnKeyType="done"
-                                        />
-                                    </View>
-                                </>
-                            )}
+                            {/* Real configured Social Auth only (light surface) */}
+                            <View style={{ marginTop: 16 }}>
+                                <SocialAuthButtons
+                                    onError={(msg) => setPasswordError(msg)}
+                                    dividerPosition="top"
+                                    dividerLabel="or continue with"
+                                    variant="light"
+                                />
+                            </View>
 
-                            {/* Submit */}
-                            <TouchableOpacity
-                                style={[styles.submitBtn, loading && styles.submitBtnLoading]}
-                                onPress={handleSubmit}
-                                disabled={loading}
-                                accessibilityRole="button"
-                            >
-                                {loading ? (
-                                    <ActivityIndicator color={C.ctaInk} />
-                                ) : (
-                                    <Text style={styles.submitText}>
-                                        {mode === 'signin' ? 'Sign In' : 'Create Account'}
+                            {/* Bottom morph switch link */}
+                            <View style={styles.modeSwitchRow}>
+                                <Text style={styles.modeSwitchMuted}>
+                                    {mode === 'signin' ? 'New here? ' : 'Already have an account? '}
+                                </Text>
+                                <TouchableOpacity
+                                    onPress={() => {
+                                        setMode(mode === 'signin' ? 'signup' : 'signin');
+                                        clearErrors();
+                                    }}
+                                    accessibilityRole="button"
+                                >
+                                    <Text style={styles.modeSwitchLink}>
+                                        {mode === 'signin' ? 'Sign up' : 'Log in'}
                                     </Text>
-                                )}
-                            </TouchableOpacity>
-
-                            {/* Forgot password */}
-                            {mode === 'signin' && (
-                                <TouchableOpacity style={styles.forgotBtn} onPress={handleForgotPassword}>
-                                    <Text style={styles.forgotText}>Forgot password?</Text>
                                 </TouchableOpacity>
-                            )}
-                        </View>
+                            </View>
 
-                        <Text style={styles.footer}>
-                            Your data is securely stored and encrypted via Supabase.
-                        </Text>
-                    </View>
+                            <Text style={styles.footer}>
+                                Secured by Supabase Authentication
+                            </Text>
+                        </View>
+                    </Animated.View>
                 </ScrollView>
             </KeyboardAvoidingView>
+
+            {/* Snappy ~0.9s Obsidian brand splash reveal */}
+            <AuthSplashOverlay />
         </SafeAreaView>
     );
 }
 
 const styles = StyleSheet.create({
     safe: { flex: 1, backgroundColor: C.bg },
-    flex: { flex: 1 },
-    scroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 40 },
-    hero: { alignItems: 'center', marginBottom: 36 },
-    heroIcon: { fontSize: 48, marginBottom: 8 },
-    brand: { fontSize: 32, fontWeight: '900', color: C.text, letterSpacing: 2 },
-    brandSub: { fontSize: 32, fontWeight: '900', color: C.primary, letterSpacing: 2, marginTop: -8 },
-    tagline: { fontSize: 14, color: C.sub, marginTop: 8 },
-    tabRow: {
-        flexDirection: 'row', backgroundColor: C.surface,
-        borderRadius: 14, padding: 4, marginBottom: 28,
-        borderWidth: 1, borderColor: C.border,
+    flex: { flex: 1, backgroundColor: '#FFFFFF' },
+    scroll: { flexGrow: 1, backgroundColor: '#FFFFFF', paddingHorizontal: 0, paddingVertical: 0 },
+    authCard: {
+        width: '100%',
+        maxWidth: 460,
+        alignSelf: 'center',
+        backgroundColor: '#FFFFFF',
+        overflow: 'hidden',
+        flexGrow: 1,
     },
-    tabBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10, borderRadius: 11 },
-    tabBtnActive: { backgroundColor: C.primary },
-    tabText: { fontSize: 13, fontWeight: '700', color: C.sub },
-    tabTextActive: { color: C.ctaInk },
-    form: { gap: 4 },
-    label: { fontSize: 10, fontWeight: '700', color: C.dim, letterSpacing: 1.2, marginBottom: 8 },
+    cardBody: {
+        flexGrow: 1,
+        backgroundColor: '#FFFFFF',
+        paddingHorizontal: 24,
+        paddingTop: 12,
+        paddingBottom: 32,
+    },
+    form: { gap: 0 },
+    label: { fontSize: 12, fontWeight: '500', color: '#52525B', letterSpacing: 0, marginBottom: 8 },
     inputRow: {
         flexDirection: 'row', alignItems: 'center',
-        backgroundColor: C.surface, borderRadius: 14,
-        borderWidth: 1, borderColor: C.border, paddingHorizontal: 14, height: 52,
+        backgroundColor: '#F8F9FB', borderRadius: 12,
+        borderWidth: 1, borderColor: '#E4E4E7', paddingHorizontal: 16, height: 48,
     },
-    inputError: { borderColor: C.error },
-    inputIcon: { marginRight: 10 },
-    input: { flex: 1, color: C.text, fontSize: 15 },
+    inputRowFocused: {
+        backgroundColor: '#FFFFFF',
+        borderColor: C.primary,
+        borderWidth: 1.5,
+    },
+    inputError: { borderColor: '#EF4444', backgroundColor: '#FEF2F2' },
+    inputIcon: { marginRight: 12 },
+    input: { flex: 1, color: '#18181B', fontSize: 15, fontWeight: '400' },
     eyeBtn: { padding: 4 },
-    errorText: { fontSize: 12, color: C.error, marginTop: 6, marginLeft: 4 },
+    errorText: { fontSize: 12, color: '#DC2626', marginTop: 8, marginLeft: 4 },
     successBanner: {
-        backgroundColor: 'rgba(16, 185, 129, 0.15)',
+        backgroundColor: 'rgba(16, 185, 129, 0.12)',
         borderWidth: 1,
         borderColor: 'rgba(16, 185, 129, 0.3)',
         borderRadius: 12,
-        padding: 14,
-        marginBottom: 20,
+        padding: 16,
+        marginBottom: 16,
     },
     successBannerText: {
-        color: '#10B981',
-        fontSize: 13,
-        fontWeight: '600',
-        lineHeight: 18,
+        color: '#047857',
+        fontSize: 14,
+        fontWeight: '500',
+        lineHeight: 20,
     },
     submitBtn: {
-        backgroundColor: C.primary, borderRadius: 14, height: 54,
-        justifyContent: 'center', alignItems: 'center', marginTop: 24,
-        shadowColor: C.primary, shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.4, shadowRadius: 12, elevation: 8,
+        backgroundColor: '#09090B',
+        borderRadius: 12,
+        height: 48,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginTop: 20,
     },
-    submitBtnLoading: { opacity: 0.7 },
-    submitText: { fontSize: 16, fontWeight: '800', color: C.ctaInk },
+    submitBtnLoading: { opacity: 0.72 },
+    submitText: { fontSize: 15, fontWeight: '600', color: '#FFFFFF' },
     forgotBtn: { alignItems: 'center', marginTop: 16 },
-    forgotText: { color: C.sub, fontSize: 13, fontWeight: '600' },
-    footer: { textAlign: 'center', color: C.dim, fontSize: 11, marginTop: 32, lineHeight: 18 },
+    forgotRightBtn: { alignSelf: 'flex-end', marginTop: 12 },
+    forgotText: { color: '#C2410C', fontSize: 14, fontWeight: '500' },
+    modeSwitchRow: {
+        flexDirection: 'row',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginTop: 24,
+    },
+    modeSwitchMuted: { color: '#71717A', fontSize: 14, fontWeight: '400' },
+    modeSwitchLink: { color: '#C2410C', fontSize: 14, fontWeight: '600' },
+    footer: { textAlign: 'center', color: '#71717A', fontSize: 12, marginTop: 16, lineHeight: 16 },
 });

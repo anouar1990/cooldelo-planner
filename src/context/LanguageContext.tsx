@@ -45,7 +45,7 @@ export const DICTIONARY: Translations = {
   plan_pro: { en: '0machine Pro', fr: '0machine Pro', es: '0machine Pro' },
   price_free: { en: '$0', fr: '0 €', es: '0 $' },
   price_starter_mo: { en: '$9/mo', fr: '9 €/mois', es: '9 $/mes' },
-  price_starter_yr: { en: '$79/yr', fr: '79 €/an', es: '79 $/año' },
+  price_starter_yr: { en: '$59/yr', fr: '59 $/an', es: '59 $/año' },
   price_pro_mo: { en: '$19/mo', fr: '19 €/mois', es: '19 $/mes' },
   price_pro_yr: { en: '$149/yr', fr: '149 €/an', es: '149 $/año' },
 

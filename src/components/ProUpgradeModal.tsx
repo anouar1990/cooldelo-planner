@@ -36,53 +36,53 @@ function getPaywallContext(featureName?: string, defaultAction?: string, default
 
   if (f.includes('nest')) {
     return {
-      badge: '0MACHINE AUTONOMOUS NESTING',
-      headline: 'Stop Throwing 30% of Your Material in the Trash',
-      subheadline: 'Autonomous True-Shape algorithms pack irregular CAD parts tightly across full sheets & off-cuts. Save up to $84 on every single sheet.',
-      impactPill: 'Recovers ~$120–$350/mo in scrap plywood & acrylic',
-      roiTitle: 'HOW 0MACHINE NESTING PAYS FOR ITSELF',
-      roiWithout: 'Manual layout: 3–4 sheets scrap waste/mo (-$120)',
-      roiWith: '0machine Nest: 0% waste + 1-click LightBurn/DXF export',
-      ctaText: 'Unlock 0machine Nesting Now — Risk Free',
+      badge: '0MACHINE SHEET NESTING',
+      headline: 'Pack More Parts onto Every Sheet',
+      subheadline: 'True-Shape nesting arranges irregular SVG and DXF parts across sheets and off-cuts with LightBurn-ready export.',
+      impactPill: 'Unlimited parts on Workshop Pro · 25 parts on Starter',
+      roiTitle: 'HOW 0MACHINE NESTING HELPS',
+      roiWithout: 'Manual part arrangement takes longer on every multi-part batch',
+      roiWith: '0Machine Nest: Automated packing + SVG/DXF export',
+      ctaText: 'Unlock 0Machine Nesting',
     };
   }
 
   if (f.includes('ai') || f.includes('studio') || f.includes('vector') || f.includes('prompt')) {
     return {
-      badge: 'LASERAI CAD VECTOR STUDIO',
-      headline: 'Turn Any Text Prompt into Cut-Ready Vectors in 5s',
-      subheadline: 'Zero CAD or Illustrator skills needed. Generate clean hairline cut vectors and engrave fills ready for LightBurn, Ruida & xTool.',
-      impactPill: 'Cut CAD prep time from 3 hours to 30 seconds',
-      roiTitle: 'HOW LASERAI STUDIO PAYS FOR ITSELF',
-      roiWithout: 'Paying designers $30–$50 per vector or hours in Inkscape',
-      roiWith: 'Instant text-to-CAD vectors + full commercial rights',
-      ctaText: 'Unlock LaserAI Studio Now — Risk Free',
+      badge: 'LASERAI VECTOR STUDIO',
+      headline: 'Turn Prompts & Photos into Cut-Ready Vectors',
+      subheadline: 'Generate clean SVG and DXF artwork ready for LightBurn, Ruida & xTool. AI generations use separate pay-as-you-go Credit Packs.',
+      impactPill: 'AI Credit Packs sold separately ($10+) · Credits never expire',
+      roiTitle: 'HOW LASERAI STUDIO WORKS',
+      roiWithout: 'Subscriptions do not include monthly AI credit allowances',
+      roiWith: 'Buy AI Credit Packs only when you generate new designs',
+      ctaText: 'Upgrade Workshop Plan',
     };
   }
 
   if (f.includes('design') || f.includes('vault') || f.includes('library') || f.includes('pack')) {
     return {
-      badge: '5,000+ COMMERCIAL VECTOR PACKS',
-      headline: 'Instant Catalog of 5,000+ Tested Laser Designs',
-      subheadline: 'Living hinge boxes, layered mandalas, home decor, signage & holiday gifts. Ready to cut and sell immediately with zero drawing work.',
-      impactPill: 'Sell high-margin physical products on Etsy & WhatsApp',
-      roiTitle: 'HOW THE DESIGN VAULT PAYS FOR ITSELF',
-      roiWithout: 'Buying single design packs for $15–$30 on Etsy',
-      roiWith: 'Unlimited instant access to 5,000+ commercial DXF/SVGs',
-      ctaText: 'Unlock 5,000+ Laser Designs Now — Risk Free',
+      badge: 'COMMERCIAL DESIGN VAULT',
+      headline: 'Curated Library of Laser-Ready DXF & SVG Files',
+      subheadline: 'Living hinge boxes, layered mandalas, home decor, signage & seasonal gifts with commercial rights to sell physical products.',
+      impactPill: 'Full commercial resale license for physical products',
+      roiTitle: 'DESIGN VAULT ACCESS',
+      roiWithout: 'Free Plan includes 3 sample design packs',
+      roiWith: 'Starter & Pro unlock the curated Commercial Design Vault',
+      ctaText: 'Unlock Design Vault Access',
     };
   }
 
   if (f.includes('quote') || f.includes('invoice') || f.includes('whatsapp')) {
     return {
       badge: '1-CLICK WHATSAPP DISPATCH',
-      headline: 'Close 3x More Client Jobs Before Competitors Reply',
-      subheadline: 'Generate itemized PDF quotes and payment invoices with real kerf math and dispatch them straight to WhatsApp in under 30 seconds.',
-      impactPill: 'Fast WhatsApp estimates win 68% more fabrication jobs',
-      roiTitle: 'HOW WHATSAPP ESTIMATES PAY FOR ITSELF',
-      roiWithout: 'Slow manual quoting: lost clients to faster workshops',
-      roiWith: 'Professional instant PDF quotes dispatched via WhatsApp',
-      ctaText: 'Unlock WhatsApp Quotes Now — Risk Free',
+      headline: 'Send Itemized PDF Quotes & Invoices Faster',
+      subheadline: 'Create itemized PDF quotes and invoices and share them with clients directly over WhatsApp from your workshop.',
+      impactPill: 'Included with Workshop Pro',
+      roiTitle: 'PRO QUOTING & INVOICING',
+      roiWithout: 'Manual spreadsheets and formatting slow down client quotes',
+      roiWith: 'Workshop Pro: PDF quotes, invoices & WhatsApp dispatch',
+      ctaText: 'Unlock WhatsApp Quotes',
     };
   }
 
@@ -90,12 +90,12 @@ function getPaywallContext(featureName?: string, defaultAction?: string, default
   return {
     badge: '0MACHINE WORKSHOP PRO OS',
     headline: 'Run Your Entire Laser Fabrication Business in One Place',
-    subheadline: 'The complete shop system: True-Shape nesting, LaserAI vector generator, 5,000+ commercial DXFs, job costing & WhatsApp invoicing.',
-    impactPill: 'Just $0.49/day — Pays for itself on 1 single customer order',
-    roiTitle: 'HOW 0MACHINE PRO PAYS FOR ITSELF',
-    roiWithout: 'Juggling 5 tools, scrap waste & losing billable hours',
-    roiWith: '10x ROI: Save $120+ material & win 3x more jobs',
-    ctaText: 'Unlock All Pro Features Now — Risk Free',
+    subheadline: 'True-Shape nesting, Commercial Design Vault, cost calculator, orders & WhatsApp invoicing. AI Credit Packs are sold separately.',
+    impactPill: '$12.42/mo billed annually ($149/yr) · Cancel anytime',
+    roiTitle: 'TRANSPARENT SUBSCRIPTION MODEL',
+    roiWithout: 'AI Vector Studio generations use separate pay-as-you-go Credit Packs',
+    roiWith: 'Starter & Pro unlock workshop tools, Vault & nesting features',
+    ctaText: 'Upgrade to Workshop Pro',
   };
 }
 
@@ -123,7 +123,7 @@ export function ProUpgradeModal({
   visible,
   onClose,
   featureName = 'Premium Feature',
-  actionTitle = 'Unlock Full 0machine Workshop',
+  actionTitle = 'Unlock Full 0Machine Workshop',
   description = 'Upgrade to Pro to access advanced nesting, laser presets, DXF design downloads, and PDF invoice generation.',
 }: ProUpgradeModalProps) {
   const { width } = useWindowDimensions();
@@ -212,7 +212,7 @@ export function ProUpgradeModal({
               </View>
               <View style={styles.roiFooter}>
                 <Text style={styles.roiFooterText}>
-                  <Text style={{ color: '#B1FA63', fontWeight: '900' }}>$0.49/day</Text> pays for itself on your first single order!
+                  <Text style={{ color: '#B1FA63', fontWeight: '900' }}>$0.41/day</Text> billed annually ($149/yr) · Cancel anytime in Settings
                 </Text>
               </View>
             </View>
@@ -258,7 +258,7 @@ export function ProUpgradeModal({
               >
                 <View style={styles.popularRibbon}>
                   <Sparkles color="#09090B" size={11} />
-                  <Text style={styles.popularRibbonText}>RECOMMENDED · 10X WORKSHOP ROI</Text>
+                  <Text style={styles.popularRibbonText}>RECOMMENDED</Text>
                 </View>
 
                 <View style={styles.planCardHeader}>
@@ -268,21 +268,21 @@ export function ProUpgradeModal({
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
                     <Text style={styles.priceNumber}>
-                      {cycle === 'annual' ? '$14.90' : '$19'}
+                      {cycle === 'annual' ? '$12.42' : '$19'}
                     </Text>
                     <Text style={styles.pricePeriod}>
-                      {cycle === 'annual' ? '/mo ($0.49/day · $149/yr)' : '/month'}
+                      {cycle === 'annual' ? '/mo ($0.41/day · $149/yr)' : '/month'}
                     </Text>
                   </View>
                 </View>
 
                 <View style={styles.benefitList}>
-                  <BenefitRow text="300 LaserAI CAD Generations / mo (Prompt-to-SVG)" bold />
-                  <BenefitRow text="Unlimited True-Shape Nesting (Save ~30% scrap)" bold />
-                  <BenefitRow text="Unlimited Commercial Vault (5,000+ Ready DXFs)" bold />
+                  <BenefitRow text="LaserAI Vector Studio Access (Credit Packs Separate)" bold />
+                  <BenefitRow text="Unlimited True-Shape Sheet Nesting" bold />
+                  <BenefitRow text="Commercial DXF & SVG Design Vault Access" bold />
                   <BenefitRow text="1-Click WhatsApp Direct PDF Quotes & Invoices" bold />
-                  <BenefitRow text="LightBurn, Ruida & xTool 1-Click CAD Export" bold />
-                  <BenefitRow text="Automatic Kerf Math & Pierce/Speed Optimization" bold />
+                  <BenefitRow text="LightBurn, Ruida & xTool Ready SVG/DXF Export" bold />
+                  <BenefitRow text="Laser Presets, Cost Calculator & Production Tracker" bold />
                 </View>
               </TouchableOpacity>
 
@@ -303,39 +303,30 @@ export function ProUpgradeModal({
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
                     <Text style={styles.priceNumberStarter}>
-                      {cycle === 'annual' ? '$7.90' : '$9'}
+                      {cycle === 'annual' ? '$4.92' : '$9'}
                     </Text>
                     <Text style={styles.pricePeriod}>
-                      {cycle === 'annual' ? '/mo ($79/yr)' : '/month'}
+                      {cycle === 'annual' ? '/mo ($59/yr)' : '/month'}
                     </Text>
                   </View>
                 </View>
 
                 <View style={styles.benefitList}>
-                  <BenefitRow text="50 LaserAI Generations / mo" />
-                  <BenefitRow text="50 Commercial Packs / mo" />
+                  <BenefitRow text="Pay-As-You-Go AI Credit Packs" />
+                  <BenefitRow text="Commercial DXF & SVG Design Vault Access" />
                   <BenefitRow text="True-Shape Nesting (25 parts)" />
-                  <BenefitRow text="Material Inventory & Laser Presets" />
-                  <BenefitRow text="PDF Quotes & WhatsApp Dispatch" />
+                  <BenefitRow text="PDF Quotes & Material Inventory" />
+                  <BenefitRow text="Laser Presets & Production Tracker" />
                 </View>
               </TouchableOpacity>
             </View>
 
-            {/* Social Proof & Verified Workshop Testimonial */}
+            {/* Commercial Terms & Guarantee Note */}
             <View style={styles.socialProofBox}>
-              <View style={styles.starsRow}>
-                <View style={{ flexDirection: 'row', gap: 2 }}>
-                  {[1, 2, 3, 4, 5].map((i) => (
-                    <Star key={i} color="#FBBF24" fill="#FBBF24" size={13} />
-                  ))}
-                </View>
-                <Text style={styles.starsRating}>4.9/5</Text>
-                <Text style={styles.starsSub}>from 420+ fabrication workshops</Text>
-              </View>
               <Text style={styles.testimonialQuote}>
-                "0machine paid for itself on my very first 50-piece sign batch. The nesting engine alone saved us over $200 in acrylic sheet scrap."
+                Commercial resale license included for physical laser-cut products. Instant Stripe activation. AI Vector Studio uses separate pay-as-you-go Credit Packs.
               </Text>
-              <Text style={styles.testimonialAuthor}>— Marc D., Apex Custom Laser Studio</Text>
+              <Text style={styles.testimonialAuthor}>14-day money-back guarantee · Cancel anytime in Settings</Text>
             </View>
 
             {/* Promo Note (Redeemed via Stripe Checkout) */}
