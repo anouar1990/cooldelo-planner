@@ -32,10 +32,10 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     window.nester = nester;
 
-    // Color Palette based on 0machine Primary (#FE7733) & Neon Lime (#B1FA63) Accents
+    // Disciplined CAD drafting palette anchored to 0Machine neutrals, #FE7733, and #B1FA63
     const colorPalette = [
-        '#FE7733', '#B1FA63', '#FF925C', '#38BDF8', 
-        '#10B981', '#F59E0B', '#EC4899', '#A855F7'
+        '#FE7733', '#B1FA63', '#D4D4D8', '#F59E0B',
+        '#60A5FA', '#FB923C', '#34D399', '#A1A1AA'
     ];
 
     // Presets library: Industrial parts for CNC/Laser/Plasma
@@ -51,7 +51,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 ]
             ],
             quantity: 2,
-            color: '#EC4899'
+            color: '#D4D4D8'
         },
         {
             name: 'Mount Flange (Hollow)',
@@ -84,7 +84,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 { x: 50, y: 110 }, { x: 0, y: 110 }
             ],
             quantity: 4,
-            color: '#FF925C'
+            color: '#FB923C'
         },
         {
             name: 'Hex Flange',
@@ -103,7 +103,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 { x: 120, y: 85 }, { x: 0, y: 85 }
             ],
             quantity: 4,
-            color: '#38BDF8'
+            color: '#60A5FA'
         },
         {
             name: 'Cam Arm',
@@ -112,7 +112,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 { x: 165, y: 35 }, { x: 135, y: 55 }, { x: 25, y: 45 }
             ],
             quantity: 4,
-            color: '#10B981'
+            color: '#34D399'
         }
     ];
 
@@ -389,18 +389,42 @@ document.addEventListener('DOMContentLoaded', () => {
         };
     }
 
-    // Auto fit sheet into canvas viewport
+    // Auto fit sheet into canvas viewport (leaving clearance for mm callouts)
     function fitToView() {
         const sw = nester.config.sheetWidth;
         const sh = nester.config.sheetHeight;
-        const padding = 50;
-        const availableW = canvas.width - padding * 2;
-        const availableH = canvas.height - padding * 2;
+        const padLeft = 72;
+        const padRight = 36;
+        const padTop = 44;
+        const padBottom = 48;
+        const availableW = canvas.width - (padLeft + padRight);
+        const availableH = canvas.height - (padTop + padBottom);
         if (availableW <= 0 || availableH <= 0) return;
         zoom = Math.min(availableW / sw, availableH / sh, 1.4);
-        panX = (canvas.width - sw * zoom) / 2;
-        panY = (canvas.height - sh * zoom) / 2;
+        panX = padLeft + (availableW - sw * zoom) / 2;
+        panY = padTop + (availableH - sh * zoom) / 2;
         draw();
+    }
+
+    function getPlacementDimensions(p) {
+        if (p && p.bounds) {
+            const bw = Number.isFinite(p.bounds.width) ? p.bounds.width : (p.bounds.maxX - p.bounds.minX);
+            const bh = Number.isFinite(p.bounds.height) ? p.bounds.height : (p.bounds.maxY - p.bounds.minY);
+            if (Number.isFinite(bw) && Number.isFinite(bh)) {
+                return { width: bw, height: bh };
+            }
+        }
+        if (p && Array.isArray(p.polygon) && p.polygon.length > 0) {
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            for (const pt of p.polygon) {
+                if (pt.x < minX) minX = pt.x;
+                if (pt.y < minY) minY = pt.y;
+                if (pt.x > maxX) maxX = pt.x;
+                if (pt.y > maxY) maxY = pt.y;
+            }
+            return { width: maxX - minX, height: maxY - minY };
+        }
+        return { width: 0, height: 0 };
     }
 
     function updateSheetPagination() {
@@ -444,8 +468,9 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             if (selectedPartName) selectedPartName.value = p.name || 'Design';
-            const w = Math.round(p.bounds ? p.bounds.width : 0);
-            const h = Math.round(p.bounds ? p.bounds.height : 0);
+            const dims = getPlacementDimensions(p);
+            const w = Math.round(dims.width);
+            const h = Math.round(dims.height);
             if (selectedPartDims) selectedPartDims.textContent = `${w} × ${h} mm`;
             if (selectedPartX) {
                 selectedPartX.value = Math.round(p.x);
@@ -523,7 +548,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const p = (sheet && sheet.placements && selectedSheetPlacementIndex >= 0) ? sheet.placements[selectedSheetPlacementIndex] : null;
         if (!p || !p.polygon || p.polygon.length < 3) return;
         if (p.locked) {
-            if (statusText) statusText.textContent = '🔒 Part is locked on sheet — unlock to rotate.';
+            if (statusText) statusText.textContent = 'Part is locked on sheet — unlock to rotate.';
             return;
         }
 
@@ -738,8 +763,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (collisionBadge && collisionText) {
             if (hasCollision) {
                 collisionBadge.style.display = 'flex';
-                collisionText.textContent = outOfBounds && overlaps ? '⚠️ Overlap & Outside Sheet Margin' :
-                                            outOfBounds ? '⚠️ Part Outside Sheet Margin' : '⚠️ Parts Colliding / Overlapping';
+                collisionText.textContent = outOfBounds && overlaps ? 'Overlap & outside sheet margin' :
+                                            outOfBounds ? 'Part outside sheet margin' : 'Parts colliding / overlapping';
             } else {
                 collisionBadge.style.display = 'none';
             }
@@ -943,6 +968,12 @@ document.addEventListener('DOMContentLoaded', () => {
             nester.config.sheetHeight = pSh;
             if (sheetHeightInput) sheetHeightInput.value = pSh;
         }
+        // Keep preset button highlight in sync with effective sheet dimensions
+        document.querySelectorAll('.preset-size-btn').forEach(btn => {
+            const bw = parseInt(btn.getAttribute('data-w'), 10);
+            const bh = parseInt(btn.getAttribute('data-h'), 10);
+            btn.classList.toggle('active', bw === nester.config.sheetWidth && bh === nester.config.sheetHeight);
+        });
         if (!isNaN(pSp) && pSp >= 0) {
             nester.config.spacing = pSp;
             if (spacingSlider) spacingSlider.value = pSp;
@@ -1028,7 +1059,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const hitPart = sheet.placements[hitIdx];
                 isDraggingPart = !(hitPart && hitPart.locked);
                 if (hitPart && hitPart.locked && statusText) {
-                    statusText.textContent = '🔒 Part position is locked on sheet';
+                    statusText.textContent = 'Part position is locked on sheet';
                 }
                 dragStartSheetPt = { x: sheetPt.x, y: sheetPt.y };
                 hasCollision = false;
@@ -1332,7 +1363,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Canvas Drawing Function — Clean Industrial Workspace with Part Highlights & Handles
+    // Canvas Drawing Function — Dark CAD Laser Bed with Crisp Vector Geometry
     function draw() {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.save();
@@ -1344,18 +1375,18 @@ document.addEventListener('DOMContentLoaded', () => {
         const sw = nester.config.sheetWidth;
         const sh = nester.config.sheetHeight;
 
-        // Draw Sheet Drop Shadow & Background (Crisp Industrial White Sheet)
+        // Draw Material Sheet Surface (Anodized Dark Slate Sheet on #0C0C0E Bed)
         ctx.save();
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.14)';
-        ctx.shadowBlur = 24;
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+        ctx.shadowBlur = 18;
         ctx.shadowOffsetX = 0;
         ctx.shadowOffsetY = 6;
-        ctx.fillStyle = '#FFFFFF';
+        ctx.fillStyle = '#16161A';
         ctx.fillRect(0, 0, sw, sh);
         ctx.restore();
 
-        // Draw Sheet Grid (50mm steps)
-        ctx.strokeStyle = 'rgba(0, 0, 0, 0.04)';
+        // Draw Sheet Grid (50mm hairline steps)
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
         ctx.lineWidth = 1;
         for (let x = 0; x <= sw; x += 50) {
             ctx.beginPath();
@@ -1370,24 +1401,29 @@ document.addEventListener('DOMContentLoaded', () => {
             ctx.stroke();
         }
 
-        // Draw Margin boundary (Dashed Orange Line)
+        // Draw Margin boundary (Hairline Dashed Orange)
         const m = nester.config.margin;
-        ctx.strokeStyle = 'rgba(254, 119, 51, 0.4)';
-        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = 'rgba(254, 119, 51, 0.35)';
+        ctx.lineWidth = 1;
         ctx.setLineDash([5, 5]);
         ctx.strokeRect(m, m, sw - 2 * m, sh - 2 * m);
         ctx.setLineDash([]);
 
-        // Draw Outer Sheet Boundary with 0machine Industrial Accent
-        ctx.strokeStyle = '#FE7733';
-        ctx.lineWidth = 2.5;
+        // Draw Outer Sheet Boundary
+        ctx.strokeStyle = 'rgba(254, 119, 51, 0.85)';
+        ctx.lineWidth = 1.75;
         ctx.strokeRect(0, 0, sw, sh);
 
-        // Draw Dimensions Label (Dark Slate for crisp contrast on white)
-        ctx.fillStyle = '#1F2937';
-        ctx.font = '600 13px Inter, sans-serif';
-        ctx.fillText(`${sw} mm`, sw / 2 - 25, -12);
-        ctx.fillText(`${sh} mm`, -55, sh / 2);
+        // Draw Sheet Dimension Callouts
+        ctx.fillStyle = '#A1A1AA';
+        ctx.font = '500 12px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${sw} mm`, sw / 2, -10);
+        ctx.save();
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${sh} mm`, -10, sh / 2);
+        ctx.restore();
 
         // Draw Placed Parts if available
         if (nester.bestResult && nester.bestResult.sheets.length > 0) {
@@ -1398,10 +1434,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 ctx.save();
                 const isSelected = (idx === selectedSheetPlacementIndex);
 
-                // Normal Part Fill
-                ctx.fillStyle = isSelected && hasCollision ? 'rgba(239, 68, 68, 0.35)' :
-                                isSelected ? 'rgba(0, 210, 255, 0.3)' : p.color;
-                ctx.globalAlpha = isSelected ? 0.9 : 0.22;
+                // Part Fill
+                ctx.fillStyle = isSelected && hasCollision ? 'rgba(239, 68, 68, 0.28)' :
+                                isSelected ? 'rgba(254, 119, 51, 0.22)' : p.color;
+                ctx.globalAlpha = isSelected ? 1 : 0.16;
 
                 ctx.beginPath();
                 // Outer polygon
@@ -1424,10 +1460,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 ctx.fill('evenodd');
 
                 // Part Stroke
-                ctx.globalAlpha = 0.95;
+                ctx.globalAlpha = isSelected ? 1 : 0.9;
                 ctx.strokeStyle = isSelected && hasCollision ? '#EF4444' :
-                                  isSelected ? '#00D2FF' : p.color;
-                ctx.lineWidth = isSelected ? 2.5 : 1.8;
+                                  isSelected ? '#FE7733' : p.color;
+                ctx.lineWidth = isSelected ? 2 : 1.5;
                 ctx.beginPath();
                 ctx.moveTo(p.polygon[0].x, p.polygon[0].y);
                 for (let i = 1; i < p.polygon.length; i++) {
@@ -1436,11 +1472,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 ctx.closePath();
                 ctx.stroke();
 
-                // Draw hole outlines with dashed accent line
+                // Draw hole outlines with subtle dashed neutral line
                 if (p.polygon.holes && p.polygon.holes.length > 0) {
                     ctx.save();
-                    ctx.strokeStyle = '#FE7733';
-                    ctx.lineWidth = 1.2;
+                    ctx.strokeStyle = 'rgba(250, 250, 250, 0.45)';
+                    ctx.lineWidth = 1;
                     ctx.setLineDash([3, 3]);
                     p.polygon.holes.forEach(hole => {
                         ctx.beginPath();
@@ -1454,29 +1490,53 @@ document.addEventListener('DOMContentLoaded', () => {
                     ctx.restore();
                 }
 
-                // Part label & index (Dark text for high contrast on white sheet)
-                ctx.fillStyle = '#0F172A';
-                ctx.font = 'bold 11px Inter, sans-serif';
-                const lockIcon = p.locked ? ' 🔒' : '';
-                const labelText = p.isInsideHole ? `#${idx + 1} ★${lockIcon}` : `#${idx + 1}${lockIcon}`;
-                ctx.fillText(labelText, p.x + 8, p.y + 14);
+                // Part label & index
+                ctx.fillStyle = '#FAFAFA';
+                ctx.font = '500 11px "JetBrains Mono", monospace';
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'alphabetic';
+                const lockTag = p.locked ? ' · L' : '';
+                const labelText = p.isInsideHole ? `#${idx + 1} · IN${lockTag}` : `#${idx + 1}${lockTag}`;
+                ctx.fillText(labelText, p.x + 8, p.y + 16);
 
-                // If SELECTED: Draw Professional Bounding Contour, Sizing Corners & Rotation Handle
-                if (isSelected && p.bounds) {
+                ctx.restore();
+            });
+
+            // Highlight Common-Line Shared Laser Cuts (Crisp Lime, zero glow)
+            if (nester.config.commonLine !== false && sheet.sharedSegments && sheet.sharedSegments.length > 0) {
+                ctx.save();
+                ctx.strokeStyle = '#B1FA63';
+                ctx.lineWidth = 2.5;
+                ctx.lineCap = 'round';
+                sheet.sharedSegments.forEach(seg => {
+                    ctx.beginPath();
+                    ctx.moveTo(seg.p1.x, seg.p1.y);
+                    ctx.lineTo(seg.p2.x, seg.p2.y);
+                    ctx.stroke();
+                });
+                ctx.restore();
+            }
+
+            // Draw Selected Part CAD Overlay ON TOP of all parts & labels
+            if (selectedSheetPlacementIndex >= 0 && selectedSheetPlacementIndex < sheet.placements.length) {
+                const sp = sheet.placements[selectedSheetPlacementIndex];
+                if (sp && sp.bounds) {
                     ctx.save();
-                    const b = p.bounds;
+                    const b = sp.bounds;
+                    const dims = getPlacementDimensions(sp);
+                    const selColor = hasCollision ? '#EF4444' : '#FE7733';
 
                     // Bounding Box Rectangle
-                    ctx.strokeStyle = hasCollision ? '#EF4444' : '#00D2FF';
-                    ctx.lineWidth = 1.5;
+                    ctx.strokeStyle = selColor;
+                    ctx.lineWidth = 1.25;
                     ctx.setLineDash([4, 4]);
-                    ctx.strokeRect(b.minX, b.minY, b.width, b.height);
+                    ctx.strokeRect(b.minX, b.minY, dims.width, dims.height);
                     ctx.setLineDash([]);
 
                     // 4 Corner Square Handles
-                    ctx.fillStyle = '#FFFFFF';
-                    ctx.strokeStyle = hasCollision ? '#EF4444' : '#00D2FF';
-                    ctx.lineWidth = 2;
+                    ctx.fillStyle = '#111113';
+                    ctx.strokeStyle = selColor;
+                    ctx.lineWidth = 1.75;
                     const handleSize = 6;
                     [
                         { x: b.minX, y: b.minY },
@@ -1494,43 +1554,33 @@ document.addEventListener('DOMContentLoaded', () => {
                     ctx.beginPath();
                     ctx.moveTo(topCenterX, b.minY);
                     ctx.lineTo(topCenterX, rotHandleY);
-                    ctx.strokeStyle = hasCollision ? '#EF4444' : '#00D2FF';
-                    ctx.lineWidth = 1.5;
+                    ctx.strokeStyle = selColor;
+                    ctx.lineWidth = 1.25;
                     ctx.stroke();
 
                     ctx.beginPath();
-                    ctx.arc(topCenterX, rotHandleY, 5, 0, Math.PI * 2);
-                    ctx.fillStyle = '#FFFFFF';
+                    ctx.arc(topCenterX, rotHandleY, 4.5, 0, Math.PI * 2);
+                    ctx.fillStyle = '#111113';
                     ctx.fill();
                     ctx.stroke();
 
-                    // Dimension Tag on Bounding Box
-                    ctx.fillStyle = '#0F172A';
-                    ctx.font = '600 10px monospace';
+                    // Dimension Pill Tag centered cleanly inside bottom of selected part
+                    const dimText = `${Math.round(dims.width)} × ${Math.round(dims.height)} mm`;
+                    ctx.font = '500 10px "JetBrains Mono", monospace';
                     ctx.textAlign = 'center';
-                    ctx.fillText(`${Math.round(b.width)} mm`, topCenterX, b.maxY + 14);
+                    ctx.textBaseline = 'middle';
+                    const tw = ctx.measureText(dimText).width + 10;
+                    const tagY = dims.height >= 44 ? b.maxY - 12 : b.maxY + 12;
+                    ctx.fillStyle = '#111113';
+                    ctx.strokeStyle = 'rgba(254, 119, 51, 0.45)';
+                    ctx.lineWidth = 1;
+                    ctx.fillRect(topCenterX - tw / 2, tagY - 7.5, tw, 15);
+                    ctx.strokeRect(topCenterX - tw / 2, tagY - 7.5, tw, 15);
+                    ctx.fillStyle = '#FAFAFA';
+                    ctx.fillText(dimText, topCenterX, tagY);
 
                     ctx.restore();
                 }
-
-                ctx.restore();
-            });
-
-            // Highlight Common-Line Laser Twin Cuts with glowing cyan stroke
-            if (nester.config.commonLine !== false && sheet.sharedSegments && sheet.sharedSegments.length > 0) {
-                ctx.save();
-                ctx.strokeStyle = '#38BDF8';
-                ctx.lineWidth = 3.5;
-                ctx.shadowColor = 'rgba(56, 189, 248, 0.9)';
-                ctx.shadowBlur = 10;
-                ctx.lineCap = 'round';
-                sheet.sharedSegments.forEach(seg => {
-                    ctx.beginPath();
-                    ctx.moveTo(seg.p1.x, seg.p1.y);
-                    ctx.lineTo(seg.p2.x, seg.p2.y);
-                    ctx.stroke();
-                });
-                ctx.restore();
             }
         }
 
@@ -1798,12 +1848,12 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     dropzone.addEventListener('dragleave', () => {
-        dropzone.style.borderColor = 'rgba(254, 119, 51, 0.3)';
+        dropzone.style.borderColor = '';
     });
 
     dropzone.addEventListener('drop', (e) => {
         e.preventDefault();
-        dropzone.style.borderColor = 'rgba(254, 119, 51, 0.3)';
+        dropzone.style.borderColor = '';
         if (e.dataTransfer.files.length > 0) {
             handleFileUpload(e.dataTransfer.files[0]);
         }
@@ -2245,12 +2295,12 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     tracerDropzone.addEventListener('dragleave', () => {
-        tracerDropzone.style.borderColor = 'rgba(255, 255, 255, 0.15)';
+        tracerDropzone.style.borderColor = '';
     });
 
     tracerDropzone.addEventListener('drop', (e) => {
         e.preventDefault();
-        tracerDropzone.style.borderColor = 'rgba(255, 255, 255, 0.15)';
+        tracerDropzone.style.borderColor = '';
         if (e.dataTransfer.files && e.dataTransfer.files[0]) {
             handleTracerImage(e.dataTransfer.files[0]);
         }
@@ -2876,12 +2926,8 @@ document.addEventListener('DOMContentLoaded', () => {
         card.addEventListener('click', () => {
             document.querySelectorAll('.recharge-pack-card').forEach(c => {
                 c.classList.remove('active');
-                c.style.borderColor = 'rgba(255, 255, 255, 0.12)';
-                c.style.background = 'rgba(255, 255, 255, 0.04)';
             });
             card.classList.add('active');
-            card.style.borderColor = '#B1FA63';
-            card.style.background = 'rgba(177, 250, 99, 0.08)';
             selectedRechargePack = card.getAttribute('data-pack') || 'pack_300';
         });
     });
