@@ -302,11 +302,7 @@ export default function DashboardScreen({ navigation }: any) {
             );
             return;
         }
-        if (Platform.OS === 'web' && typeof window !== 'undefined') {
-            window.open('/nest/index.html', '_blank');
-        } else {
-            navigateTab('Nesting Estimator');
-        }
+        navigateTab('Nesting Estimator');
     };
 
     const processDroppedFile = async (file: any) => {

@@ -2592,3 +2592,351 @@ select.input-field option {
         scroll-behavior: auto !important;
     }
 }
+
+/* ============================================================
+   Zero-Scroll Desktop Viewport Fit & Embedded Mode
+   ============================================================ */
+
+.inspector-mode-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.material-row {
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    gap: 6px;
+}
+
+.devis-price-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.print-quote-btn {
+    width: 100%;
+    height: 28px;
+    margin-top: 6px;
+    font-size: 11.5px;
+    padding: 0 10px;
+}
+
+.embed-fullscreen-btn {
+    display: none;
+}
+
+body.is-embedded .brand-link,
+body.is-embedded .brand-divider {
+    display: none;
+}
+
+body.is-embedded .brand-product-name {
+    color: var(--text-primary);
+    font-weight: 600;
+}
+
+body.is-embedded .brand-product-name::before {
+    content: '0Machine ';
+    color: var(--accent);
+}
+
+body.is-embedded .embed-fullscreen-btn {
+    display: inline-flex;
+}
+
+@media (min-width: 961px) {
+    html,
+    body {
+        height: 100dvh;
+        max-height: 100dvh;
+        overflow: hidden;
+    }
+
+    .app-container {
+        height: 100dvh;
+        max-height: 100dvh;
+        overflow: hidden;
+    }
+
+    .app-header {
+        height: 46px;
+        padding: 0 14px;
+        gap: 10px;
+    }
+
+    .glow-ai-btn,
+    .glow-btn,
+    .btn-export,
+    .btn-secondary.header-btn {
+        height: 30px;
+        padding: 0 10px;
+        font-size: 11.5px;
+    }
+
+    .status-pill {
+        height: 28px;
+        padding: 0 8px;
+        font-size: 11px;
+    }
+
+    .main-layout {
+        height: calc(100dvh - 46px);
+        max-height: calc(100dvh - 46px);
+        grid-template-columns: 264px minmax(0, 1fr) 288px;
+        gap: 8px;
+        padding: 8px;
+        overflow: hidden;
+    }
+
+    .panel-header {
+        min-height: 38px;
+        padding: 6px 12px;
+    }
+
+    .panel-body {
+        padding: 10px 12px;
+        gap: 8px;
+        min-height: 0;
+    }
+
+    #designsPanel .search-box {
+        height: 30px;
+    }
+
+    #designsPanel .compact-dropzone {
+        padding: 10px 8px;
+        gap: 2px;
+    }
+
+    #designsPanel .compact-dropzone svg {
+        width: 18px;
+        height: 18px;
+    }
+
+    #designsPanel .sample-btn {
+        height: 26px;
+        font-size: 10.5px;
+    }
+
+    #designsPanel .section-subheading {
+        padding-top: 8px;
+    }
+
+    #designsPanel .part-item {
+        flex-wrap: wrap;
+        row-gap: 6px;
+        padding: 8px;
+    }
+
+    #designsPanel .part-preview {
+        width: 32px;
+        height: 32px;
+    }
+
+    #designsPanel .part-info {
+        flex: 1 1 calc(100% - 48px);
+        min-width: 110px;
+    }
+
+    #designsPanel .part-meta {
+        white-space: nowrap;
+    }
+
+    #designsPanel .quantity-control {
+        margin-left: auto;
+    }
+
+    #designsPanel .parts-list-container {
+        flex: 1;
+        min-height: 0;
+        max-height: none;
+        overflow-y: auto;
+    }
+
+    .canvas-action-toolbar {
+        min-height: 38px;
+        padding: 4px 10px;
+        gap: 6px;
+    }
+
+    .tool-btn {
+        height: 28px;
+        padding: 0 8px;
+        font-size: 11.5px;
+    }
+
+    .tool-btn.icon-only {
+        width: 28px;
+    }
+
+    #inspectorPanel .inspector-mode-stack {
+        gap: 7px;
+    }
+
+    #inspectorPanel .control-group {
+        gap: 4px;
+    }
+
+    #inspectorPanel .control-label {
+        font-size: 11px;
+    }
+
+    #inspectorPanel .control-value {
+        font-size: 11px;
+    }
+
+    #inspectorPanel .dimension-input-wrapper {
+        gap: 2px;
+    }
+
+    #inspectorPanel .dimension-input-wrapper label {
+        font-size: 10px;
+    }
+
+    #inspectorPanel .preset-size-btn {
+        padding: 5px 4px;
+        font-size: 10.5px;
+    }
+
+    #inspectorPanel .input-field {
+        height: 28px;
+        padding: 0 8px;
+        font-size: 11.5px;
+    }
+
+    #inspectorPanel .advanced-summary {
+        padding: 6px 10px;
+        font-size: 11px;
+    }
+
+    #inspectorPanel .advanced-content {
+        padding: 8px 10px;
+        gap: 6px;
+    }
+
+    #inspectorPanel .efficiency-summary-card {
+        padding: 8px 10px;
+    }
+
+    #inspectorPanel .efficiency-row-main {
+        gap: 10px;
+    }
+
+    #inspectorPanel .yield-circle-box {
+        width: 58px;
+        height: 58px;
+    }
+
+    #inspectorPanel .yield-percentage {
+        font-size: 13px;
+        letter-spacing: -0.02em;
+    }
+
+    #inspectorPanel .yield-percentage span {
+        font-size: 9px;
+    }
+
+    #inspectorPanel .yield-label {
+        font-size: 8.5px;
+        margin-top: 2px;
+    }
+
+    #inspectorPanel .efficiency-stats {
+        gap: 3px;
+    }
+
+    #inspectorPanel .stat-line,
+    #inspectorPanel .stat-line strong {
+        font-size: 11px;
+    }
+
+    #inspectorPanel .devis-preview-box {
+        padding: 8px 10px;
+    }
+
+    #inspectorPanel .devis-preview-title {
+        font-size: 11px;
+    }
+
+    #inspectorPanel .devis-preview-val {
+        font-size: 19px;
+        margin-top: 0;
+    }
+
+    #inspectorPanel .devis-preview-sub {
+        font-size: 11px;
+        margin-top: 0;
+    }
+}
+
+@media (min-width: 961px) and (max-width: 1280px) {
+    .main-layout {
+        grid-template-columns: 236px minmax(0, 1fr) 268px;
+    }
+
+    #fitSheetBtn span,
+    #toolbarRotateBtn span,
+    #toolbarDeleteBtn span {
+        display: none;
+    }
+
+    #fitSheetBtn,
+    #toolbarRotateBtn,
+    #toolbarDeleteBtn {
+        padding: 0;
+        width: 28px;
+    }
+
+    .canvas-action-toolbar {
+        gap: 4px;
+        padding: 4px 8px;
+    }
+
+    .toolbar-divider {
+        margin: 0 2px;
+    }
+}
+
+@media (min-width: 961px) and (max-height: 760px) {
+    #inspectorPanel .inspector-mode-stack {
+        gap: 5px;
+    }
+
+    #inspectorPanel .panel-body {
+        padding: 8px 10px;
+    }
+
+    #inspectorPanel .preset-size-btn {
+        padding: 4px;
+    }
+
+    #inspectorPanel .input-field {
+        height: 26px;
+    }
+
+    #inspectorPanel .efficiency-summary-card {
+        padding: 6px 8px;
+    }
+
+    #inspectorPanel .devis-preview-box {
+        padding: 6px 8px;
+    }
+
+    #inspectorPanel .yield-circle-box {
+        width: 54px;
+        height: 54px;
+    }
+
+    #inspectorPanel .yield-percentage {
+        font-size: 12px;
+    }
+
+    #inspectorPanel .print-quote-btn {
+        height: 26px;
+        margin-top: 4px;
+    }
+}

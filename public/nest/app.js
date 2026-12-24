@@ -3,6 +3,24 @@
  */
 
 document.addEventListener('DOMContentLoaded', () => {
+    // Detect embedded mode inside app.0machine.com/Nesting Estimator
+    try {
+        const initParams = new URLSearchParams(window.location.search);
+        if (initParams.get('embed') === '1') {
+            document.body.classList.add('is-embedded');
+        }
+        const fullscreenBtn = document.getElementById('openFullscreenNestBtn');
+        if (fullscreenBtn) {
+            fullscreenBtn.addEventListener('click', () => {
+                const nextUrl = new URL(window.location.href);
+                nextUrl.searchParams.delete('embed');
+                window.open(nextUrl.pathname + nextUrl.search, '_blank');
+            });
+        }
+    } catch (e) {
+        // Ignore URL parsing issues
+    }
+
     // Canvas setup
     const canvas = document.getElementById('nestCanvas');
     const ctx = canvas.getContext('2d');
@@ -764,7 +782,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (hasCollision) {
                 collisionBadge.style.display = 'flex';
                 collisionText.textContent = outOfBounds && overlaps ? 'Overlap & outside sheet margin' :
-                                            outOfBounds ? 'Part outside sheet margin' : 'Parts colliding / overlapping';
+                    outOfBounds ? 'Part outside sheet margin' : 'Parts colliding / overlapping';
             } else {
                 collisionBadge.style.display = 'none';
             }
@@ -1436,7 +1454,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 // Part Fill
                 ctx.fillStyle = isSelected && hasCollision ? 'rgba(239, 68, 68, 0.28)' :
-                                isSelected ? 'rgba(254, 119, 51, 0.22)' : p.color;
+                    isSelected ? 'rgba(254, 119, 51, 0.22)' : p.color;
                 ctx.globalAlpha = isSelected ? 1 : 0.16;
 
                 ctx.beginPath();
@@ -1462,7 +1480,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 // Part Stroke
                 ctx.globalAlpha = isSelected ? 1 : 0.9;
                 ctx.strokeStyle = isSelected && hasCollision ? '#EF4444' :
-                                  isSelected ? '#FE7733' : p.color;
+                    isSelected ? '#FE7733' : p.color;
                 ctx.lineWidth = isSelected ? 2 : 1.5;
                 ctx.beginPath();
                 ctx.moveTo(p.polygon[0].x, p.polygon[0].y);
@@ -1499,38 +1517,17 @@ document.addEventListener('DOMContentLoaded', () => {
                 const labelText = p.isInsideHole ? `#${idx + 1} · IN${lockTag}` : `#${idx + 1}${lockTag}`;
                 ctx.fillText(labelText, p.x + 8, p.y + 16);
 
-                ctx.restore();
-            });
-
-            // Highlight Common-Line Shared Laser Cuts (Crisp Lime, zero glow)
-            if (nester.config.commonLine !== false && sheet.sharedSegments && sheet.sharedSegments.length > 0) {
-                ctx.save();
-                ctx.strokeStyle = '#B1FA63';
-                ctx.lineWidth = 2.5;
-                ctx.lineCap = 'round';
-                sheet.sharedSegments.forEach(seg => {
-                    ctx.beginPath();
-                    ctx.moveTo(seg.p1.x, seg.p1.y);
-                    ctx.lineTo(seg.p2.x, seg.p2.y);
-                    ctx.stroke();
-                });
-                ctx.restore();
-            }
-
-            // Draw Selected Part CAD Overlay ON TOP of all parts & labels
-            if (selectedSheetPlacementIndex >= 0 && selectedSheetPlacementIndex < sheet.placements.length) {
-                const sp = sheet.placements[selectedSheetPlacementIndex];
-                if (sp && sp.bounds) {
+                // If SELECTED: Draw CAD Bounding Contour, Sizing Corners & Rotation Handle
+                if (isSelected && p.bounds) {
                     ctx.save();
-                    const b = sp.bounds;
-                    const dims = getPlacementDimensions(sp);
+                    const b = p.bounds;
                     const selColor = hasCollision ? '#EF4444' : '#FE7733';
 
                     // Bounding Box Rectangle
                     ctx.strokeStyle = selColor;
                     ctx.lineWidth = 1.25;
                     ctx.setLineDash([4, 4]);
-                    ctx.strokeRect(b.minX, b.minY, dims.width, dims.height);
+                    ctx.strokeRect(b.minX, b.minY, b.width, b.height);
                     ctx.setLineDash([]);
 
                     // 4 Corner Square Handles
@@ -1564,23 +1561,38 @@ document.addEventListener('DOMContentLoaded', () => {
                     ctx.fill();
                     ctx.stroke();
 
-                    // Dimension Pill Tag centered cleanly inside bottom of selected part
+                    // Dimension Tag on Bounding Box (pill backing so label stays readable)
+                    const dims = getPlacementDimensions(p);
                     const dimText = `${Math.round(dims.width)} × ${Math.round(dims.height)} mm`;
                     ctx.font = '500 10px "JetBrains Mono", monospace';
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'middle';
-                    const tw = ctx.measureText(dimText).width + 10;
-                    const tagY = dims.height >= 44 ? b.maxY - 12 : b.maxY + 12;
-                    ctx.fillStyle = '#111113';
-                    ctx.strokeStyle = 'rgba(254, 119, 51, 0.45)';
-                    ctx.lineWidth = 1;
-                    ctx.fillRect(topCenterX - tw / 2, tagY - 7.5, tw, 15);
-                    ctx.strokeRect(topCenterX - tw / 2, tagY - 7.5, tw, 15);
+                    const tw = ctx.measureText(dimText).width + 8;
+                    const tagY = b.maxY + 12;
+                    ctx.fillStyle = 'rgba(17, 17, 19, 0.92)';
+                    ctx.fillRect(topCenterX - tw / 2, tagY - 7, tw, 14);
                     ctx.fillStyle = '#FAFAFA';
                     ctx.fillText(dimText, topCenterX, tagY);
 
                     ctx.restore();
                 }
+
+                ctx.restore();
+            });
+
+            // Highlight Common-Line Shared Laser Cuts (Crisp Lime, zero glow)
+            if (nester.config.commonLine !== false && sheet.sharedSegments && sheet.sharedSegments.length > 0) {
+                ctx.save();
+                ctx.strokeStyle = '#B1FA63';
+                ctx.lineWidth = 2.5;
+                ctx.lineCap = 'round';
+                sheet.sharedSegments.forEach(seg => {
+                    ctx.beginPath();
+                    ctx.moveTo(seg.p1.x, seg.p1.y);
+                    ctx.lineTo(seg.p2.x, seg.p2.y);
+                    ctx.stroke();
+                });
+                ctx.restore();
             }
         }
 
@@ -1921,8 +1933,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     const candidateParts = [];
                     result.parts.forEach((p) => {
                         const contours = (p.contours && p.contours.length > 0) ? p.contours :
-                                         (p.geometry && p.geometry.contours && p.geometry.contours.length > 0) ? p.geometry.contours :
-                                         p.polygon ? [p.polygon] : [];
+                            (p.geometry && p.geometry.contours && p.geometry.contours.length > 0) ? p.geometry.contours :
+                                p.polygon ? [p.polygon] : [];
                         if (contours.length === 0) return;
 
                         const allHoles = p.holes || (p.geometry && p.geometry.holes) || [];
@@ -2812,7 +2824,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     sbKey
                 };
             }
-        } catch (_) {}
+        } catch (_) { }
         return { userId: null, userEmail: null, accessToken: null, refreshToken: null, expiresAt: null, sbKey: null };
     }
 

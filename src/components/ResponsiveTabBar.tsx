@@ -421,7 +421,7 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
                                         {isBetaLabGroup && (
                                             <View style={styles.freeToolsRightMeta}>
                                                 <View style={styles.betaSidebarBadge}>
-                                                    <Text style={styles.betaSidebarBadgeText}>BETA</Text>
+                                                    <Text style={styles.betaSidebarBadgeText}>New</Text>
                                                 </View>
                                                 <TouchableOpacity
                                                     onPress={(e) => {
@@ -510,7 +510,7 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
                                                         isBetaActive && styles.freeToolItemActive,
                                                     ]}
                                                     {...({
-                                                        title: `${item.label} (BETA)`,
+                                                        title: `${item.label} (New)`,
                                                         dataSet: { sidebarItem: 'true', active: String(isBetaActive) },
                                                     } as any)}
                                                 >
@@ -534,9 +534,6 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
                                                     >
                                                         {item.label}
                                                     </Text>
-                                                    <View style={styles.betaSubBadge}>
-                                                        <Text style={styles.betaSubBadgeText}>BETA</Text>
-                                                    </View>
                                                 </TouchableOpacity>
                                             );
                                         })}

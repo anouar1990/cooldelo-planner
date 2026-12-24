@@ -136,3 +136,81 @@ test('encodeUrlPayload and decodeUrlPayload round-trip Unicode/Arabic/French saf
   assert.deepEqual(decoded, payload);
   assert.equal(decodeUrlPayload('%%%not-valid%%%'), null);
 });
+
+test('Batch SVG is pure vector (no white background rect), generates dark previewSvg, supports subtitle/fontStyle & counts duplicates', () => {
+  const res = generateBatchPersonalization({
+    names: ['Emma', 'emma', 'Liam'],
+    subtitle: 'June 14, 2026',
+    fontStyle: 'serif',
+    shape: 'keychain',
+    itemWidthMm: 75,
+    itemHeightMm: 28,
+    holeDiameterMm: 4,
+    bedWidthMm: 400,
+    bedHeightMm: 300,
+    spacingMm: 3,
+    mode: 'engrave',
+  });
+  assert.equal(res.duplicateCount, 1);
+  assert.ok(res.estimatedMinutes >= 1);
+  assert.ok(!res.sheets[0].svg.includes('fill="#FFFFFF"'), 'Exported LightBurn SVG must NOT contain white background rect');
+  assert.ok(res.sheets[0].svg.includes('June 14, 2026'), 'Exported SVG should include subtitle');
+  assert.ok(res.sheets[0].svg.includes('Georgia'), 'Serif font stack should be applied');
+  assert.ok(res.sheets[0].previewSvg.includes('fill="#16161A"'), 'previewSvg should use dark CAD sheet');
+});
+
+test('SVG Cleaner exports pure laser vectors, auto-closes open paths when requested, removes reversed 2-point path dupes & generates diff preview', () => {
+  const svgWithPathDupe = `<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="80mm" viewBox="0 0 100 80">
+    <path d="M 10 10 L 50 10" stroke="#EF4444" stroke-width="0.5"/>
+    <path d="M 50 10 L 10 10" stroke="#EF4444" stroke-width="0.5"/>
+    <path d="M 20 20 L 60 20 L 60 60 L 20 60" stroke="#EF4444" stroke-width="0.5"/>
+  </svg>`;
+  const res = cleanLaserSvg(svgWithPathDupe, { autoCloseOpenPaths: true });
+  assert.equal(res.stats.duplicatesRemoved, 1, 'Should remove reversed 2-point path duplicate');
+  assert.equal(res.stats.pathsClosed, 1, 'Should auto-close only the multi-segment open contour (not a single straight line)');
+  assert.equal(res.stats.openPathsDetected, 1, 'Single straight 2-point line path remains open');
+  assert.ok(!res.cleanedSvg.includes('fill="#FFFFFF"'), 'Cleaned SVG must NOT contain white background rect');
+  assert.ok(res.cleanedSvg.includes(' Z"'), 'Closed path should end with Z');
+  assert.ok(res.previewDiffSvg.includes('stroke-dasharray='), 'Diff preview should highlight removed geometry');
+});
+
+test('computeQuoteEstimate applies bulk discounts and minimum order floor accurately', async () => {
+  const { computeQuoteEstimate, buildProofShareUrl, decodeUrlPayload } = await import('../src/lib/betaEngines.ts');
+  const cfg = {
+    shop: 'Test Shop',
+    whatsapp: '+15551234567',
+    currency: '$',
+    machineRatePerMin: 1,
+    markupPct: 50,
+    minOrder: 20,
+    materials: [{ id: 'b3', name: 'Birch', thicknessMm: 3, pricePerSqm: 30, speedMmS: 20 }],
+  };
+  const single = computeQuoteEstimate(cfg, { widthMm: 100, heightMm: 100, cutLengthMm: 400, materialId: 'b3', qty: 1 });
+  assert.equal(single.minOrderApplied, true);
+  assert.equal(single.totalPrice, 20);
+  assert.equal(single.bulkDiscountPct, 0);
+
+  const bulk50 = computeQuoteEstimate(cfg, { widthMm: 100, heightMm: 100, cutLengthMm: 400, materialId: 'b3', qty: 50 });
+  assert.equal(bulk50.bulkDiscountPct, 20);
+  assert.ok(bulk50.estimatedProfit > 0);
+  assert.ok(bulk50.profitMarginPct > 0);
+
+  const proofUrl = buildProofShareUrl({
+    shop: 'My Shop',
+    client: 'Client',
+    title: 'Keychain Proof',
+    line1: 'Sarah',
+    material: 'birch',
+    shape: 'circle',
+    fontStyle: 'script',
+    showHole: true,
+    widthMm: 60,
+    heightMm: 60,
+    qty: 10,
+    price: '$45',
+  });
+  const encoded = new URL(proofUrl).searchParams.get('p');
+  const decoded = decodeUrlPayload(encoded);
+  assert.equal(decoded.fontStyle, 'script');
+  assert.equal(decoded.showHole, true);
+});

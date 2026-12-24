@@ -539,7 +539,7 @@ export default function CostCalculatorScreen() {
                                     <Text style={[styles.cardTitle, { marginBottom: 0 }]}>Sales Channel Net Profit</Text>
                                 </View>
                                 <View style={styles.betaBadge}>
-                                    <Text style={styles.betaBadgeText}>BETA</Text>
+                                    <Text style={styles.betaBadgeText}>New</Text>
                                 </View>
                             </View>
 
