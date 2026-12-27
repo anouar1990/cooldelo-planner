@@ -166,6 +166,7 @@ function AppShell() {
   const renderedAuthScreenRef = useRef<boolean>(false);
   const [checkoutState, setCheckoutState] = useState<CheckoutVerificationState>({ status: 'idle' });
   const [isNavReady, setIsNavReady] = useState(false);
+  const [activeRouteName, setActiveRouteName] = useState<string | undefined>(undefined);
 
   // Capture allowlisted ?dest= early (before auth gate) so destination survives login/OAuth
   useEffect(() => {
@@ -563,6 +564,7 @@ function AppShell() {
                     setIsNavReady(true);
                     routeNameRef.current = navigationRef.current?.getCurrentRoute()?.name;
                     const currentRouteName = routeNameRef.current;
+                    setActiveRouteName(currentRouteName);
                     if (currentRouteName) {
                       trackPageView(currentRouteName, '', {
                         isInitialMount: !renderedAuthScreenRef.current,
@@ -577,6 +579,7 @@ function AppShell() {
                       trackPageView(currentRouteName);
                     }
                     routeNameRef.current = currentRouteName;
+                    setActiveRouteName(currentRouteName);
                   }}
                   theme={{
                     dark: true,
@@ -597,7 +600,14 @@ function AppShell() {
                   }}
                 >
                   <MainAppContent />
-                  <LaserExpertBubble onOpenFullScreen={() => navigationRef.current?.navigate('Laser Expert')} />
+                  <LaserExpertBubble
+                    hidden={
+                      activeRouteName === 'Laser Expert' ||
+                      activeRouteName === 'Nesting Estimator' ||
+                      activeRouteName === 'LaserAI Studio'
+                    }
+                    onOpenFullScreen={() => navigationRef.current?.navigate('Laser Expert')}
+                  />
                 </NavigationContainer>
               </SafeAreaProvider>
             </SidebarProvider>

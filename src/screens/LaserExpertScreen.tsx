@@ -15,6 +15,7 @@ import { useLaserExpert, AIMessage, AIConversation } from '../hooks/useLaserExpe
 import { trackEvent } from '../lib/analytics';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { ResponsiveContainer } from '../components/ResponsiveContainer';
+import { CutMascot } from '../components/CutMascot';
 
 // ═══════════════════════════════════════════════════════════════════
 // SUGGESTED PROMPTS
@@ -213,8 +214,8 @@ function MessageBubble({
         >
             {/* Avatar */}
             {!isUser && (
-                <View style={[bubbleStyles.avatar, { backgroundColor: primaryColor + '20' }]}>
-                    <Bot color={primaryColor} size={16} />
+                <View style={bubbleStyles.avatar}>
+                    <CutMascot mood="normal" size={28} animated={false} />
                 </View>
             )}
 
@@ -362,14 +363,14 @@ function EmptyState({ colors, primaryColor, onPromptSelect }: {
             contentContainerStyle={emptyStyles.container}
             showsVerticalScrollIndicator={false}
         >
-            <View style={[emptyStyles.iconWrap, { backgroundColor: primaryColor + '15' }]}>
-                <Bot color={primaryColor} size={40} />
+            <View style={{ marginBottom: 18 }}>
+                <CutMascot mood="coffee" size={88} />
             </View>
             <Text style={[emptyStyles.title, { color: colors.text }]}>
-                0machine Laser Expert
+                Cut · 0Machine Laser Expert
             </Text>
             <Text style={[emptyStyles.subtitle, { color: colors.sub }]}>
-                Specialized AI assistant exclusively for Woodworking, Laser Cutting, CNC Fabrication, and 0machine Tools
+                Your workshop AI for cut speeds, kerf fixes, SVG/DXF prep, and job pricing.
             </Text>
 
             <View style={emptyStyles.capabilities}>
@@ -430,8 +431,8 @@ const emptyStyles = StyleSheet.create({
 function ThinkingIndicator({ colors, primaryColor }: { colors: any; primaryColor: string }) {
     return (
         <View style={[thinkStyles.container, { paddingHorizontal: 16 }]}>
-            <View style={[bubbleStyles.avatar, { backgroundColor: primaryColor + '20' }]}>
-                <Bot color={primaryColor} size={16} />
+            <View style={bubbleStyles.avatar}>
+                <CutMascot mood="thinking" size={28} />
             </View>
             <View style={[thinkStyles.bubble, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                 <View style={thinkStyles.dots}>
@@ -439,7 +440,7 @@ function ThinkingIndicator({ colors, primaryColor }: { colors: any; primaryColor
                         <View key={i} style={[thinkStyles.dot, { backgroundColor: primaryColor }]} />
                     ))}
                 </View>
-                <Text style={[thinkStyles.label, { color: colors.sub }]}>Laser Expert is thinking...</Text>
+                <Text style={[thinkStyles.label, { color: colors.sub }]}>Cut is thinking...</Text>
             </View>
         </View>
     );
@@ -590,12 +591,12 @@ export default function LaserExpertScreen() {
                         <Menu color={colors.sub} size={20} />
                     </TouchableOpacity>
                 )}
-                <View style={[chatStyles.headerIcon, { backgroundColor: primaryColor + '15' }]}>
-                    <Bot color={primaryColor} size={18} />
+                <View style={{ marginRight: 2 }}>
+                    <CutMascot mood={sending ? 'thinking' : 'normal'} size={34} />
                 </View>
                 <View style={{ flex: 1 }}>
-                    <Text style={[chatStyles.headerTitle, { color: colors.text }]}>Laser Expert</Text>
-                    <Text style={[chatStyles.headerSub, { color: colors.sub }]}>AI assistant for laser cutting & engraving</Text>
+                    <Text style={[chatStyles.headerTitle, { color: colors.text }]}>Cut · 0Machine Expert</Text>
+                    <Text style={[chatStyles.headerSub, { color: colors.sub }]}>Plan it. Cut it. Profit.</Text>
                 </View>
                 <TouchableOpacity
                     onPress={() => { newConversation(); }}

@@ -2103,6 +2103,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const studioPreviewCanvas = document.getElementById('studioPreviewCanvas');
     const studioLoadingOverlay = document.getElementById('studioLoadingOverlay');
     const studioLoadingText = document.getElementById('studioLoadingText');
+    const studioErrorOverlay = document.getElementById('studioErrorOverlay');
+    const studioErrorText = document.getElementById('studioErrorText');
+    const retryAiBtn = document.getElementById('retryAiBtn');
 
     const statDim = document.getElementById('statDim');
     const statPerimeter = document.getElementById('statPerimeter');
@@ -2334,10 +2337,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    const studioErrorOverlay = document.getElementById('studioErrorOverlay');
-    const studioErrorText = document.getElementById('studioErrorText');
-    const retryAiBtn = document.getElementById('retryAiBtn');
-
     function showStudioError(text) {
         if (studioErrorText) studioErrorText.textContent = text || "Unable to synthesize vector design.";
         if (studioErrorOverlay) studioErrorOverlay.style.display = 'flex';
@@ -2532,7 +2531,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const poly = part.polygon;
         const holes = part.holes || [];
-        const scoreLines = part.scoreLines || [];
+        const scoreLines = part.scoreLines || part.scores || [];
         const engravePolys = part.engravePolys || [];
         if (!poly || poly.length < 3) return;
 
@@ -2716,7 +2715,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 name: partName,
                 polygon: currentLaserPart.polygon,
                 holes: currentLaserPart.holes || [],
-                scoreLines: currentLaserPart.scoreLines || [],
+                scoreLines: currentLaserPart.scoreLines || currentLaserPart.scores || [],
                 quantity: 2,
                 color: color
             });

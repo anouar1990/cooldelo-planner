@@ -16,7 +16,7 @@ import { DesktopRecommendedView } from '../components/DesktopRecommendedView';
 import { trackEvent } from '../lib/analytics';
 
 const DEFAULT_NEST_URL = '/nest?sw=600&sh=400&sp=2&pw=80&ph=80&qty=24';
-const EMBEDDED_NEST_URL = `${DEFAULT_NEST_URL}&embed=1`;
+const EMBEDDED_NEST_URL = '/nest/index.html?sw=600&sh=400&sp=2&pw=80&ph=80&qty=24&embed=1';
 
 export default function NestingEstimatorScreen() {
     const { isPro, canAccessFeature } = useSubscription();

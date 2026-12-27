@@ -14,7 +14,8 @@ import { ProUpgradeModal } from '../components/ProUpgradeModal';
 import { DesktopRecommendedView } from '../components/DesktopRecommendedView';
 import { ResponsiveContainer } from '../components/ResponsiveContainer';
 
-const STUDIO_URL = '/nest?tool=laserai';
+const STUDIO_URL = '/nest/index.html?tool=laserai';
+const EXTERNAL_STUDIO_URL = 'https://app.0machine.com/nest?tool=laserai';
 
 export default function LaserAiScreen({ route }: any) {
     const { isPro, isStarter } = useSubscription();
@@ -239,7 +240,7 @@ export default function LaserAiScreen({ route }: any) {
                     </Text>
                     <TouchableOpacity
                         style={styles.upgradeBtn}
-                        onPress={() => Linking.openURL('https://app.0machine.com' + STUDIO_URL)}
+                        onPress={() => Linking.openURL(EXTERNAL_STUDIO_URL)}
                     >
                         <ExternalLink size={16} color="#09090B" />
                         <Text style={styles.upgradeBtnText}>Launch LaserAI Studio ↗</Text>

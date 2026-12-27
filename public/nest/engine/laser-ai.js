@@ -79,7 +79,7 @@
             const simplifiedLoops = rawLoops.map(loop => this._simplifyLoop(loop, opts.smoothing));
 
             // Clean duplicate segments and heal open contours (CAM geometry pre-check)
-            const healed = this._healOpenContours(simplifiedLoops, 0.5);
+            const healed = this._healOpenContours(simplifiedLoops, 2.5);
 
             // Classify outer boundaries vs inner holes
             const classified = this._classifyLoops(healed.closed);
@@ -814,21 +814,26 @@
             return cleaned;
         }
 
-        // Open contour healer: welds small gaps (<0.5mm) into closed cut loops, or isolates score paths
-        _healOpenContours(loops, tolerance = 0.5) {
+        // Open contour healer: welds small gaps (<2.5px) into closed cut loops, or isolates score paths
+        _healOpenContours(loops, tolerance = 2.5) {
             const closedLoops = [];
             const openScoreLines = [];
 
             loops.forEach(loop => {
                 if (!loop || loop.length < 2) return;
+                // Measure closure BEFORE _removeDuplicateSegments pops the closing duplicate vertex
+                const rawFirst = loop[0];
+                const rawLast = loop[loop.length - 1];
+                const rawGap = Math.hypot(rawLast.x - rawFirst.x, rawLast.y - rawFirst.y);
+
                 const cleaned = this._removeDuplicateSegments(loop);
                 if (cleaned.length < 2) return;
 
                 const first = cleaned[0];
                 const last = cleaned[cleaned.length - 1];
-                const gap = Math.hypot(last.x - first.x, last.y - first.y);
+                const cleanedGap = Math.hypot(last.x - first.x, last.y - first.y);
 
-                if (gap <= tolerance && cleaned.length >= 3) {
+                if (cleaned.length >= 3 && (rawGap <= tolerance || cleanedGap <= tolerance)) {
                     // Closed loop (auto-weld endpoints)
                     closedLoops.push(cleaned);
                 } else {

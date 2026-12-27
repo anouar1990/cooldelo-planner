@@ -1,62 +1,252 @@
 import React, { useState, useRef, useEffect } from 'react';
-import {
-    View, Text, StyleSheet, TouchableOpacity, TextInput,
+import { AccessibilityInfo, View, Text, StyleSheet, TouchableOpacity, TextInput,
     ScrollView, Animated, Platform, useWindowDimensions,
-    ActivityIndicator, Modal, KeyboardAvoidingView, PanResponder
+    ActivityIndicator, KeyboardAvoidingView, PanResponder,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Bot, Sparkles, X, Send, Maximize2, Trash2, Zap, MessageSquare, RefreshCw } from 'lucide-react-native';
+import { X, Send, Maximize2, RotateCcw, Copy, Check } from 'lucide-react-native';
 import { useLaserExpert } from '../hooks/useLaserExpert';
+import { CutMascot, CutMood } from './CutMascot';
+import { getCutTimeGreeting } from '../lib/cutGreeting';
 
-const COLORS = {
+const GREET_STORAGE_KEY = '0machine_cut_greeted_v1';
+
+const C = {
     bg: '#09090B',
-    surface: '#131316',
-    surfaceSubtle: '#18181D',
-    border: 'rgba(254, 119, 51, 0.25)',
-    borderSubtle: 'rgba(255, 255, 255, 0.08)',
+    surface: '#111113',
+    elevated: '#18181B',
+    hover: '#202024',
+    border: 'rgba(255, 255, 255, 0.08)',
+    borderStrong: 'rgba(255, 255, 255, 0.14)',
     primary: '#FE7733',
-    primaryGlow: 'rgba(254, 119, 51, 0.35)',
-    text: '#FFFFFF',
+    primaryHover: '#E86522',
+    lime: '#B1FA63',
+    text: '#FAFAFA',
     textSub: '#A1A1AA',
-    assistantBubble: '#191C29',
-    userBubble: '#FE7733',
-    success: '#10B981',
+    muted: '#71717A',
 };
 
 const QUICK_PROMPTS = [
-    '6mm Plywood cutting settings',
-    'Why is my engraving burning?',
-    'How to price laser projects?',
-    'Acrylic engraving speed & power',
+    '6mm birch plywood cut settings',
+    'Fix edge scorching or dark engraving',
+    'Estimate laser job cost & markup',
+    'Cast acrylic engraving speed & power',
 ];
+
+const TROUBLESHOOT_RE = /\b(scorch|scorching|burn|burning|char|charred|not cutting|won'?t cut|can'?t cut|broken|error|fail|failed|issue|problem|fix|stuck|misalign|misaligned|blur|blurry|smoke|dark|uneven|gap|loose|wobble|skip|skipping)\b/i;
+const MOOD_CYCLE: CutMood[] = ['normal', 'happy', 'thinking', 'coffee', 'sad'];
 
 interface LaserExpertBubbleProps {
     onOpenFullScreen?: () => void;
+    hidden?: boolean;
 }
 
-export function LaserExpertBubble({ onOpenFullScreen }: LaserExpertBubbleProps) {
+function renderInlineMarkdown(text: string): React.ReactNode {
+    const parts: React.ReactNode[] = [];
+    const regex = /(\*\*(.+?)\*\*)|(`([^`]+?)`)/g;
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+
+    while ((match = regex.exec(text)) !== null) {
+        if (match.index > lastIndex) {
+            parts.push(text.slice(lastIndex, match.index));
+        }
+        if (match[2]) {
+            parts.push(
+                <Text key={`b-${match.index}`} style={mdStyles.bold}>
+                    {match[2]}
+                </Text>
+            );
+        } else if (match[4]) {
+            parts.push(
+                <Text key={`c-${match.index}`} style={mdStyles.inlineCode}>
+                    {match[4]}
+                </Text>
+            );
+        }
+        lastIndex = match.index + match[0].length;
+    }
+
+    if (lastIndex < text.length) {
+        parts.push(text.slice(lastIndex));
+    }
+    return parts.length > 0 ? parts : text;
+}
+
+function renderBubbleMarkdown(content: string): React.ReactNode {
+    const lines = String(content || '').split('\n');
+    const nodes: React.ReactNode[] = [];
+    let inCode = false;
+    let codeBuf: string[] = [];
+
+    for (let i = 0; i < lines.length; i++) {
+        const raw = lines[i];
+        const trimmed = raw.trim();
+
+        if (trimmed.startsWith('```')) {
+            if (inCode) {
+                nodes.push(
+                    <View key={`code-${i}`} style={mdStyles.codeBlock}>
+                        <Text style={mdStyles.codeText}>{codeBuf.join('\n')}</Text>
+                    </View>
+                );
+                inCode = false;
+                codeBuf = [];
+            } else {
+                inCode = true;
+            }
+            continue;
+        }
+
+        if (inCode) {
+            codeBuf.push(raw);
+            continue;
+        }
+
+        if (!trimmed) {
+            nodes.push(<View key={`sp-${i}`} style={mdStyles.spacer} />);
+            continue;
+        }
+
+        if (trimmed.startsWith('### ') || trimmed.startsWith('## ') || trimmed.startsWith('# ')) {
+            const heading = trimmed.replace(/^#{1,3}\s+/, '');
+            nodes.push(
+                <Text key={`h-${i}`} style={mdStyles.heading}>
+                    {renderInlineMarkdown(heading)}
+                </Text>
+            );
+            continue;
+        }
+
+        if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+            nodes.push(
+                <View key={`li-${i}`} style={mdStyles.listRow}>
+                    <Text style={mdStyles.bullet}>·</Text>
+                    <Text style={mdStyles.listText}>{renderInlineMarkdown(trimmed.slice(2))}</Text>
+                </View>
+            );
+            continue;
+        }
+
+        const numMatch = trimmed.match(/^(\d+)\.\s+(.+)/);
+        if (numMatch) {
+            nodes.push(
+                <View key={`ol-${i}`} style={mdStyles.listRow}>
+                    <Text style={mdStyles.numBullet}>{numMatch[1]}.</Text>
+                    <Text style={mdStyles.listText}>{renderInlineMarkdown(numMatch[2])}</Text>
+                </View>
+            );
+            continue;
+        }
+
+        nodes.push(
+            <Text key={`p-${i}`} style={mdStyles.paragraph}>
+                {renderInlineMarkdown(trimmed)}
+            </Text>
+        );
+    }
+
+    if (inCode && codeBuf.length > 0) {
+        nodes.push(
+            <View key="code-end" style={mdStyles.codeBlock}>
+                <Text style={mdStyles.codeText}>{codeBuf.join('\n')}</Text>
+            </View>
+        );
+    }
+
+    return nodes;
+}
+
+const mdStyles = StyleSheet.create({
+    heading: { color: C.text, fontSize: 13.5, fontWeight: '600', marginTop: 4, marginBottom: 2 },
+    paragraph: { color: C.text, fontSize: 13, lineHeight: 19 },
+    spacer: { height: 6 },
+    listRow: { flexDirection: 'row', alignItems: 'flex-start', paddingRight: 4, marginVertical: 1 },
+    bullet: { color: C.primary, fontSize: 14, fontWeight: '600', width: 12, lineHeight: 19 },
+    numBullet: { color: C.primary, fontSize: 12.5, fontWeight: '600', minWidth: 18, lineHeight: 19, fontVariant: ['tabular-nums'] },
+    listText: { color: C.text, fontSize: 13, lineHeight: 19, flex: 1 },
+    bold: { fontWeight: '600', color: C.text },
+    inlineCode: {
+        fontFamily: Platform.OS === 'web' ? '"JetBrains Mono", Menlo, monospace' : 'monospace',
+        fontSize: 11.5,
+        backgroundColor: C.bg,
+        color: C.primary,
+        paddingHorizontal: 4,
+        borderRadius: 4,
+    },
+    codeBlock: {
+        backgroundColor: C.bg,
+        borderWidth: 1,
+        borderColor: C.border,
+        borderRadius: 6,
+        padding: 10,
+        marginVertical: 4,
+    },
+    codeText: {
+        fontFamily: Platform.OS === 'web' ? '"JetBrains Mono", Menlo, monospace' : 'monospace',
+        fontSize: 11.5,
+        lineHeight: 17,
+        color: C.text,
+    },
+});
+
+function CopyMsgButton({ content, onCopied }: { content: string; onCopied?: () => void }) {
+    const [copied, setCopied] = useState(false);
+
+    const handleCopy = () => {
+        if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+            navigator.clipboard.writeText(content).catch(() => {});
+        }
+        setCopied(true);
+        onCopied?.();
+        setTimeout(() => setCopied(false), 1600);
+    };
+
+    return (
+        <TouchableOpacity
+            onPress={handleCopy}
+            activeOpacity={0.75}
+            style={styles.copyBtn}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+            accessibilityLabel="Copy response"
+            {...(Platform.OS === 'web' ? ({ title: 'Copy response' } as any) : {})}
+        >
+            {copied ? (
+                <Check color={C.lime} size={12} strokeWidth={2} />
+            ) : (
+                <Copy color={C.muted} size={12} strokeWidth={1.6} />
+            )}
+            <Text style={[styles.copyBtnText, copied && { color: C.lime }]}>
+                {copied ? 'Copied' : 'Copy'}
+            </Text>
+        </TouchableOpacity>
+    );
+}
+
+export function LaserExpertBubble({ onOpenFullScreen, hidden = false }: LaserExpertBubbleProps) {
     const [isOpen, setIsOpen] = useState(false);
     const [inputText, setInputText] = useState('');
     const [isDismissed, setIsDismissed] = useState(() => {
         if (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage) {
             try {
                 return sessionStorage.getItem('0machine_expert_bubble_dismissed') === 'true';
-            } catch (e) {
+            } catch {
                 return false;
             }
         }
         return false;
     });
-    const { width, height } = useWindowDimensions();
+    const { width } = useWindowDimensions();
     const insets = useSafeAreaInsets();
     const isMobile = width <= 768;
 
     const handleDismiss = () => {
+        dismissGreeting(true);
         setIsDismissed(true);
         if (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage) {
             try {
                 sessionStorage.setItem('0machine_expert_bubble_dismissed', 'true');
-            } catch (e) {
+            } catch {
                 // Ignore storage errors in private browsing
             }
         }
@@ -65,16 +255,195 @@ export function LaserExpertBubble({ onOpenFullScreen }: LaserExpertBubbleProps) 
     const {
         messages,
         sending,
+        error,
         sendMessage,
         newConversation,
     } = useLaserExpert();
 
+    const [moodOverride, setMoodOverride] = useState<CutMood | null>(null);
+    const [flashHappy, setFlashHappy] = useState(false);
+    const [showGreeting, setShowGreeting] = useState(false);
+    const [greetingInfo, setGreetingInfo] = useState(() => getCutTimeGreeting());
+    const [reducedMotion, setReducedMotion] = useState(false);
+    const happyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const greetShowTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const greetHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const greetAnim = useRef(new Animated.Value(0)).current;
+    const useNative = Platform.OS !== 'web';
+    const prevMsgCountRef = useRef(0);
+    const prevIsOpenRef = useRef(false);
+
+    useEffect(() => {
+        let mounted = true;
+        if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+            const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+            setReducedMotion(Boolean(mq.matches));
+            const handler = (event: MediaQueryListEvent) => {
+                if (mounted) setReducedMotion(Boolean(event.matches));
+            };
+            mq.addEventListener?.('change', handler);
+            return () => {
+                mounted = false;
+                mq.removeEventListener?.('change', handler);
+            };
+        }
+        AccessibilityInfo.isReduceMotionEnabled()
+            .then((enabled) => {
+                if (mounted) setReducedMotion(Boolean(enabled));
+            })
+            .catch(() => {});
+        const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', (enabled) => {
+            if (mounted) setReducedMotion(Boolean(enabled));
+        });
+        return () => {
+            mounted = false;
+            sub?.remove?.();
+        };
+    }, []);
+
+    const markGreetingSeen = () => {
+        if (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage) {
+            try {
+                sessionStorage.setItem(GREET_STORAGE_KEY, '1');
+            } catch {
+                // Ignore storage errors in private browsing
+            }
+        }
+    };
+
+    const dismissGreeting = (markSeen = true) => {
+        if (greetShowTimerRef.current) {
+            clearTimeout(greetShowTimerRef.current);
+            greetShowTimerRef.current = null;
+        }
+        if (greetHideTimerRef.current) {
+            clearTimeout(greetHideTimerRef.current);
+            greetHideTimerRef.current = null;
+        }
+        if (markSeen) markGreetingSeen();
+        Animated.timing(greetAnim, {
+            toValue: 0,
+            duration: reducedMotion ? 120 : 240,
+            useNativeDriver: useNative,
+        }).start(() => {
+            setShowGreeting(false);
+        });
+    };
+
+    const triggerHappy = (durationMs = 4200) => {
+        setMoodOverride(null);
+        setFlashHappy(true);
+        if (happyTimerRef.current) clearTimeout(happyTimerRef.current);
+        happyTimerRef.current = setTimeout(() => {
+            setFlashHappy(false);
+        }, durationMs);
+    };
+
+    useEffect(() => {
+        return () => {
+            if (happyTimerRef.current) clearTimeout(happyTimerRef.current);
+            if (greetShowTimerRef.current) clearTimeout(greetShowTimerRef.current);
+            if (greetHideTimerRef.current) clearTimeout(greetHideTimerRef.current);
+        };
+    }, []);
+
+    // First-contact pop-out greeting once per session
+    useEffect(() => {
+        if (isDismissed || hidden || isOpen) return;
+        let alreadyGreeted = false;
+        if (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage) {
+            try {
+                alreadyGreeted = sessionStorage.getItem(GREET_STORAGE_KEY) === '1';
+            } catch {
+                alreadyGreeted = false;
+            }
+        }
+        if (alreadyGreeted) return;
+
+        greetShowTimerRef.current = setTimeout(() => {
+            setGreetingInfo(getCutTimeGreeting());
+            setShowGreeting(true);
+            greetAnim.setValue(0);
+            if (reducedMotion) {
+                Animated.timing(greetAnim, {
+                    toValue: 1,
+                    duration: 180,
+                    useNativeDriver: useNative,
+                }).start();
+            } else {
+                Animated.spring(greetAnim, {
+                    toValue: 1,
+                    friction: 7,
+                    tension: 75,
+                    useNativeDriver: useNative,
+                }).start();
+            }
+
+            greetHideTimerRef.current = setTimeout(() => {
+                dismissGreeting(true);
+            }, 8500);
+        }, 900);
+
+        return () => {
+            if (greetShowTimerRef.current) {
+                clearTimeout(greetShowTimerRef.current);
+                greetShowTimerRef.current = null;
+            }
+            if (greetHideTimerRef.current) {
+                clearTimeout(greetHideTimerRef.current);
+                greetHideTimerRef.current = null;
+            }
+        };
+    }, [isDismissed, hidden, isOpen, reducedMotion]);
+
+    // Smile briefly when opening cleanly with no error
+    useEffect(() => {
+        if (isOpen && !prevIsOpenRef.current && !error) {
+            triggerHappy(3000);
+        }
+        prevIsOpenRef.current = isOpen;
+    }, [isOpen, error]);
+
+    // Smile briefly when a new assistant reply arrives
+    useEffect(() => {
+        if (messages.length > prevMsgCountRef.current) {
+            const last = messages[messages.length - 1];
+            if (last?.role === 'assistant' && !error) {
+                triggerHappy(4200);
+            }
+        }
+        prevMsgCountRef.current = messages.length;
+    }, [messages, error]);
+
+    const lastUserMsg = [...messages].reverse().find((m) => m.role === 'user');
+    const isTroubleshooting = Boolean(lastUserMsg && TROUBLESHOOT_RE.test(lastUserMsg.content));
+    const autoMood: CutMood = sending
+        ? 'thinking'
+        : error
+          ? 'sad'
+          : flashHappy
+            ? 'happy'
+            : isTroubleshooting
+              ? 'sad'
+              : 'normal';
+    const cutMood: CutMood = moodOverride ?? autoMood;
+
+    const cycleMood = () => {
+        if (happyTimerRef.current) {
+            clearTimeout(happyTimerRef.current);
+            happyTimerRef.current = null;
+        }
+        setFlashHappy(false);
+        const currentIdx = MOOD_CYCLE.indexOf(cutMood);
+        const nextMood = MOOD_CYCLE[(currentIdx + 1) % MOOD_CYCLE.length];
+        setMoodOverride(nextMood);
+    };
+
     const scrollViewRef = useRef<ScrollView>(null);
-    const pulseAnim = useRef(new Animated.Value(1)).current;
     const pan = useRef(new Animated.ValueXY()).current;
     const isDraggingRef = useRef(false);
 
-    // Draggable PanResponder - Optimized so taps work reliably on touch & web
+    // Draggable PanResponder preserving clean tap-to-open gestures
     const panResponder = useRef(
         PanResponder.create({
             onStartShouldSetPanResponder: () => false,
@@ -101,117 +470,201 @@ export function LaserExpertBubble({ onOpenFullScreen }: LaserExpertBubbleProps) 
         })
     ).current;
 
-    // Pulse animation for the bubble dot
-    useEffect(() => {
-        const pulse = Animated.loop(
-            Animated.sequence([
-                Animated.timing(pulseAnim, {
-                    toValue: 1.25,
-                    duration: 1200,
-                    useNativeDriver: true,
-                }),
-                Animated.timing(pulseAnim, {
-                    toValue: 1,
-                    duration: 1200,
-                    useNativeDriver: true,
-                }),
-            ])
-        );
-        pulse.start();
-        return () => pulse.stop();
-    }, [pulseAnim]);
-
-    // Auto-scroll to bottom on new messages
     useEffect(() => {
         if (isOpen && messages.length > 0) {
             setTimeout(() => {
                 scrollViewRef.current?.scrollToEnd({ animated: true });
-            }, 100);
+            }, 80);
         }
     }, [messages, isOpen]);
 
     const handleSend = async (textToSend?: string) => {
-        const content = textToSend || inputText;
+        const content = textToSend ?? inputText;
         if (!content.trim() || sending) return;
-
+        setMoodOverride(null);
         setInputText('');
         await sendMessage(content);
     };
 
-    if (isDismissed) return null;
+    if (isDismissed || hidden) return null;
 
     return (
         <>
-            {/* FLOATING DRAGGABLE BUBBLE BUTTON & DISMISS BUTTON */}
+            {/* Minimalist Floating Circular Bubble + First-Contact Pop-Out Greeting */}
             {!isOpen && (
                 <Animated.View
                     {...panResponder.panHandlers}
                     style={[
                         styles.bubblePositioner,
-                        isMobile && [styles.bubblePositionerMobile, { bottom: 94 + Math.max(insets.bottom, 12) }],
-                        { transform: pan.getTranslateTransform() }
+                        isMobile && [styles.bubblePositionerMobile, { bottom: 92 + Math.max(insets.bottom, 12) }],
+                        { transform: pan.getTranslateTransform() },
                     ]}
                 >
-                    <View style={styles.bubbleRowContainer}>
-                        <TouchableOpacity
-                            activeOpacity={0.85}
-                            onPress={() => {
-                                if (!isDraggingRef.current) {
-                                    setIsOpen(true);
-                                }
-                            }}
-                            style={[styles.bubbleButton, isMobile && styles.bubbleButtonMobile]}
-                        >
-                            <View style={[styles.bubbleIconWrapper, isMobile && styles.bubbleIconWrapperMobile]}>
-                                <Bot color="#FFFFFF" size={isMobile ? 13 : 15} />
-                                <Animated.View
-                                    style={[
-                                        styles.pulseDot,
-                                        isMobile && styles.pulseDotMobile,
-                                        { transform: [{ scale: pulseAnim }] }
-                                    ]}
-                                />
-                            </View>
-                            <View style={styles.bubbleTextContainer}>
-                                <Text style={[styles.bubbleTitle, isMobile && styles.bubbleTitleMobile]}>0machine AI</Text>
-                            </View>
-                        </TouchableOpacity>
+                    <View style={styles.greetingRow}>
+                        {showGreeting && (
+                            <Animated.View
+                                style={[
+                                    styles.greetingCardWrap,
+                                    { maxWidth: isMobile ? Math.min(244, width - 92) : 264 },
+                                    {
+                                        opacity: greetAnim,
+                                        transform: [
+                                            {
+                                                translateX: greetAnim.interpolate({
+                                                    inputRange: [0, 1],
+                                                    outputRange: [12, 0],
+                                                }),
+                                            },
+                                            {
+                                                scale: greetAnim.interpolate({
+                                                    inputRange: [0, 1],
+                                                    outputRange: [0.95, 1],
+                                                }),
+                                            },
+                                        ],
+                                    },
+                                ]}
+                            >
+                                <TouchableOpacity
+                                    activeOpacity={0.9}
+                                    onPress={() => {
+                                        dismissGreeting(true);
+                                        setIsOpen(true);
+                                    }}
+                                    style={styles.greetingCard}
+                                    accessibilityLabel={`${greetingInfo.headline} ${greetingInfo.body}`}
+                                >
+                                    <View style={styles.greetingHeader}>
+                                        <Text style={styles.greetingHeadline}>{greetingInfo.headline}</Text>
+                                        <TouchableOpacity
+                                            activeOpacity={0.75}
+                                            onPress={(e: any) => {
+                                                e?.stopPropagation?.();
+                                                dismissGreeting(true);
+                                            }}
+                                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                            style={styles.greetingCloseBtn}
+                                            accessibilityLabel="Close greeting"
+                                        >
+                                            <X color={C.muted} size={13} strokeWidth={1.8} />
+                                        </TouchableOpacity>
+                                    </View>
+                                    <Text style={styles.greetingBody}>{greetingInfo.body}</Text>
+                                    <Text style={styles.greetingCta}>Ask Cut →</Text>
+                                </TouchableOpacity>
+                            </Animated.View>
+                        )}
 
-                        <TouchableOpacity
-                            activeOpacity={0.7}
-                            onPress={(e: any) => {
-                                e?.stopPropagation?.();
-                                handleDismiss();
-                            }}
-                            style={[styles.dismissBtn, isMobile && styles.dismissBtnMobile]}
-                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                            accessibilityLabel="Dismiss AI bubble"
-                        >
-                            <X color="#94A3B8" size={isMobile ? 12 : 13} />
-                        </TouchableOpacity>
+                        <View style={styles.bubbleCircleWrap}>
+                            {showGreeting && (
+                                <Animated.View
+                                    pointerEvents="none"
+                                    style={[
+                                        styles.popOutWrap,
+                                        isMobile ? styles.popOutWrapMobile : styles.popOutWrapDesktop,
+                                        {
+                                            opacity: greetAnim.interpolate({
+                                                inputRange: [0, 0.25, 1],
+                                                outputRange: [0, 1, 1],
+                                            }),
+                                            transform: [
+                                                {
+                                                    translateY: greetAnim.interpolate({
+                                                        inputRange: [0, 1],
+                                                        outputRange: [18, -6],
+                                                    }),
+                                                },
+                                                {
+                                                    scale: greetAnim.interpolate({
+                                                        inputRange: [0, 1],
+                                                        outputRange: [0.7, 1],
+                                                    }),
+                                                },
+                                            ],
+                                        },
+                                    ]}
+                                >
+                                    <CutMascot
+                                        mood={greetingInfo.mood}
+                                        size={isMobile ? 64 : 76}
+                                        framed={false}
+                                        animated={false}
+                                    />
+                                </Animated.View>
+                            )}
+
+                            <TouchableOpacity
+                                activeOpacity={0.85}
+                                onPress={() => {
+                                    if (!isDraggingRef.current) {
+                                        dismissGreeting(true);
+                                        setIsOpen(true);
+                                    }
+                                }}
+                                style={[
+                                    styles.triggerCircle,
+                                    isMobile && styles.triggerCircleMobile,
+                                    showGreeting && styles.triggerCircleActive,
+                                ]}
+                                accessibilityLabel="Ask Cut — 0Machine Expert"
+                                {...(Platform.OS === 'web'
+                                    ? ({ title: 'Ask Cut — 0Machine Expert' } as any)
+                                    : {})}
+                            >
+                                <Animated.View
+                                    style={{
+                                        opacity: showGreeting
+                                            ? greetAnim.interpolate({
+                                                  inputRange: [0, 0.35, 1],
+                                                  outputRange: [1, 0, 0],
+                                                  extrapolate: 'clamp',
+                                              })
+                                            : 1,
+                                    }}
+                                >
+                                    <CutMascot mood={cutMood} size={isMobile ? 48 : 56} />
+                                </Animated.View>
+                                <View style={styles.statusDotCorner} />
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                activeOpacity={0.75}
+                                onPress={(e: any) => {
+                                    e?.stopPropagation?.();
+                                    handleDismiss();
+                                }}
+                                style={styles.dismissBtn}
+                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                accessibilityLabel="Dismiss Ask Cut button"
+                            >
+                                <X color={C.muted} size={11} strokeWidth={1.8} />
+                            </TouchableOpacity>
+                        </View>
                     </View>
                 </Animated.View>
             )}
 
-            {/* FLOATING CHAT MODAL / POPUP */}
+            {/* Floating Chat Panel */}
             {isOpen && (
-                <View style={[styles.chatModalOverlay, isMobile && styles.chatModalMobile]}>
-                    <View style={styles.chatContainer}>
-                        {/* CHAT HEADER */}
-                        <View style={[styles.header, isMobile && { paddingTop: Math.max(insets.top, 14) }]}>
+                <View style={[styles.chatOverlay, isMobile && styles.chatOverlayMobile]}>
+                    <View style={[styles.chatCard, isMobile && styles.chatCardMobile]}>
+                        {/* Header */}
+                        <View style={[styles.header, isMobile && { paddingTop: Math.max(insets.top, 12) }]}>
                             <View style={styles.headerLeft}>
-                                <View style={styles.headerAvatar}>
-                                    <Bot color="#FE7733" size={20} />
-                                </View>
+                                <TouchableOpacity
+                                    activeOpacity={0.8}
+                                    onPress={cycleMood}
+                                    style={styles.headerAvatarBtn}
+                                    accessibilityLabel={`Cut the Beaver (${cutMood}), tap to cycle mood`}
+                                    {...(Platform.OS === 'web'
+                                        ? ({ title: `Mood: ${cutMood} — tap Cut to cycle` } as any)
+                                        : {})}
+                                >
+                                    <CutMascot mood={cutMood} size={36} />
+                                </TouchableOpacity>
                                 <View>
-                                    <View style={styles.headerTitleRow}>
-                                        <Text style={styles.headerTitle}>Laser Expert AI</Text>
-                                        <View style={styles.onlineBadge}>
-                                            <View style={styles.onlineDot} />
-                                            <Text style={styles.onlineText}>Online</Text>
-                                        </View>
-                                    </View>
-                                    <Text style={styles.headerSubtitle}>0machine Woodworking & CNC Assistant</Text>
+                                    <Text style={styles.headerTitle}>Cut · 0Machine Expert</Text>
+                                    <Text style={styles.headerSubtitle}>Plan it. Cut it. Profit.</Text>
                                 </View>
                             </View>
 
@@ -222,27 +675,37 @@ export function LaserExpertBubble({ onOpenFullScreen }: LaserExpertBubbleProps) 
                                             setIsOpen(false);
                                             onOpenFullScreen();
                                         }}
-                                        style={styles.iconBtn}
+                                        style={styles.headerIconBtn}
+                                        accessibilityLabel="Open full screen"
+                                        {...(Platform.OS === 'web' ? ({ title: 'Open full screen' } as any) : {})}
                                     >
-                                        <Maximize2 color="#A1A1AA" size={18} />
+                                        <Maximize2 color={C.textSub} size={15} strokeWidth={1.6} />
                                     </TouchableOpacity>
                                 )}
                                 <TouchableOpacity
-                                    onPress={newConversation}
-                                    style={styles.iconBtn}
+                                    onPress={() => {
+                                        setMoodOverride(null);
+                                        setFlashHappy(false);
+                                        newConversation();
+                                    }}
+                                    style={styles.headerIconBtn}
+                                    accessibilityLabel="New conversation"
+                                    {...(Platform.OS === 'web' ? ({ title: 'New conversation' } as any) : {})}
                                 >
-                                    <RefreshCw color="#A1A1AA" size={18} />
+                                    <RotateCcw color={C.textSub} size={15} strokeWidth={1.6} />
                                 </TouchableOpacity>
                                 <TouchableOpacity
                                     onPress={() => setIsOpen(false)}
-                                    style={styles.iconBtnClose}
+                                    style={styles.headerIconBtn}
+                                    accessibilityLabel="Close chat"
+                                    {...(Platform.OS === 'web' ? ({ title: 'Close' } as any) : {})}
                                 >
-                                    <X color="#FFFFFF" size={20} />
+                                    <X color={C.textSub} size={16} strokeWidth={1.6} />
                                 </TouchableOpacity>
                             </View>
                         </View>
 
-                        {/* MESSAGES LIST / EMPTY STATE */}
+                        {/* Messages / Empty State */}
                         <ScrollView
                             ref={scrollViewRef}
                             style={styles.messagesList}
@@ -251,22 +714,38 @@ export function LaserExpertBubble({ onOpenFullScreen }: LaserExpertBubbleProps) 
                         >
                             {messages.length === 0 ? (
                                 <View style={styles.emptyState}>
-                                    <View style={styles.emptyIconCircle}>
-                                        <Sparkles color="#FE7733" size={28} />
+                                    <View style={styles.emptyHeroRow}>
+                                        <TouchableOpacity
+                                            activeOpacity={0.82}
+                                            onPress={cycleMood}
+                                            style={styles.emptyAvatarWrap}
+                                            accessibilityLabel={`Cut the Beaver (${cutMood}), tap to cycle mood`}
+                                            {...(Platform.OS === 'web'
+                                                ? ({ title: `Mood: ${cutMood} — tap Cut to cycle` } as any)
+                                                : {})}
+                                        >
+                                            <CutMascot mood={moodOverride ?? (sending ? 'thinking' : error ? 'sad' : flashHappy ? 'happy' : 'coffee')} size={58} />
+                                        </TouchableOpacity>
+                                        <View style={styles.emptyMeta}>
+                                            <Text style={styles.emptyTitle}>Hey, I&apos;m Cut — your shop expert</Text>
+                                            <Text style={styles.emptySub}>
+                                                Cut speeds, kerf fixes, pricing, or laser troubleshooting.
+                                            </Text>
+                                            <Text style={styles.moodHintText}>
+                                                State: <Text style={styles.moodHintAccent}>{cutMood}</Text> · tap Cut to cycle
+                                            </Text>
+                                        </View>
                                     </View>
-                                    <Text style={styles.emptyTitle}>Ask me anything about Laser & Woodworking!</Text>
-                                    <Text style={styles.emptySub}>
-                                        I can optimize speeds & power, troubleshoot laser burn, estimate job costs, or guide your 0machine setup.
-                                    </Text>
 
-                                    <View style={styles.quickPromptsGrid}>
-                                        {QUICK_PROMPTS.map((prompt, idx) => (
+                                    <View style={styles.promptsList}>
+                                        {QUICK_PROMPTS.map((prompt) => (
                                             <TouchableOpacity
-                                                key={idx}
-                                                style={styles.quickPromptBtn}
+                                                key={prompt}
+                                                style={styles.promptRow}
+                                                activeOpacity={0.78}
                                                 onPress={() => handleSend(prompt)}
                                             >
-                                                <Text style={styles.quickPromptText}>{prompt}</Text>
+                                                <Text style={styles.promptText}>{prompt}</Text>
                                             </TouchableOpacity>
                                         ))}
                                     </View>
@@ -279,24 +758,24 @@ export function LaserExpertBubble({ onOpenFullScreen }: LaserExpertBubbleProps) 
                                             key={msg.id}
                                             style={[
                                                 styles.messageRow,
-                                                isUser ? styles.userRow : styles.assistantRow
+                                                isUser ? styles.userRow : styles.assistantRow,
                                             ]}
                                         >
-                                            {!isUser && (
-                                                <View style={styles.miniAvatar}>
-                                                    <Zap color="#FE7733" size={14} />
+                                            {isUser ? (
+                                                <View style={styles.userBubble}>
+                                                    <Text style={styles.userMessageText}>{msg.content}</Text>
+                                                </View>
+                                            ) : (
+                                                <View style={styles.assistantWrap}>
+                                                    <View style={styles.assistantBubble}>
+                                                        {renderBubbleMarkdown(msg.content)}
+                                                    </View>
+                                                    <CopyMsgButton
+                                                        content={msg.content}
+                                                        onCopied={() => triggerHappy(3200)}
+                                                    />
                                                 </View>
                                             )}
-                                            <View
-                                                style={[
-                                                    styles.messageBubble,
-                                                    isUser ? styles.userBubble : styles.assistantBubble
-                                                ]}
-                                            >
-                                                <Text style={styles.messageText}>
-                                                    {msg.content}
-                                                </Text>
-                                            </View>
                                         </View>
                                     );
                                 })
@@ -304,26 +783,21 @@ export function LaserExpertBubble({ onOpenFullScreen }: LaserExpertBubbleProps) 
 
                             {sending && (
                                 <View style={[styles.messageRow, styles.assistantRow]}>
-                                    <View style={styles.miniAvatar}>
-                                        <Zap color="#FE7733" size={14} />
-                                    </View>
-                                    <View style={[styles.messageBubble, styles.assistantBubble, styles.loadingBubble]}>
-                                        <ActivityIndicator size="small" color="#FE7733" />
-                                        <Text style={styles.loadingText}>Thinking...</Text>
+                                    <View style={[styles.assistantBubble, styles.loadingRow]}>
+                                        <CutMascot mood="thinking" size={24} />
+                                        <Text style={styles.loadingText}>Cut is thinking...</Text>
                                     </View>
                                 </View>
                             )}
                         </ScrollView>
 
-                        {/* INPUT BAR */}
-                        <KeyboardAvoidingView
-                            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-                        >
-                            <View style={styles.inputContainer}>
+                        {/* Input Bar */}
+                        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+                            <View style={[styles.inputBar, isMobile && { paddingBottom: Math.max(insets.bottom, 10) }]}>
                                 <TextInput
                                     style={styles.input}
-                                    placeholder="Type your question..."
-                                    placeholderTextColor="#64748B"
+                                    placeholder="Ask Cut about speeds, kerf, pricing..."
+                                    placeholderTextColor={C.muted}
                                     value={inputText}
                                     onChangeText={setInputText}
                                     onSubmitEditing={() => handleSend()}
@@ -333,16 +807,17 @@ export function LaserExpertBubble({ onOpenFullScreen }: LaserExpertBubbleProps) 
                                 <TouchableOpacity
                                     style={[
                                         styles.sendBtn,
-                                        (!inputText.trim() || sending) && styles.sendBtnDisabled
+                                        (!inputText.trim() || sending) && styles.sendBtnDisabled,
                                     ]}
                                     onPress={() => handleSend()}
                                     disabled={!inputText.trim() || sending}
+                                    accessibilityLabel="Send message"
                                 >
-                                    <Send color="#FFFFFF" size={18} />
+                                    <Send color="#09090B" size={15} strokeWidth={2} />
                                 </TouchableOpacity>
                             </View>
                             <Text style={styles.disclaimerText}>
-                                Restricted strictly to 0machine, Woodworking, Laser Cutting & CNC.
+                                Cut · Official 0Machine Laser &amp; CNC Assistant
                             </Text>
                         </KeyboardAvoidingView>
                     </View>
@@ -353,111 +828,155 @@ export function LaserExpertBubble({ onOpenFullScreen }: LaserExpertBubbleProps) 
 }
 
 const styles = StyleSheet.create({
-    /* FLOATING BUBBLE */
+    /* Trigger Pill */
     bubblePositioner: {
         position: Platform.OS === 'web' ? ('fixed' as any) : 'absolute',
-        bottom: 24,
-        right: 24,
+        bottom: 20,
+        right: 20,
         zIndex: 9999,
     },
     bubblePositionerMobile: {
-        bottom: 106,
-        right: 14,
+        right: 12,
     },
-    bubbleRowContainer: {
+    greetingRow: {
         flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
+        alignItems: 'flex-end',
+        gap: 12,
     },
-    bubbleButton: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#13151F',
-        borderWidth: 1.2,
-        borderColor: '#FE7733',
-        paddingVertical: 5,
-        paddingHorizontal: 10,
-        borderRadius: 20,
+    greetingCardWrap: {
+        zIndex: 2,
+    },
+    greetingCard: {
+        backgroundColor: C.surface,
+        borderWidth: 1,
+        borderColor: 'rgba(254, 119, 51, 0.34)',
+        borderRadius: 14,
+        paddingHorizontal: 13,
+        paddingVertical: 11,
         ...Platform.select({
             web: {
-                boxShadow: '0 4px 16px rgba(254, 119, 51, 0.3)',
+                boxShadow: '0 12px 32px rgba(0, 0, 0, 0.55)',
+                cursor: 'pointer',
+            } as any,
+            default: {
+                elevation: 10,
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 8 },
+                shadowOpacity: 0.5,
+                shadowRadius: 16,
+            },
+        }),
+    },
+    greetingHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 8,
+        marginBottom: 3,
+    },
+    greetingHeadline: {
+        color: C.text,
+        fontSize: 13.5,
+        fontWeight: '600',
+    },
+    greetingCloseBtn: {
+        padding: 2,
+    },
+    greetingBody: {
+        color: C.textSub,
+        fontSize: 12.5,
+        lineHeight: 17.5,
+        marginBottom: 6,
+    },
+    greetingCta: {
+        color: C.primary,
+        fontSize: 12,
+        fontWeight: '600',
+    },
+    bubbleCircleWrap: {
+        position: 'relative',
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'visible',
+    },
+    popOutWrap: {
+        position: 'absolute',
+        zIndex: 3,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    popOutWrapDesktop: {
+        bottom: -2,
+        left: -10,
+        width: 76,
+        height: 76,
+    },
+    popOutWrapMobile: {
+        bottom: -2,
+        left: -8,
+        width: 64,
+        height: 64,
+    },
+    triggerCircle: {
+        width: 56,
+        height: 56,
+        borderRadius: 28,
+        backgroundColor: C.elevated,
+        alignItems: 'center',
+        justifyContent: 'center',
+        position: 'relative',
+        ...Platform.select({
+            web: {
+                boxShadow: '0 10px 28px rgba(0, 0, 0, 0.55)',
                 cursor: 'grab',
                 userSelect: 'none',
                 touchAction: 'none',
             } as any,
             default: {
-                elevation: 6,
-                shadowColor: '#FE7733',
-                shadowOffset: { width: 0, height: 4 },
-                shadowOpacity: 0.35,
-                shadowRadius: 6,
+                elevation: 8,
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 8 },
+                shadowOpacity: 0.5,
+                shadowRadius: 14,
             },
         }),
     },
-    bubbleButtonMobile: {
-        paddingVertical: 4,
-        paddingHorizontal: 8,
-        borderRadius: 16,
-    },
-    bubbleIconWrapper: {
-        width: 26,
-        height: 26,
-        borderRadius: 13,
-        backgroundColor: '#FE7733',
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginRight: 7,
-        position: 'relative',
-    },
-    bubbleIconWrapperMobile: {
-        width: 22,
-        height: 22,
-        borderRadius: 11,
-        marginRight: 5,
-    },
-    pulseDot: {
-        position: 'absolute',
-        top: -1,
-        right: -1,
-        width: 7,
-        height: 7,
-        borderRadius: 3.5,
-        backgroundColor: '#10B981',
+    triggerCircleActive: {
         borderWidth: 1.5,
-        borderColor: '#13151F',
+        borderColor: 'rgba(254, 119, 51, 0.55)',
     },
-    pulseDotMobile: {
-        width: 6,
-        height: 6,
-        borderRadius: 3,
-        top: -1,
-        right: -1,
+    triggerCircleMobile: {
+        width: 48,
+        height: 48,
+        borderRadius: 24,
     },
-    bubbleTextContainer: {
-        justifyContent: 'center',
-    },
-    bubbleTitle: {
-        color: '#FFFFFF',
-        fontWeight: '700',
-        fontSize: 12,
-        letterSpacing: 0.2,
-    },
-    bubbleTitleMobile: {
-        fontSize: 11,
-        fontWeight: '700',
+    statusDotCorner: {
+        position: 'absolute',
+        right: 1,
+        bottom: 1,
+        width: 11,
+        height: 11,
+        borderRadius: 5.5,
+        backgroundColor: C.lime,
+        borderWidth: 2,
+        borderColor: C.bg,
     },
     dismissBtn: {
-        width: 22,
-        height: 22,
-        borderRadius: 11,
-        backgroundColor: 'rgba(26, 29, 33, 0.95)',
+        position: 'absolute',
+        top: -4,
+        right: -4,
+        zIndex: 2,
+        width: 20,
+        height: 20,
+        borderRadius: 10,
+        backgroundColor: C.surface,
         borderWidth: 1,
-        borderColor: 'rgba(255, 255, 255, 0.16)',
+        borderColor: C.borderStrong,
         justifyContent: 'center',
         alignItems: 'center',
         ...Platform.select({
             web: {
-                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.35)',
+                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.45)',
                 cursor: 'pointer',
             } as any,
             default: {
@@ -465,23 +984,18 @@ const styles = StyleSheet.create({
             },
         }),
     },
-    dismissBtnMobile: {
-        width: 20,
-        height: 20,
-        borderRadius: 10,
-    },
 
-    /* FLOATING CHAT POPUP */
-    chatModalOverlay: {
+    /* Chat Popup */
+    chatOverlay: {
         position: Platform.OS === 'web' ? ('fixed' as any) : 'absolute',
-        bottom: 24,
-        right: 24,
-        width: 400,
-        height: 580,
-        maxHeight: '82%',
+        bottom: 20,
+        right: 20,
+        width: 392,
+        height: 560,
+        maxHeight: '84%',
         zIndex: 10000,
     },
-    chatModalMobile: {
+    chatOverlayMobile: {
         bottom: 0,
         right: 0,
         left: 0,
@@ -490,163 +1004,154 @@ const styles = StyleSheet.create({
         height: '100%',
         maxHeight: '100%',
     },
-    chatContainer: {
+    chatCard: {
         flex: 1,
-        backgroundColor: '#13151F',
-        borderRadius: 20,
-        borderWidth: 1.5,
-        borderColor: 'rgba(255, 107, 53, 0.35)',
+        backgroundColor: C.bg,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: C.borderStrong,
         overflow: 'hidden',
         ...Platform.select({
             web: {
-                boxShadow: '0 16px 40px rgba(0, 0, 0, 0.6), 0 0 20px rgba(255, 107, 53, 0.2)',
-            },
+                boxShadow: '0 20px 50px rgba(0, 0, 0, 0.65)',
+            } as any,
             default: {
-                elevation: 20,
+                elevation: 18,
             },
         }),
     },
+    chatCardMobile: {
+        borderRadius: 0,
+        borderWidth: 0,
+    },
 
-    /* HEADER */
+    /* Header */
     header: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingHorizontal: 16,
-        paddingVertical: 14,
-        backgroundColor: '#191C29',
+        paddingHorizontal: 14,
+        paddingVertical: 12,
+        backgroundColor: C.surface,
         borderBottomWidth: 1,
-        borderBottomColor: 'rgba(255,255,255,0.08)',
+        borderBottomColor: C.border,
     },
     headerLeft: {
         flexDirection: 'row',
         alignItems: 'center',
+        gap: 10,
     },
-    headerAvatar: {
+    headerAvatarBtn: {
         width: 36,
         height: 36,
         borderRadius: 18,
-        backgroundColor: 'rgba(255, 107, 53, 0.15)',
+        alignItems: 'center',
         justifyContent: 'center',
-        alignItems: 'center',
-        marginRight: 10,
-        borderWidth: 1,
-        borderColor: 'rgba(255, 107, 53, 0.3)',
-    },
-    headerTitleRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
+        ...Platform.select({
+            web: { cursor: 'pointer' } as any,
+            default: {},
+        }),
     },
     headerTitle: {
-        color: '#FFFFFF',
-        fontWeight: '700',
-        fontSize: 15,
-    },
-    onlineBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: 'rgba(16, 185, 129, 0.15)',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 10,
-        gap: 4,
-    },
-    onlineDot: {
-        width: 6,
-        height: 6,
-        borderRadius: 3,
-        backgroundColor: '#10B981',
-    },
-    onlineText: {
-        color: '#10B981',
-        fontSize: 10,
+        color: C.text,
+        fontSize: 13.5,
         fontWeight: '600',
     },
     headerSubtitle: {
-        color: '#A1A1AA',
+        color: C.muted,
         fontSize: 11,
-        marginTop: 2,
+        marginTop: 1,
     },
     headerRight: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 6,
+        gap: 4,
     },
-    iconBtn: {
-        padding: 6,
-        borderRadius: 8,
-        backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    },
-    iconBtnClose: {
-        padding: 6,
-        borderRadius: 8,
-        backgroundColor: 'rgba(239, 68, 68, 0.2)',
-        marginLeft: 4,
+    headerIconBtn: {
+        width: 28,
+        height: 28,
+        borderRadius: 6,
+        backgroundColor: 'transparent',
+        alignItems: 'center',
+        justifyContent: 'center',
     },
 
-    /* MESSAGES */
+    /* Messages */
     messagesList: {
         flex: 1,
         paddingHorizontal: 14,
     },
     messagesContent: {
         paddingVertical: 14,
-        gap: 12,
+        gap: 10,
     },
     emptyState: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 24,
-        paddingHorizontal: 12,
+        alignItems: 'flex-start',
+        paddingVertical: 20,
+        paddingHorizontal: 4,
     },
-    emptyIconCircle: {
-        width: 56,
-        height: 56,
-        borderRadius: 28,
-        backgroundColor: 'rgba(255, 107, 53, 0.15)',
-        justifyContent: 'center',
+    emptyHeroRow: {
+        flexDirection: 'row',
         alignItems: 'center',
-        marginBottom: 12,
-        borderWidth: 1,
-        borderColor: 'rgba(255, 107, 53, 0.3)',
+        gap: 12,
+        marginBottom: 16,
+        width: '100%',
+    },
+    emptyAvatarWrap: {
+        width: 58,
+        height: 58,
+        borderRadius: 29,
+        alignItems: 'center',
+        justifyContent: 'center',
+        ...Platform.select({
+            web: { cursor: 'pointer' } as any,
+            default: {},
+        }),
+    },
+    emptyMeta: {
+        flex: 1,
     },
     emptyTitle: {
-        color: '#FFFFFF',
-        fontWeight: '700',
+        color: C.text,
         fontSize: 15,
-        textAlign: 'center',
-        marginBottom: 6,
+        fontWeight: '600',
+        marginBottom: 3,
     },
     emptySub: {
-        color: '#A1A1AA',
-        fontSize: 12,
-        textAlign: 'center',
-        lineHeight: 18,
-        marginBottom: 18,
+        color: C.textSub,
+        fontSize: 12.5,
+        lineHeight: 17,
     },
-    quickPromptsGrid: {
+    moodHintText: {
+        color: C.muted,
+        fontSize: 10.5,
+        marginTop: 5,
+    },
+    moodHintAccent: {
+        color: C.primary,
+        fontWeight: '600',
+    },
+    promptsList: {
         width: '100%',
-        gap: 8,
+        gap: 6,
     },
-    quickPromptBtn: {
-        backgroundColor: '#1C1F2E',
+    promptRow: {
+        backgroundColor: C.surface,
+        borderWidth: 1,
+        borderColor: C.border,
+        borderRadius: 8,
         paddingVertical: 10,
         paddingHorizontal: 12,
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: 'rgba(255, 255, 255, 0.08)',
     },
-    quickPromptText: {
-        color: '#CBD5E1',
-        fontSize: 12,
+    promptText: {
+        color: C.textSub,
+        fontSize: 12.5,
         fontWeight: '500',
     },
 
     messageRow: {
         flexDirection: 'row',
-        alignItems: 'flex-end',
-        marginVertical: 4,
+        marginVertical: 2,
     },
     userRow: {
         justifyContent: 'flex-end',
@@ -654,85 +1159,98 @@ const styles = StyleSheet.create({
     assistantRow: {
         justifyContent: 'flex-start',
     },
-    miniAvatar: {
-        width: 24,
-        height: 24,
-        borderRadius: 12,
-        backgroundColor: 'rgba(255, 107, 53, 0.2)',
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginRight: 6,
-        marginBottom: 2,
-    },
-    messageBubble: {
-        maxWidth: '82%',
-        paddingVertical: 10,
-        paddingHorizontal: 14,
-        borderRadius: 16,
-    },
     userBubble: {
-        backgroundColor: '#FE7733',
-        borderBottomRightRadius: 4,
+        maxWidth: '82%',
+        backgroundColor: C.primary,
+        borderRadius: 10,
+        borderBottomRightRadius: 3,
+        paddingVertical: 8,
+        paddingHorizontal: 12,
+    },
+    userMessageText: {
+        color: '#09090B',
+        fontSize: 13,
+        fontWeight: '500',
+        lineHeight: 18,
+    },
+    assistantWrap: {
+        maxWidth: '94%',
+        alignItems: 'flex-start',
+        gap: 4,
     },
     assistantBubble: {
-        backgroundColor: '#18181D',
-        borderBottomLeftRadius: 4,
+        backgroundColor: C.elevated,
         borderWidth: 1,
-        borderColor: 'rgba(255, 255, 255, 0.06)',
+        borderColor: C.border,
+        borderRadius: 10,
+        borderBottomLeftRadius: 3,
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+        gap: 2,
     },
-    messageText: {
-        color: '#FFFFFF',
-        fontSize: 13,
-        lineHeight: 19,
+    copyBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
     },
-    loadingBubble: {
+    copyBtnText: {
+        color: C.muted,
+        fontSize: 10.5,
+        fontWeight: '500',
+    },
+    loadingRow: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
     },
     loadingText: {
-        color: '#A1A1AA',
+        color: C.textSub,
         fontSize: 12,
     },
 
-    /* INPUT CONTAINER */
-    inputContainer: {
+    /* Input Bar */
+    inputBar: {
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 12,
-        paddingVertical: 10,
-        backgroundColor: '#131316',
+        paddingTop: 10,
+        paddingBottom: 6,
+        backgroundColor: C.surface,
         borderTopWidth: 1,
-        borderTopColor: 'rgba(255, 255, 255, 0.08)',
+        borderTopColor: C.border,
         gap: 8,
     },
     input: {
         flex: 1,
-        backgroundColor: '#09090B',
-        color: '#FFFFFF',
+        height: 36,
+        backgroundColor: C.elevated,
+        color: C.text,
         fontSize: 13,
-        paddingHorizontal: 14,
-        paddingVertical: 10,
-        borderRadius: 20,
+        paddingHorizontal: 12,
+        borderRadius: 8,
         borderWidth: 1,
-        borderColor: 'rgba(255, 255, 255, 0.1)',
+        borderColor: C.border,
     },
     sendBtn: {
-        width: 38,
-        height: 38,
-        borderRadius: 19,
-        backgroundColor: '#FE7733',
-        justifyContent: 'center',
+        width: 34,
+        height: 34,
+        borderRadius: 8,
+        backgroundColor: C.primary,
         alignItems: 'center',
+        justifyContent: 'center',
     },
     sendBtnDisabled: {
-        backgroundColor: 'rgba(254, 119, 51, 0.4)',
+        opacity: 0.4,
     },
     disclaimerText: {
-        color: '#64748B',
-        fontSize: 10,
+        color: C.muted,
+        fontSize: 10.5,
         textAlign: 'center',
-        paddingVertical: 4,
-        backgroundColor: '#191C29',
+        paddingBottom: 8,
+        paddingTop: 2,
+        backgroundColor: C.surface,
     },
 });
