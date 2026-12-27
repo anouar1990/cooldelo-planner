@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { Platform } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { useAuth } from './useAuth';
+import { resolveBillingApiBaseUrl } from '../lib/runtimeEnv';
 
 import { getLaserExpertFallback } from '../lib/laserExpertFallback';
 
@@ -62,7 +64,15 @@ export function useLaserExpert() {
                 .order('updated_at', { ascending: false })
                 .limit(50);
 
-            if (fetchError) throw fetchError;
+            if (fetchError) {
+                const msg = String(fetchError.message || '');
+                const code = String((fetchError as any).code || '');
+                if (code === 'PGRST205' || code === '42P01' || /could not find the table/i.test(msg)) {
+                    setConversations([]);
+                    return;
+                }
+                throw fetchError;
+            }
             setConversations((data as AIConversation[]) ?? []);
         } catch (err: any) {
             console.warn('Failed to fetch AI conversations:', err.message);
@@ -192,21 +202,45 @@ export function useLaserExpert() {
             }
             abortRef.current = new AbortController();
 
-            const { data, error: fnError } = await supabase.functions.invoke('ai-chat', {
-                body: {
-                    conversation_id: activeConversationId || undefined,
-                    message: messageText.trim(),
-                },
+            const apiBase = resolveBillingApiBaseUrl({
+                configuredUrl: process.env.EXPO_PUBLIC_BILLING_API_URL,
+                appEnv: process.env.EXPO_PUBLIC_APP_ENV,
+                hostname: Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.hostname : null,
+                port: Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.port : null,
+                isWeb: Platform.OS === 'web',
             });
+
+            const history = messages
+                .filter(m => !m.isOptimistic && (m.role === 'user' || m.role === 'assistant'))
+                .slice(-12)
+                .map(m => ({ role: m.role, content: m.content }));
 
             let assistantReply = '';
             let newConversationId = activeConversationId;
 
-            if (!fnError && data && data.message) {
-                assistantReply = data.message;
-                newConversationId = data.conversation_id;
+            if (session?.access_token) {
+                const response = await fetch(`${apiBase}/api/cut-chat`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${session.access_token}`,
+                    },
+                    body: JSON.stringify({
+                        message: messageText.trim(),
+                        history,
+                    }),
+                    signal: abortRef.current.signal,
+                });
+
+                const data = await response.json().catch(() => null);
+                if (response.ok && data?.reply) {
+                    assistantReply = String(data.reply);
+                } else {
+                    console.warn('[useLaserExpert] /api/cut-chat fallback:', data?.error || `HTTP ${response.status}`);
+                    const fallback = getLaserExpertFallback(messageText);
+                    assistantReply = fallback.content;
+                }
             } else {
-                console.warn('[useLaserExpert] Edge function call fallback trigger:', fnError?.message || 'No response');
                 const fallback = getLaserExpertFallback(messageText);
                 assistantReply = fallback.content;
             }
@@ -219,7 +253,6 @@ export function useLaserExpert() {
                 setActiveConversationId(newConversationId);
             }
 
-            // Create assistant message
             const assistantMsg: AIMessage = {
                 id: 'assistant_' + Date.now(),
                 conversation_id: newConversationId,
@@ -228,17 +261,15 @@ export function useLaserExpert() {
                 created_at: new Date().toISOString(),
             };
 
-            // Try re-fetching if valid conversation was returned by edge function
-            if (!fnError && data && data.conversation_id) {
-                await fetchMessages(data.conversation_id);
-            } else {
-                // Manually append assistant reply to local messages list
-                setMessages(prev => [...prev.filter(m => !m.isOptimistic), {
+            setMessages(prev => [
+                ...prev.filter(m => !m.isOptimistic),
+                {
                     ...optimisticUserMsg,
                     id: 'user_' + Date.now(),
                     isOptimistic: false,
-                }, assistantMsg]);
-            }
+                },
+                assistantMsg,
+            ]);
 
             return { success: true, conversationId: newConversationId };
         } catch (err: any) {
