@@ -371,26 +371,51 @@
 
             let result = null;
 
-            // Step 2: If Direct SVG returned, parse and classify directly into true CAD geometry
+            // Step 2: If Direct SVG returned, parse and merge ALL parts into true CAD geometry
             if (directSvg && typeof SvgImporter !== 'undefined' && SvgImporter.parseSvgString) {
                 try {
                     const parsed = SvgImporter.parseSvgString(directSvg, cleanPrompt);
                     if (parsed && parsed.parts && parsed.parts.length > 0) {
-                        const p = parsed.parts[0];
-                        const contours = (p.contours && p.contours.length > 0) ? p.contours :
-                                         (p.geometry && p.geometry.contours) ? p.geometry.contours :
-                                         (p.polygon ? [p.polygon] : []);
-                        
-                        if (contours.length > 0) {
-                            const rawOuter = contours[0];
-                            const rawHoles = p.holes || (p.geometry && p.geometry.holes) || [];
-                            const rawScores = p.scoreLines || [];
-                            
-                            // Scale to target width
-                            const scaleFactor = this._computeMmScale(rawOuter, targetWidth);
+                        const allContours = [];
+                        const allHoles = [];
+                        const allScores = [];
+
+                        for (const p of parsed.parts) {
+                            const partContours = (p.contours && p.contours.length > 0) ? p.contours :
+                                                 (p.geometry && p.geometry.contours) ? p.geometry.contours :
+                                                 (p.polygon ? [p.polygon] : []);
+                            partContours.forEach(c => {
+                                if (Array.isArray(c) && c.length > 2) allContours.push(c);
+                            });
+                            const partHoles = p.holes || (p.geometry && p.geometry.holes) || [];
+                            partHoles.forEach(h => {
+                                if (Array.isArray(h) && h.length > 2) allHoles.push(h);
+                            });
+                            const partScores = p.scoreLines || (p.geometry && p.geometry.scoreLines) || [];
+                            partScores.forEach(s => {
+                                if (Array.isArray(s) && s.length > 1) allScores.push(s);
+                            });
+                        }
+
+                        if (allContours.length > 0) {
+                            // Sort contours by area descending so the largest silhouette is outer
+                            const ranked = allContours
+                                .map(c => ({ loop: c, area: this._polygonArea(c) }))
+                                .sort((a, b) => b.area - a.area);
+
+                            const rawOuter = ranked[0].loop;
+                            const rawHoles = [
+                                ...ranked.slice(1).map(r => r.loop),
+                                ...allHoles
+                            ];
+
+                            // Compute unified scale across ALL contours so multi-part text/emblems never crop
+                            const allPoints = [...rawOuter];
+                            rawHoles.forEach(h => allPoints.push(...h));
+                            const scaleFactor = this._computeMmScale(allPoints, targetWidth);
                             const scaledOuter = rawOuter.map(pt => ({ x: +(pt.x * scaleFactor).toFixed(2), y: +(pt.y * scaleFactor).toFixed(2) }));
                             const scaledHoles = rawHoles.map(h => h.map(pt => ({ x: +(pt.x * scaleFactor).toFixed(2), y: +(pt.y * scaleFactor).toFixed(2) })));
-                            const scaledScores = rawScores.map(s => s.map(pt => ({ x: +(pt.x * scaleFactor).toFixed(2), y: +(pt.y * scaleFactor).toFixed(2) })));
+                            const scaledScores = allScores.map(s => s.map(pt => ({ x: +(pt.x * scaleFactor).toFixed(2), y: +(pt.y * scaleFactor).toFixed(2) })));
 
                             // Clean and normalize
                             const normalized = this._normalizePart(scaledOuter, scaledHoles, scaledScores);
