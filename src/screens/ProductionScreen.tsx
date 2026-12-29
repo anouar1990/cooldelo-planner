@@ -10,24 +10,25 @@ import {
 } from 'lucide-react-native';
 import { useWorkshop, OrderItem, OrderStatus } from '../context/WorkshopContext';
 import { ResponsiveContainer } from '../components/ResponsiveContainer';
+import { WT, TABULAR_NUMS } from '../theme/workshopTokens';
 
-// ─── Design tokens (matching existing app palette) ─────────────────────────
+// ─── Design tokens (shared workshop graphite palette) ──────────────────────
 const C = {
-    bg:       '#09090B',
-    surface:  '#131316',
-    surface2: '#18181D',
-    surface3: '#222228',
-    border:   'rgba(255,255,255,0.07)',
-    border2:  'rgba(255,255,255,0.12)',
-    primary:  '#FE7733',
-    green:    '#10B981',
-    amber:    '#F59E0B',
-    red:      '#EF4444',
-    blue:     '#3B82F6',
-    purple:   '#8B5CF6',
-    text:     '#FAFAFA',
-    sub:      '#A1A1AA',
-    dim:      '#71717A',
+    bg:       WT.bg,
+    surface:  WT.surface,
+    surface2: WT.surfaceRaised,
+    surface3: WT.surfaceActive,
+    border:   WT.border,
+    border2:  WT.borderStrong,
+    primary:  WT.accent,
+    green:    WT.positive,
+    amber:    WT.warning,
+    red:      WT.danger,
+    blue:     WT.info,
+    purple:   WT.sub,
+    text:     WT.text,
+    sub:      WT.sub,
+    dim:      WT.muted,
 };
 
 // ─── Production session storage ────────────────────────────────────────────
@@ -252,12 +253,12 @@ export default function ProductionScreen() {
         const clientObj = clients.find(c => c.name.toLowerCase() === order.clientName.toLowerCase());
         const phone = clientObj?.phone?.replace(/[^\d+]/g, '') ?? '';
         const msg = encodeURIComponent(
-            `Hi ${order.clientName},\n\nYour order is ready for pickup!\n\n` +
+            `Hi ${order.clientName},\n\nYour order is ready for pickup.\n\n` +
             `*${order.projectName}*\n` +
             `Order: ${order.orderNumber}\n` +
             `Total: ${profile.currency}${order.price.toFixed(2)}\n\n` +
             `Workshop: ${profile.workshopName}\n` +
-            `Thank you for your business!`
+            `Thank you for your business.`
         );
         const url = phone
             ? `https://wa.me/${phone}?text=${msg}`
@@ -284,14 +285,9 @@ export default function ProductionScreen() {
             >
                 {/* ── Header ── */}
                 <View style={ss.header}>
-                    <View style={ss.headerLeft}>
-                        <View style={ss.headerIconWrap}>
-                            <Factory color={C.primary} size={20} />
-                        </View>
-                        <View>
-                            <Text style={ss.headerTitle}>Production</Text>
-                            <Text style={ss.headerSub}>Today's work floor</Text>
-                        </View>
+                    <View>
+                        <Text style={ss.headerTitle}>Production</Text>
+                        <Text style={ss.headerSub}>Today&apos;s work floor</Text>
                     </View>
                     <View style={ss.headerDate}>
                         <Text style={ss.headerDateText}>
@@ -661,7 +657,7 @@ function HistoryCard({
                 <View style={ss.historyMeta}>
                     <Text style={ss.historyMetaText}>{order.clientName}</Text>
                     {elapsed > 0 && <Text style={ss.historyMetaText}>· {formatElapsed(elapsed)}</Text>}
-                    <Text style={[ss.historyMetaText, { color: order.status === 'delivered' ? C.purple : C.green, fontWeight: '700' }]}>
+                    <Text style={[ss.historyMetaText, { color: order.status === 'delivered' ? WT.positive : C.green, fontWeight: '500' }]}>
                         · {order.status === 'delivered' ? 'Delivered' : 'Ready'}
                     </Text>
                 </View>
@@ -757,8 +753,8 @@ function DetailModal({
                     <View style={ss.modalControls}>
                         {isPending && !isPaused && (
                             <TouchableOpacity style={[ss.modalCtaBtn, { backgroundColor: C.primary }]} onPress={onStart}>
-                                <Play color="#fff" size={18} fill="#fff" />
-                                <Text style={ss.modalCtaBtnText}>Start Production</Text>
+                                <Play color={WT.accentInk} size={18} fill={WT.accentInk} />
+                                <Text style={[ss.modalCtaBtnText, { color: WT.accentInk }]}>Start Production</Text>
                             </TouchableOpacity>
                         )}
                         {isPaused && (
@@ -825,177 +821,174 @@ const ss = StyleSheet.create({
 
     // Header
     header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 16, marginBottom: 4 },
-    headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    headerIconWrap: { width: 40, height: 40, borderRadius: 12, backgroundColor: C.primary + '18', justifyContent: 'center', alignItems: 'center' },
-    headerTitle: { fontSize: 22, fontWeight: '800', color: C.text, letterSpacing: -0.3 },
-    headerSub: { fontSize: 12, color: C.sub, marginTop: 1 },
-    headerDate: { backgroundColor: C.surface2, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: C.border },
-    headerDateText: { fontSize: 12, fontWeight: '600', color: C.sub },
+    headerTitle: { fontSize: 22, fontWeight: '600', color: C.text, letterSpacing: -0.3 },
+    headerSub: { fontSize: 13, color: C.sub, marginTop: 4 },
+    headerDate: { backgroundColor: C.surface, borderRadius: WT.radius.chip, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: C.border },
+    headerDateText: { fontSize: 12, fontWeight: '500', color: C.sub, ...TABULAR_NUMS },
 
     // Stats row
-    statsRow: { flexDirection: 'row', gap: 8, marginBottom: 24 },
-    statChip: { flex: 1, borderRadius: 12, borderWidth: 1, padding: 10, alignItems: 'center' },
-    statChipValue: { fontSize: 20, fontWeight: '800' },
-    statChipLabel: { fontSize: 10, color: C.sub, fontWeight: '600', marginTop: 1, textAlign: 'center' },
+    statsRow: { flexDirection: 'row', gap: 12, marginBottom: 24 },
+    statChip: { flex: 1, borderRadius: WT.radius.card, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, padding: 12, alignItems: 'flex-start' },
+    statChipValue: { fontSize: 22, fontWeight: '500', color: C.text, ...TABULAR_NUMS },
+    statChipLabel: { fontSize: 12, color: C.sub, fontWeight: '400', marginTop: 4 },
 
     // Section
     section: { marginBottom: 28 },
     sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
-    sectionTitle: { fontSize: 13, fontWeight: '800', color: C.sub, letterSpacing: 0.8, textTransform: 'uppercase' },
-    sectionBadge: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 },
-    sectionBadgeText: { fontSize: 11, fontWeight: '800' },
+    sectionTitle: { fontSize: 13, fontWeight: '600', color: C.sub },
+    sectionBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: WT.radius.chip },
+    sectionBadgeText: { fontSize: 12, fontWeight: '500', ...TABULAR_NUMS },
 
     // Empty
-    emptyCard: { backgroundColor: C.surface, borderRadius: 16, borderWidth: 1, borderColor: C.border, padding: 32, alignItems: 'center', gap: 8 },
-    emptyTitle: { fontSize: 15, fontWeight: '700', color: C.sub },
-    emptySub: { fontSize: 12, color: C.dim, textAlign: 'center' },
+    emptyCard: { backgroundColor: C.surface, borderRadius: WT.radius.card, borderWidth: 1, borderColor: C.border, padding: 32, alignItems: 'center', gap: 8 },
+    emptyTitle: { fontSize: 15, fontWeight: '500', color: C.sub },
+    emptySub: { fontSize: 13, color: C.dim, textAlign: 'center' },
 
     // Full empty
     fullEmpty: { alignItems: 'center', paddingVertical: 80, gap: 12 },
-    fullEmptyTitle: { fontSize: 18, fontWeight: '700', color: C.sub },
+    fullEmptyTitle: { fontSize: 16, fontWeight: '500', color: C.sub },
     fullEmptySub: { fontSize: 13, color: C.dim, textAlign: 'center', maxWidth: 280 },
 
     // Active job card
     activeCard: {
         backgroundColor: C.surface,
-        borderRadius: 20,
+        borderRadius: WT.radius.modal,
         borderWidth: 1,
-        borderColor: C.blue + '40',
+        borderColor: C.border2,
         overflow: 'hidden',
         padding: 20,
-        gap: 14,
+        gap: 12,
     },
     activeGlow: {
-        position: 'absolute', top: 0, left: 0, right: 0, height: 3,
+        position: 'absolute', top: 0, left: 0, right: 0, height: 2,
         backgroundColor: C.blue,
-        borderTopLeftRadius: 20, borderTopRightRadius: 20,
     },
     activeTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
     activePulse: {
-        width: 14, height: 14, borderRadius: 7,
-        backgroundColor: C.blue + '30',
+        width: 12, height: 12, borderRadius: 6,
+        backgroundColor: C.blue + '28',
         justifyContent: 'center', alignItems: 'center',
         marginTop: 4,
     },
-    activePulseInner: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.blue },
-    activeOrderNum: { fontSize: 11, fontWeight: '700', color: C.blue, letterSpacing: 0.6, marginBottom: 2 },
-    activeProjectName: { fontSize: 18, fontWeight: '800', color: C.text, lineHeight: 24 },
-    openBtn: { padding: 6, backgroundColor: C.surface3, borderRadius: 8, borderWidth: 1, borderColor: C.border },
+    activePulseInner: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.blue },
+    activeOrderNum: { fontSize: 12, fontWeight: '500', color: C.blue, marginBottom: 4, ...TABULAR_NUMS },
+    activeProjectName: { fontSize: 18, fontWeight: '600', color: C.text, lineHeight: 24 },
+    openBtn: { padding: 8, backgroundColor: C.surface2, borderRadius: WT.radius.control, borderWidth: 1, borderColor: C.border },
     activeMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-    activeMetaItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-    activeMetaText: { fontSize: 12, color: C.sub, fontWeight: '500' },
+    activeMetaItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    activeMetaText: { fontSize: 12, color: C.sub, fontWeight: '500', ...TABULAR_NUMS },
     timerBox: {
         flexDirection: 'row', alignItems: 'center', gap: 8,
-        backgroundColor: C.surface2, borderRadius: 10, padding: 12,
+        backgroundColor: C.surface2, borderRadius: WT.radius.control, padding: 12,
         borderWidth: 1, borderColor: C.border,
     },
-    timerText: { fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] as any, letterSpacing: 1 },
-    timerLabel: { fontSize: 11, color: C.sub, fontWeight: '600', marginLeft: 'auto' },
-    activeControls: { flexDirection: 'row', gap: 10 },
+    timerText: { fontSize: 22, fontWeight: '600', ...TABULAR_NUMS, letterSpacing: 0.5 },
+    timerLabel: { fontSize: 12, color: C.sub, fontWeight: '500', marginLeft: 'auto' },
+    activeControls: { flexDirection: 'row', gap: 12 },
     ctaBtn: {
         flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-        gap: 8, height: 46, borderRadius: 12,
+        gap: 8, height: 44, borderRadius: WT.radius.control,
     },
-    ctaBtnText: { fontSize: 15, fontWeight: '700', color: '#fff' },
-    activeNotes: { fontSize: 12, color: C.dim, fontStyle: 'italic', marginTop: -4 },
+    ctaBtnText: { fontSize: 14, fontWeight: '600', color: '#fff' },
+    activeNotes: { fontSize: 12, color: C.dim },
 
     // Queue card
     queueCard: {
-        backgroundColor: C.surface, borderRadius: 14, borderWidth: 1, borderColor: C.border,
-        flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginBottom: 8,
+        backgroundColor: C.surface, borderRadius: WT.radius.card, borderWidth: 1, borderColor: C.border,
+        flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, marginBottom: 8,
     },
     queuePos: {
-        width: 28, height: 28, borderRadius: 8, backgroundColor: C.surface3,
+        width: 28, height: 28, borderRadius: WT.radius.chip, backgroundColor: C.surface2,
         justifyContent: 'center', alignItems: 'center', flexShrink: 0,
     },
-    queuePosText: { fontSize: 12, fontWeight: '800', color: C.sub },
+    queuePosText: { fontSize: 12, fontWeight: '600', color: C.sub, ...TABULAR_NUMS },
     queueBody: { flex: 1, minWidth: 0 },
-    queueTop: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 3 },
-    queueNum: { fontSize: 11, fontWeight: '700', color: C.sub, letterSpacing: 0.4 },
+    queueTop: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
+    queueNum: { fontSize: 12, fontWeight: '500', color: C.sub, ...TABULAR_NUMS },
     blockerBadge: {
-        flexDirection: 'row', alignItems: 'center', gap: 3,
+        flexDirection: 'row', alignItems: 'center', gap: 4,
         backgroundColor: C.red + '18', borderWidth: 1, borderColor: C.red + '40',
-        borderRadius: 5, paddingHorizontal: 5, paddingVertical: 2,
+        borderRadius: WT.radius.chip, paddingHorizontal: 6, paddingVertical: 2,
     },
-    blockerBadgeText: { fontSize: 10, fontWeight: '700', color: C.red },
-    queueName: { fontSize: 14, fontWeight: '700', color: C.text, marginBottom: 5 },
-    queueMeta: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
+    blockerBadgeText: { fontSize: 11, fontWeight: '500', color: C.red },
+    queueName: { fontSize: 14, fontWeight: '500', color: C.text, marginBottom: 4 },
+    queueMeta: { flexDirection: 'row', gap: 12, flexWrap: 'wrap' },
     queueMetaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    queueMetaText: { fontSize: 11, color: C.dim },
+    queueMetaText: { fontSize: 12, color: C.dim, ...TABULAR_NUMS },
     startBtn: {
-        width: 40, height: 40, borderRadius: 12, backgroundColor: C.primary,
+        width: 36, height: 36, borderRadius: WT.radius.control, backgroundColor: C.primary,
         justifyContent: 'center', alignItems: 'center', flexShrink: 0,
     },
-    startBtnBlocked: { backgroundColor: C.surface3, borderWidth: 1, borderColor: C.border },
+    startBtnBlocked: { backgroundColor: C.surface2, borderWidth: 1, borderColor: C.border },
 
     // Blocker card
     blockerCard: {
-        backgroundColor: C.red + '0A', borderRadius: 14, borderWidth: 1, borderColor: C.red + '30',
-        flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginBottom: 8,
+        backgroundColor: C.surface, borderRadius: WT.radius.card, borderWidth: 1, borderColor: 'rgba(229,72,77,0.32)',
+        flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, marginBottom: 8,
     },
     blockerIcon: {
-        width: 36, height: 36, borderRadius: 10, backgroundColor: C.red + '18',
+        width: 36, height: 36, borderRadius: WT.radius.control, backgroundColor: 'rgba(229,72,77,0.12)',
         justifyContent: 'center', alignItems: 'center', flexShrink: 0,
     },
     blockerBody: { flex: 1 },
-    blockerTitle: { fontSize: 13, fontWeight: '700', color: C.text, marginBottom: 3 },
+    blockerTitle: { fontSize: 13, fontWeight: '500', color: C.text, marginBottom: 4 },
     blockerSub: { fontSize: 12, color: C.red, marginBottom: 2 },
-    blockerHint: { fontSize: 11, color: C.dim },
+    blockerHint: { fontSize: 12, color: C.dim },
 
     // History card
     historyCard: {
-        backgroundColor: C.surface, borderRadius: 14, borderWidth: 1, borderColor: C.border,
-        flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginBottom: 8,
+        backgroundColor: C.surface, borderRadius: WT.radius.card, borderWidth: 1, borderColor: C.border,
+        flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, marginBottom: 8,
     },
-    historyDot: { width: 8, height: 8, borderRadius: 4, flexShrink: 0 },
+    historyDot: { width: 6, height: 6, borderRadius: 3, flexShrink: 0 },
     historyBody: { flex: 1, minWidth: 0 },
-    historyNum: { fontSize: 10, fontWeight: '700', color: C.sub, letterSpacing: 0.4, marginBottom: 2 },
-    historyName: { fontSize: 14, fontWeight: '700', color: C.text, marginBottom: 4 },
+    historyNum: { fontSize: 12, fontWeight: '500', color: C.sub, marginBottom: 2, ...TABULAR_NUMS },
+    historyName: { fontSize: 14, fontWeight: '500', color: C.text, marginBottom: 4 },
     historyMeta: { flexDirection: 'row', gap: 4 },
-    historyMetaText: { fontSize: 11, color: C.dim },
+    historyMetaText: { fontSize: 12, color: C.dim, ...TABULAR_NUMS },
     waBtn: {
-        flexDirection: 'row', alignItems: 'center', gap: 5,
-        backgroundColor: '#128C7E18', borderRadius: 10, borderWidth: 1, borderColor: '#128C7E40',
-        paddingHorizontal: 10, paddingVertical: 7,
+        flexDirection: 'row', alignItems: 'center', gap: 6,
+        backgroundColor: C.surface2, borderRadius: WT.radius.chip, borderWidth: 1, borderColor: C.border2,
+        paddingHorizontal: 12, height: 32,
     },
-    waBtnText: { fontSize: 12, fontWeight: '700', color: '#25D366' },
+    waBtnText: { fontSize: 12, fontWeight: '500', color: C.text },
 
     // Detail Modal
-    modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
+    modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'flex-end' },
     modalSheet: {
-        backgroundColor: C.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28,
+        backgroundColor: C.surface, borderTopLeftRadius: WT.radius.modal, borderTopRightRadius: WT.radius.modal,
         maxHeight: '92%', paddingHorizontal: 20, paddingBottom: 0,
         borderTopWidth: 1, borderColor: C.border2,
     },
     modalHandle: { width: 40, height: 4, backgroundColor: C.dim, borderRadius: 2, alignSelf: 'center', marginTop: 12, marginBottom: 8 },
     modalHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: C.border },
-    modalOrderNum: { fontSize: 12, fontWeight: '700', color: C.sub, letterSpacing: 0.5, marginBottom: 3 },
-    modalProjectName: { fontSize: 20, fontWeight: '800', color: C.text, maxWidth: 280 },
-    modalCloseBtn: { padding: 8, backgroundColor: C.surface2, borderRadius: 10, borderWidth: 1, borderColor: C.border },
+    modalOrderNum: { fontSize: 12, fontWeight: '500', color: C.sub, marginBottom: 4, ...TABULAR_NUMS },
+    modalProjectName: { fontSize: 18, fontWeight: '600', color: C.text, maxWidth: 280 },
+    modalCloseBtn: { padding: 8, backgroundColor: C.surface2, borderRadius: WT.radius.control, borderWidth: 1, borderColor: C.border },
     modalBody: { paddingTop: 16 },
-    infoGrid: { gap: 2, marginTop: 16, marginBottom: 16 },
-    infoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.border },
-    infoRowIcon: { width: 32, height: 32, borderRadius: 8, backgroundColor: C.surface2, justifyContent: 'center', alignItems: 'center' },
+    infoGrid: { gap: 4, marginTop: 16, marginBottom: 16 },
+    infoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: C.border },
+    infoRowIcon: { width: 32, height: 32, borderRadius: WT.radius.chip, backgroundColor: C.surface2, justifyContent: 'center', alignItems: 'center' },
     infoRowContent: { flex: 1 },
-    infoLabel: { fontSize: 11, color: C.sub, fontWeight: '600', marginBottom: 1 },
-    infoValue: { fontSize: 14, fontWeight: '700', color: C.text },
-    notesBox: { backgroundColor: C.surface2, borderRadius: 12, padding: 14, marginBottom: 16, borderWidth: 1, borderColor: C.border },
-    notesLabel: { fontSize: 11, fontWeight: '700', color: C.sub, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 },
+    infoLabel: { fontSize: 12, color: C.sub, fontWeight: '500', marginBottom: 2 },
+    infoValue: { fontSize: 14, fontWeight: '500', color: C.text, ...TABULAR_NUMS },
+    notesBox: { backgroundColor: C.surface2, borderRadius: WT.radius.card, padding: 16, marginBottom: 16, borderWidth: 1, borderColor: C.border },
+    notesLabel: { fontSize: 12, fontWeight: '500', color: C.sub, marginBottom: 8 },
     notesText: { fontSize: 13, color: C.text, lineHeight: 20 },
     warningBox: {
         flexDirection: 'row', alignItems: 'center', gap: 8,
-        backgroundColor: C.amber + '12', borderRadius: 10, padding: 12,
+        backgroundColor: C.amber + '12', borderRadius: WT.radius.control, padding: 12,
         borderWidth: 1, borderColor: C.amber + '30', marginBottom: 16,
     },
-    warningText: { fontSize: 12, color: C.amber, fontWeight: '600', flex: 1 },
-    modalControls: { gap: 10, marginBottom: 16 },
+    warningText: { fontSize: 12, color: C.amber, fontWeight: '500', flex: 1 },
+    modalControls: { gap: 12, marginBottom: 16 },
     modalCtaBtn: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-        gap: 10, height: 52, borderRadius: 14,
+        gap: 8, height: 48, borderRadius: WT.radius.control,
     },
-    modalCtaBtnText: { fontSize: 16, fontWeight: '700', color: '#fff' },
+    modalCtaBtnText: { fontSize: 14, fontWeight: '600', color: '#fff' },
 
     // Status pill
-    pill: { alignSelf: 'flex-start', borderRadius: 8, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 4, marginTop: 4 },
-    pillText: { fontSize: 11, fontWeight: '800', letterSpacing: 0.5, textTransform: 'uppercase' },
+    pill: { alignSelf: 'flex-start', borderRadius: WT.radius.chip, borderWidth: 1, paddingHorizontal: 8, paddingVertical: 4, marginTop: 4 },
+    pillText: { fontSize: 12, fontWeight: '500' },
 });

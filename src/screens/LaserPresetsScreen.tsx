@@ -8,12 +8,13 @@ import { ResponsiveContainer } from '../components/ResponsiveContainer';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { useMachineProfiles } from '../hooks/useMachineProfiles';
 import { useMaterials } from '../hooks/useMaterials';
+import { WT, TABULAR_NUMS } from '../theme/workshopTokens';
 
 const C = {
-    bg: '#09090B', surface: '#131316', surface2: '#18181D',
-    border: 'rgba(255,255,255,0.07)', primary: '#FE7733',
-    amber: '#F59E0B', green: '#10B981', blue: '#3B82F6', purple: '#8B5CF6', teal: '#14B8A6',
-    text: '#FFFFFF', sub: '#A1A1AA', dim: '#71717A',
+    bg: WT.bg, surface: WT.surface, surface2: WT.surfaceRaised,
+    border: WT.border, primary: WT.accent,
+    amber: WT.warning, green: WT.positive, blue: WT.info, purple: WT.sub, teal: WT.positive,
+    text: WT.text, sub: WT.sub, dim: WT.muted,
 };
 
 export type SourceType = 'My Machine Test' | 'User Tested' | 'Manufacturer Reference' | 'Material Supplier Reference' | 'Community Tested';
@@ -274,19 +275,14 @@ export default function LaserPresetsScreen() {
                     {/* Header */}
                     <View style={[styles.header, isMobile && styles.headerMobile]}>
                         <View style={{ flex: 1, minWidth: 0 }}>
-                            <View style={styles.titleRow}>
-                                <View style={styles.headerIcon}>
-                                    <Zap color={C.primary} size={20} fill={C.primary + '40'} />
-                                </View>
-                                <Text style={styles.title} numberOfLines={1} ellipsizeMode="tail">Laser Settings Library</Text>
-                            </View>
+                            <Text style={styles.title} numberOfLines={1} ellipsizeMode="tail">Laser settings library</Text>
                             <Text style={styles.subtitle}>
                                 {settings.length} presets · {settings.filter(s => s.starred).length} starred
                             </Text>
                         </View>
                         <TouchableOpacity style={[styles.addBtn, isMobile && styles.addBtnMobile]} onPress={openAdd} activeOpacity={0.8}>
-                            <Plus color="#fff" size={18} />
-                            <Text style={styles.addBtnText}>New Preset</Text>
+                            <Plus color={WT.accentInk} size={16} strokeWidth={1.75} />
+                            <Text style={styles.addBtnText}>New preset</Text>
                         </TouchableOpacity>
                     </View>
 
@@ -348,7 +344,7 @@ export default function LaserPresetsScreen() {
                             <Text style={styles.emptyTitle}>No Settings Found</Text>
                             <Text style={styles.emptySub}>No laser setting records match your search or filter criteria.</Text>
                             <TouchableOpacity style={styles.emptyBtn} onPress={openAdd}>
-                                <Plus color="#fff" size={16} />
+                                <Plus color={WT.accentInk} size={16} />
                                 <Text style={styles.emptyBtnText}>Add New Setting</Text>
                             </TouchableOpacity>
                         </View>
@@ -395,29 +391,29 @@ export default function LaserPresetsScreen() {
                                     {/* Compatibility Machine & Material Tag */}
                                     <View style={styles.compatBox}>
                                         <Text style={styles.compatMachineText}>
-                                            Machine Ref: <Text style={{ color: C.text, fontWeight: '700' }}>{s.machineBrand} {s.machineModel}</Text> ({s.laserType} {s.laserPowerWatts}W)
+                                            Machine Ref: <Text style={{ color: C.text, fontWeight: '600' }}>{s.machineBrand} {s.machineModel}</Text> ({s.laserType} {s.laserPowerWatts}W)
                                         </Text>
                                         <Text style={styles.compatMaterialText}>
-                                            Material: <Text style={{ color: C.text, fontWeight: '700' }}>{s.materialName} ({s.thicknessMm}mm)</Text>
+                                            Material: <Text style={{ color: C.text, fontWeight: '600' }}>{s.materialName} ({s.thicknessMm}mm)</Text>
                                         </Text>
                                     </View>
 
                                     {/* Parameters Grid */}
                                     <View style={styles.paramGrid}>
                                         <View style={styles.paramItem}>
-                                            <Text style={styles.paramLabel}>SPEED</Text>
+                                            <Text style={styles.paramLabel}>Speed</Text>
                                             <Text style={styles.paramVal}>{s.speed} <Text style={styles.unit}>mm/s</Text></Text>
                                         </View>
                                         <View style={styles.paramItem}>
-                                            <Text style={styles.paramLabel}>POWER</Text>
+                                            <Text style={styles.paramLabel}>Power</Text>
                                             <Text style={styles.paramVal}>{s.power}<Text style={styles.unit}>%</Text></Text>
                                         </View>
                                         <View style={styles.paramItem}>
-                                            <Text style={styles.paramLabel}>PASSES</Text>
+                                            <Text style={styles.paramLabel}>Passes</Text>
                                             <Text style={styles.paramVal}>{s.passes}</Text>
                                         </View>
                                         <View style={styles.paramItem}>
-                                            <Text style={styles.paramLabel}>AIR ASSIST</Text>
+                                            <Text style={styles.paramLabel}>Air assist</Text>
                                             <Text style={[styles.paramVal, { color: s.airAssist ? C.green : C.sub }]}>
                                                 {s.airAssist ? 'ON' : 'OFF'}
                                             </Text>
@@ -602,8 +598,8 @@ export default function LaserPresetsScreen() {
                                         style={[styles.modalInput, { justifyContent: 'center', backgroundColor: form.airAssist ? C.green + '20' : C.surface, borderColor: form.airAssist ? C.green : C.border }]}
                                         onPress={() => setForm(p => ({ ...p, airAssist: !p.airAssist }))}
                                     >
-                                        <Text style={{ color: form.airAssist ? C.green : C.sub, fontWeight: '700', textAlign: 'center' }}>
-                                            {form.airAssist ? 'ENABLED (ON)' : 'DISABLED (OFF)'}
+                                        <Text style={{ color: form.airAssist ? C.green : C.sub, fontWeight: '600', textAlign: 'center' }}>
+                                            {form.airAssist ? 'Enabled (On)' : 'Disabled (Off)'}
                                         </Text>
                                     </TouchableOpacity>
                                 </View>
@@ -654,7 +650,7 @@ export default function LaserPresetsScreen() {
                                 <Text style={styles.cancelBtnText}>Cancel</Text>
                             </TouchableOpacity>
                             <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
-                                <Check color="#fff" size={18} />
+                                <Check color={WT.accentInk} size={18} />
                                 <Text style={styles.saveBtnText}>Save Setting Record</Text>
                             </TouchableOpacity>
                         </View>
@@ -706,7 +702,7 @@ const styles = StyleSheet.create({
     },
     disclaimerBold: {
         color: C.text,
-        fontWeight: '700',
+        fontWeight: '600',
     },
     header: {
         flexDirection: 'row',
@@ -720,48 +716,35 @@ const styles = StyleSheet.create({
         alignItems: 'flex-start',
         gap: 12,
     },
-    titleRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 10,
-    },
-    headerIcon: {
-        width: 36,
-        height: 36,
-        borderRadius: 10,
-        backgroundColor: C.primary + '15',
-        justifyContent: 'center',
-        alignItems: 'center',
-        borderWidth: 1,
-        borderColor: C.primary + '30',
-    },
     title: {
         fontSize: 22,
-        fontWeight: '800',
+        fontWeight: '600',
         color: C.text,
+        letterSpacing: -0.3,
     },
     subtitle: {
         fontSize: 13,
         color: C.sub,
         marginTop: 4,
+        ...TABULAR_NUMS,
     },
     addBtn: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
         backgroundColor: C.primary,
-        paddingVertical: 10,
+        height: 36,
         paddingHorizontal: 16,
-        borderRadius: 12,
+        borderRadius: WT.radius.control,
     },
     addBtnMobile: {
         width: '100%',
         justifyContent: 'center',
     },
     addBtnText: {
-        color: '#fff',
-        fontWeight: '700',
-        fontSize: 14,
+        color: WT.accentInk,
+        fontWeight: '600',
+        fontSize: 13,
     },
     warningNote: {
         flexDirection: 'row',
@@ -812,29 +795,29 @@ const styles = StyleSheet.create({
         backgroundColor: C.surface,
         borderWidth: 1,
         borderColor: C.border,
-        paddingVertical: 8,
-        paddingHorizontal: 14,
-        borderRadius: 20,
+        height: 32,
+        paddingHorizontal: 12,
+        borderRadius: WT.radius.chip,
     },
     filterChipActive: {
-        backgroundColor: C.primary + '20',
-        borderColor: C.primary,
+        backgroundColor: WT.surfaceActive,
+        borderColor: WT.borderStrong,
     },
     filterChipText: {
         color: C.sub,
-        fontSize: 13,
-        fontWeight: '600',
+        fontSize: 12,
+        fontWeight: '500',
     },
     filterChipTextActive: {
-        color: C.primary,
+        color: C.text,
     },
     grid: {
         gap: 16,
     },
     card: {
         backgroundColor: C.surface,
-        borderRadius: 16,
-        padding: 18,
+        borderRadius: WT.radius.card,
+        padding: 20,
         borderWidth: 1,
         borderColor: C.border,
     },
@@ -858,7 +841,7 @@ const styles = StyleSheet.create({
     },
     badgeText: {
         fontSize: 11,
-        fontWeight: '700',
+        fontWeight: '600',
     },
     cardActions: {
         flexDirection: 'row',
@@ -871,8 +854,8 @@ const styles = StyleSheet.create({
         borderRadius: 8,
     },
     cardTitle: {
-        fontSize: 17,
-        fontWeight: '700',
+        fontSize: 16,
+        fontWeight: '600',
         color: C.text,
         marginBottom: 8,
     },
@@ -905,16 +888,16 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     paramLabel: {
-        fontSize: 10,
-        fontWeight: '700',
+        fontSize: 12,
+        fontWeight: '500',
         color: C.dim,
-        letterSpacing: 0.5,
         marginBottom: 4,
     },
     paramVal: {
         fontSize: 15,
-        fontWeight: '800',
+        fontWeight: '600',
         color: C.text,
+        ...TABULAR_NUMS,
     },
     unit: {
         fontSize: 11,
@@ -941,13 +924,13 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         padding: 40,
         backgroundColor: C.surface,
-        borderRadius: 16,
+        borderRadius: WT.radius.card,
         borderWidth: 1,
         borderColor: C.border,
     },
     emptyTitle: {
-        fontSize: 18,
-        fontWeight: '700',
+        fontSize: 16,
+        fontWeight: '600',
         color: C.text,
         marginTop: 12,
     },
@@ -965,11 +948,11 @@ const styles = StyleSheet.create({
         backgroundColor: C.primary,
         paddingVertical: 10,
         paddingHorizontal: 18,
-        borderRadius: 12,
+        borderRadius: WT.radius.control,
     },
     emptyBtnText: {
-        color: '#fff',
-        fontWeight: '700',
+        color: WT.accentInk,
+        fontWeight: '600',
     },
     modalBg: {
         flex: 1,
@@ -983,7 +966,7 @@ const styles = StyleSheet.create({
         maxWidth: 600,
         maxHeight: '90%',
         backgroundColor: C.surface,
-        borderRadius: 20,
+        borderRadius: WT.radius.modal,
         borderWidth: 1,
         borderColor: C.border,
         overflow: 'hidden',
@@ -997,8 +980,8 @@ const styles = StyleSheet.create({
         borderBottomColor: C.border,
     },
     modalTitle: {
-        fontSize: 18,
-        fontWeight: '800',
+        fontSize: 16,
+        fontWeight: '600',
         color: C.text,
     },
     closeBtn: {
@@ -1054,7 +1037,7 @@ const styles = StyleSheet.create({
     },
     opChipTextActive: {
         color: C.primary,
-        fontWeight: '700',
+        fontWeight: '600',
     },
     modalFooter: {
         flexDirection: 'row',
@@ -1078,13 +1061,13 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
-        paddingVertical: 12,
+        height: 40,
         paddingHorizontal: 20,
-        borderRadius: 10,
+        borderRadius: WT.radius.control,
         backgroundColor: C.primary,
     },
     saveBtnText: {
-        color: '#fff',
-        fontWeight: '700',
+        color: WT.accentInk,
+        fontWeight: '600',
     },
 });

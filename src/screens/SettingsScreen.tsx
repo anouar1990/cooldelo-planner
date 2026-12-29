@@ -15,6 +15,7 @@ import { useWorkshop, WorkshopType } from '../context/WorkshopContext';
 import { ProUpgradeModal } from '../components/ProUpgradeModal';
 import { supabase } from '../lib/supabase';
 import { downloadCsv } from '../lib/exportCsv';
+import { WT, TABULAR_NUMS } from '../theme/workshopTokens';
 
 const WORKSHOP_TYPES: WorkshopType[] = [
     'Laser Cutting',
@@ -115,8 +116,8 @@ export default function SettingsScreen() {
 
         setTimeout(() => {
             setSaving(false);
-            if (Platform.OS === 'web') window.alert('Workshop settings saved successfully!');
-            else Alert.alert('Saved', 'Workshop settings saved successfully!');
+            if (Platform.OS === 'web') window.alert('Workshop settings saved');
+            else Alert.alert('Saved', 'Workshop settings saved');
         }, 300);
     };
 
@@ -131,8 +132,8 @@ export default function SettingsScreen() {
         if (success) {
             setShowImportModal(false);
             setImportInput('');
-            if (Platform.OS === 'web') window.alert('Backup data imported successfully!');
-            else Alert.alert('Import Success', 'Backup data imported successfully!');
+            if (Platform.OS === 'web') window.alert('Backup data imported successfully.');
+            else Alert.alert('Import Success', 'Backup data imported successfully.');
         } else {
             if (Platform.OS === 'web') window.alert('Invalid JSON backup file format.');
             else Alert.alert('Import Error', 'Invalid JSON backup file format.');
@@ -225,12 +226,12 @@ export default function SettingsScreen() {
             <ResponsiveContainer>
                 {/* Header */}
                 <View style={styles.header}>
-                    <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-                        <ArrowLeft color="#FFFFFF" size={20} />
+                    <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()} accessibilityLabel="Go back">
+                        <ArrowLeft color={WT.text} size={16} strokeWidth={1.5} />
                     </TouchableOpacity>
-                    <Text style={styles.headerTitle}>Workshop Settings</Text>
+                    <Text style={styles.headerTitle}>Workshop settings</Text>
                     <TouchableOpacity style={styles.saveHeaderBtn} onPress={handleSave} disabled={saving}>
-                        {saving ? <ActivityIndicator color="#FFF" size="small" /> : <Save color="#FFF" size={16} />}
+                        {saving ? <ActivityIndicator color={WT.accentInk} size="small" /> : <Save color={WT.accentInk} size={16} strokeWidth={1.75} />}
                         <Text style={styles.saveHeaderBtnText}>{saving ? 'Saving...' : 'Save'}</Text>
                     </TouchableOpacity>
                 </View>
@@ -239,18 +240,18 @@ export default function SettingsScreen() {
                     {/* General Information */}
                     <View style={styles.card}>
                         <View style={styles.cardHeader}>
-                            <User color="#FE7733" size={20} />
-                            <Text style={styles.cardTitle}>General Workshop Profile</Text>
+                            <User color={WT.muted} size={16} strokeWidth={1.5} />
+                            <Text style={styles.cardTitle}>General workshop profile</Text>
                         </View>
 
                         {/* Logo Preview & Input */}
-                        <Text style={styles.label}>Workshop Logo URL</Text>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+                        <Text style={styles.label}>Workshop logo URL</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 }}>
                             {logoUrl ? (
-                                <Image source={{ uri: logoUrl }} style={{ width: 48, height: 48, borderRadius: 12, borderWidth: 1, borderColor: '#FE7733' }} />
+                                <Image source={{ uri: logoUrl }} style={{ width: 48, height: 48, borderRadius: WT.radius.card, borderWidth: 1, borderColor: WT.border }} />
                             ) : (
-                                <View style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: '#FE773320', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: '#FE7733' }}>
-                                    <Text style={{ color: '#FE7733', fontWeight: '800', fontSize: 18 }}>{workshopName ? workshopName.charAt(0) : 'W'}</Text>
+                                <View style={{ width: 48, height: 48, borderRadius: WT.radius.card, backgroundColor: WT.surfaceRaised, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: WT.border }}>
+                                    <Text style={{ color: WT.text, fontWeight: '600', fontSize: 16 }}>{workshopName ? workshopName.charAt(0) : 'W'}</Text>
                                 </View>
                             )}
                             <TextInput
@@ -258,102 +259,105 @@ export default function SettingsScreen() {
                                 value={logoUrl}
                                 onChangeText={setLogoUrl}
                                 placeholder="https://example.com/logo.png"
-                                placeholderTextColor="#A1A1AA"
+                                placeholderTextColor={WT.muted}
                             />
                         </View>
 
-                        <Text style={styles.label}>Workshop Name</Text>
-                        <TextInput style={styles.input} value={workshopName} onChangeText={setWorkshopName} placeholder="Apex Precision Fab" placeholderTextColor="#A1A1AA" />
+                        <Text style={styles.label}>Workshop name</Text>
+                        <TextInput style={styles.input} value={workshopName} onChangeText={setWorkshopName} placeholder="Apex Precision Fab" placeholderTextColor={WT.muted} />
 
-                        <Text style={styles.label}>Owner / Managing Engineer Name</Text>
-                        <TextInput style={styles.input} value={ownerName} onChangeText={setOwnerName} placeholder="John Doe" placeholderTextColor="#A1A1AA" />
+                        <Text style={styles.label}>Owner or managing engineer</Text>
+                        <TextInput style={styles.input} value={ownerName} onChangeText={setOwnerName} placeholder="John Doe" placeholderTextColor={WT.muted} />
 
-                        <Text style={styles.label}>Workshop Type</Text>
-                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
-                            {WORKSHOP_TYPES.map(type => (
-                                <TouchableOpacity
-                                    key={type}
-                                    onPress={() => setWorkshopType(type)}
-                                    style={{
-                                        paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, borderWidth: 1,
-                                        backgroundColor: workshopType === type ? '#FE7733' : '#18181D',
-                                        borderColor: workshopType === type ? '#FE7733' : 'rgba(255,255,255,0.08)',
-                                    }}
-                                >
-                                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#FFF' }}>{type}</Text>
-                                </TouchableOpacity>
-                            ))}
+                        <Text style={styles.label}>Workshop type</Text>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                            {WORKSHOP_TYPES.map(type => {
+                                const active = workshopType === type;
+                                return (
+                                    <TouchableOpacity
+                                        key={type}
+                                        onPress={() => setWorkshopType(type)}
+                                        style={{
+                                            paddingHorizontal: 12, height: 32, justifyContent: 'center', borderRadius: WT.radius.chip, borderWidth: 1,
+                                            backgroundColor: active ? WT.surfaceActive : WT.surfaceRaised,
+                                            borderColor: active ? WT.borderStrong : WT.border,
+                                        }}
+                                    >
+                                        <Text style={{ fontSize: 12, fontWeight: '500', color: active ? WT.text : WT.sub }}>{type}</Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
                         </View>
 
-                        <Text style={styles.label}>Primary Currency</Text>
-                        <TextInput style={styles.input} value={currency} onChangeText={setCurrency} placeholder="$ / € / DH / £" placeholderTextColor="#A1A1AA" />
+                        <Text style={styles.label}>Primary currency</Text>
+                        <TextInput style={styles.input} value={currency} onChangeText={setCurrency} placeholder="$ / € / DH / £" placeholderTextColor={WT.muted} />
                     </View>
 
                     {/* Company Details */}
                     <View style={styles.card}>
                         <View style={styles.cardHeader}>
-                            <Landmark color="#3B82F6" size={20} />
-                            <Text style={styles.cardTitle}>Company & Billing Info</Text>
+                            <Landmark color={WT.muted} size={16} strokeWidth={1.5} />
+                            <Text style={styles.cardTitle}>Company & billing info</Text>
                         </View>
 
-                        <Text style={styles.label}>Company Legal Name</Text>
-                        <TextInput style={styles.input} value={companyName} onChangeText={setCompanyName} placeholder="Atlas Technologies SARL" placeholderTextColor="#A1A1AA" />
+                        <Text style={styles.label}>Company legal name</Text>
+                        <TextInput style={styles.input} value={companyName} onChangeText={setCompanyName} placeholder="Atlas Technologies SARL" placeholderTextColor={WT.muted} />
 
-                        <Text style={styles.label}>VAT / Tax ID Number</Text>
-                        <TextInput style={styles.input} value={taxId} onChangeText={setTaxId} placeholder="MA-987654321" placeholderTextColor="#A1A1AA" />
+                        <Text style={styles.label}>VAT or tax ID</Text>
+                        <TextInput style={[styles.input, TABULAR_NUMS]} value={taxId} onChangeText={setTaxId} placeholder="MA-987654321" placeholderTextColor={WT.muted} />
 
                         <View style={{ flexDirection: 'row', gap: 12 }}>
                             <View style={{ flex: 1 }}>
                                 <Text style={styles.label}>Email</Text>
-                                <TextInput style={styles.input} value={email} onChangeText={setEmail} keyboardType="email-address" placeholder="contact@fab.com" placeholderTextColor="#A1A1AA" />
+                                <TextInput style={styles.input} value={email} onChangeText={setEmail} keyboardType="email-address" placeholder="contact@fab.com" placeholderTextColor={WT.muted} />
                             </View>
                             <View style={{ flex: 1 }}>
-                                <Text style={styles.label}>Phone Number</Text>
-                                <TextInput style={styles.input} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+212 600-000000" placeholderTextColor="#A1A1AA" />
+                                <Text style={styles.label}>Phone number</Text>
+                                <TextInput style={[styles.input, TABULAR_NUMS]} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+212 600-000000" placeholderTextColor={WT.muted} />
                             </View>
                         </View>
 
                         <View style={{ flexDirection: 'row', gap: 12 }}>
                             <View style={{ flex: 1 }}>
                                 <Text style={styles.label}>City</Text>
-                                <TextInput style={styles.input} value={city} onChangeText={setCity} placeholder="Casablanca" placeholderTextColor="#A1A1AA" />
+                                <TextInput style={styles.input} value={city} onChangeText={setCity} placeholder="Casablanca" placeholderTextColor={WT.muted} />
                             </View>
                             <View style={{ flex: 1 }}>
                                 <Text style={styles.label}>Country</Text>
-                                <TextInput style={styles.input} value={country} onChangeText={setCountry} placeholder="Morocco" placeholderTextColor="#A1A1AA" />
+                                <TextInput style={styles.input} value={country} onChangeText={setCountry} placeholder="Morocco" placeholderTextColor={WT.muted} />
                             </View>
                         </View>
 
-                        <Text style={styles.label}>Street Address</Text>
-                        <TextInput style={styles.input} value={address} onChangeText={setAddress} placeholder="Boulevard Mohamed V" placeholderTextColor="#A1A1AA" />
+                        <Text style={styles.label}>Street address</Text>
+                        <TextInput style={styles.input} value={address} onChangeText={setAddress} placeholder="Boulevard Mohamed V" placeholderTextColor={WT.muted} />
                     </View>
 
                     {/* Machine Specs */}
                     <View style={styles.card}>
                         <View style={styles.cardHeader}>
-                            <Cpu color="#10B981" size={20} />
-                            <Text style={styles.cardTitle}>Primary Laser & CNC Machine</Text>
+                            <Cpu color={WT.muted} size={16} strokeWidth={1.5} />
+                            <Text style={styles.cardTitle}>Primary laser & CNC machine</Text>
                         </View>
 
                         <View style={{ flexDirection: 'row', gap: 12 }}>
                             <View style={{ flex: 1 }}>
-                                <Text style={styles.label}>Machine Name</Text>
-                                <TextInput style={styles.input} value={machineName} onChangeText={setMachineName} placeholder="Nova 51" placeholderTextColor="#A1A1AA" />
+                                <Text style={styles.label}>Machine name</Text>
+                                <TextInput style={styles.input} value={machineName} onChangeText={setMachineName} placeholder="Nova 51" placeholderTextColor={WT.muted} />
                             </View>
                             <View style={{ flex: 1 }}>
                                 <Text style={styles.label}>Brand</Text>
-                                <TextInput style={styles.input} value={machineBrand} onChangeText={setMachineBrand} placeholder="Thunder Laser" placeholderTextColor="#A1A1AA" />
+                                <TextInput style={styles.input} value={machineBrand} onChangeText={setMachineBrand} placeholder="Thunder Laser" placeholderTextColor={WT.muted} />
                             </View>
                         </View>
 
                         <View style={{ flexDirection: 'row', gap: 12 }}>
                             <View style={{ flex: 1 }}>
-                                <Text style={styles.label}>Laser Power (Watts)</Text>
-                                <TextInput style={styles.input} value={machinePower} onChangeText={setMachinePower} keyboardType="numeric" placeholder="130" placeholderTextColor="#A1A1AA" />
+                                <Text style={styles.label}>Laser power (watts)</Text>
+                                <TextInput style={[styles.input, TABULAR_NUMS]} value={machinePower} onChangeText={setMachinePower} keyboardType="numeric" placeholder="130" placeholderTextColor={WT.muted} />
                             </View>
                             <View style={{ flex: 1 }}>
-                                <Text style={styles.label}>Working Area</Text>
-                                <TextInput style={styles.input} value={machineArea} onChangeText={setMachineArea} placeholder="1300x900 mm" placeholderTextColor="#A1A1AA" />
+                                <Text style={styles.label}>Working area</Text>
+                                <TextInput style={[styles.input, TABULAR_NUMS]} value={machineArea} onChangeText={setMachineArea} placeholder="1300x900 mm" placeholderTextColor={WT.muted} />
                             </View>
                         </View>
                     </View>
@@ -361,50 +365,53 @@ export default function SettingsScreen() {
                     {/* Preferences & Languages */}
                     <View style={styles.card}>
                         <View style={styles.cardHeader}>
-                            <Globe color="#8B5CF6" size={20} />
-                            <Text style={styles.cardTitle}>Preferences & Language</Text>
+                            <Globe color={WT.muted} size={16} strokeWidth={1.5} />
+                            <Text style={styles.cardTitle}>Preferences & language</Text>
                         </View>
 
-                        <Text style={styles.label}>Application Language</Text>
-                        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+                        <Text style={styles.label}>Application language</Text>
+                        <View style={{ flexDirection: 'row', gap: 8 }}>
                             {[
                                 { code: 'en', label: 'English' },
                                 { code: 'fr', label: 'Français' },
                                 { code: 'es', label: 'Español' },
-                            ].map(item => (
-                                <TouchableOpacity
-                                    key={item.code}
-                                    onPress={() => setLanguage(item.code as any)}
-                                    style={{
-                                        flex: 1, paddingVertical: 10, borderRadius: 10, borderWidth: 1, alignItems: 'center',
-                                        backgroundColor: language === item.code ? '#FE7733' : '#18181D',
-                                        borderColor: language === item.code ? '#FE7733' : 'rgba(255,255,255,0.08)',
-                                    }}
-                                >
-                                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFF' }}>{item.label}</Text>
-                                </TouchableOpacity>
-                            ))}
+                            ].map(item => {
+                                const active = language === item.code;
+                                return (
+                                    <TouchableOpacity
+                                        key={item.code}
+                                        onPress={() => setLanguage(item.code as any)}
+                                        style={{
+                                            flex: 1, height: 36, borderRadius: WT.radius.control, borderWidth: 1, alignItems: 'center', justifyContent: 'center',
+                                            backgroundColor: active ? WT.surfaceActive : WT.surfaceRaised,
+                                            borderColor: active ? WT.borderStrong : WT.border,
+                                        }}
+                                    >
+                                        <Text style={{ fontSize: 13, fontWeight: '500', color: active ? WT.text : WT.sub }}>{item.label}</Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
                         </View>
                     </View>
 
                     {/* Backup & Restore */}
                     <View style={styles.card}>
                         <View style={styles.cardHeader}>
-                            <Download color="#F59E0B" size={20} />
-                            <Text style={styles.cardTitle}>Backup & Restore Data</Text>
+                            <Download color={WT.muted} size={16} strokeWidth={1.5} />
+                            <Text style={styles.cardTitle}>Backup & restore data</Text>
                         </View>
-                        <Text style={{ fontSize: 13, color: '#A1A1AA', marginBottom: 14, lineHeight: 18 }}>
-                            Export full JSON backups of your materials, orders, invoices, and profile to restore anytime.
+                        <Text style={{ fontSize: 13, color: WT.sub, marginBottom: 12, lineHeight: 19 }}>
+                            Export JSON backups of your materials, orders, invoices, and profile to restore anytime.
                         </Text>
-                        <View style={{ flexDirection: 'row', gap: 10 }}>
-                            <TouchableOpacity onPress={handleExportBackup} style={{ flex: 1, backgroundColor: 'rgba(245,158,11,0.15)', borderWidth: 1, borderColor: '#F59E0B', borderRadius: 10, paddingVertical: 10, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}>
-                                <Download color="#F59E0B" size={16} />
-                                <Text style={{ color: '#F59E0B', fontWeight: '800', fontSize: 12 }}>Export Backup JSON</Text>
+                        <View style={{ flexDirection: 'row', gap: 12 }}>
+                            <TouchableOpacity onPress={handleExportBackup} style={{ flex: 1, backgroundColor: WT.surfaceRaised, borderWidth: 1, borderColor: WT.border, borderRadius: WT.radius.control, height: 36, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 }}>
+                                <Download color={WT.muted} size={16} strokeWidth={1.5} />
+                                <Text style={{ color: WT.text, fontWeight: '500', fontSize: 13 }}>Export backup JSON</Text>
                             </TouchableOpacity>
 
-                            <TouchableOpacity onPress={() => setShowImportModal(true)} style={{ flex: 1, backgroundColor: 'rgba(59,130,246,0.15)', borderWidth: 1, borderColor: '#3B82F6', borderRadius: 10, paddingVertical: 10, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}>
-                                <Upload color="#3B82F6" size={16} />
-                                <Text style={{ color: '#3B82F6', fontWeight: '800', fontSize: 12 }}>Restore Backup</Text>
+                            <TouchableOpacity onPress={() => setShowImportModal(true)} style={{ flex: 1, backgroundColor: WT.surfaceRaised, borderWidth: 1, borderColor: WT.border, borderRadius: WT.radius.control, height: 36, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 }}>
+                                <Upload color={WT.muted} size={16} strokeWidth={1.5} />
+                                <Text style={{ color: WT.text, fontWeight: '500', fontSize: 13 }}>Restore backup</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -412,12 +419,12 @@ export default function SettingsScreen() {
                     {/* Subscription Details */}
                     <View style={styles.card}>
                         <View style={styles.cardHeader}>
-                            <CreditCard color="#F59E0B" size={20} />
-                            <Text style={styles.cardTitle}>Subscription Details</Text>
+                            <CreditCard color={WT.muted} size={16} strokeWidth={1.5} />
+                            <Text style={styles.cardTitle}>Subscription details</Text>
                         </View>
                         <View style={styles.subInfo}>
                             <View>
-                                <Text style={styles.subPlanLabel}>Active Plan</Text>
+                                <Text style={styles.subPlanLabel}>Active plan</Text>
                                 <Text style={styles.subPlanValue}>
                                     {subscription.plan === 'pro'
                                         ? 'Workshop Pro'
@@ -428,7 +435,7 @@ export default function SettingsScreen() {
                             </View>
                             <View style={{ alignItems: 'flex-end' }}>
                                 <Text style={styles.subPlanLabel}>Billing</Text>
-                                <Text style={styles.subPlanValue}>
+                                <Text style={[styles.subPlanValue, TABULAR_NUMS]}>
                                     {subscription.plan === 'pro'
                                         ? subscription.billingCycle === 'annual'
                                             ? '$149/yr'
@@ -441,7 +448,7 @@ export default function SettingsScreen() {
                                 </Text>
                             </View>
                         </View>
-                        <Text style={{ fontSize: 12, color: '#A1A1AA', marginTop: 10, lineHeight: 17 }}>
+                        <Text style={{ fontSize: 12, color: WT.sub, marginTop: 12, lineHeight: 18 }}>
                             AI Vector Studio generations use separate pay-as-you-go AI Wallet Credit Packs and are not included in monthly subscription allowances.
                         </Text>
                         <TouchableOpacity
@@ -454,13 +461,13 @@ export default function SettingsScreen() {
                             }}
                             disabled={checkoutLoading}
                             style={{
-                                marginTop: 14,
-                                backgroundColor: isPro || isStarter ? 'rgba(254,119,51,0.14)' : '#FE7733',
+                                marginTop: 16,
+                                backgroundColor: isPro || isStarter ? WT.surfaceRaised : WT.accent,
                                 borderWidth: 1,
-                                borderColor: '#FE7733',
-                                borderRadius: 10,
-                                paddingVertical: 12,
-                                paddingHorizontal: 14,
+                                borderColor: isPro || isStarter ? WT.borderStrong : WT.accent,
+                                borderRadius: WT.radius.control,
+                                height: 40,
+                                paddingHorizontal: 16,
                                 flexDirection: 'row',
                                 alignItems: 'center',
                                 justifyContent: 'center',
@@ -471,12 +478,12 @@ export default function SettingsScreen() {
                             accessibilityLabel={isPro || isStarter ? 'Manage Subscription and Cancel' : 'Upgrade to Starter or Pro'}
                         >
                             {checkoutLoading ? (
-                                <ActivityIndicator color={isPro || isStarter ? '#FE7733' : '#09090B'} size="small" />
+                                <ActivityIndicator color={isPro || isStarter ? WT.text : WT.accentInk} size="small" />
                             ) : (
                                 <>
-                                    <ExternalLink color={isPro || isStarter ? '#FE7733' : '#09090B'} size={15} />
-                                    <Text style={{ color: isPro || isStarter ? '#FE7733' : '#09090B', fontWeight: '800', fontSize: 13 }}>
-                                        {isPro || isStarter ? 'Manage Subscription & Cancel' : 'Upgrade to Starter or Pro'}
+                                    <ExternalLink color={isPro || isStarter ? WT.sub : WT.accentInk} size={16} strokeWidth={1.5} />
+                                    <Text style={{ color: isPro || isStarter ? WT.text : WT.accentInk, fontWeight: '600', fontSize: 13 }}>
+                                        {isPro || isStarter ? 'Manage subscription & cancel' : 'Upgrade to Starter or Pro'}
                                     </Text>
                                 </>
                             )}
@@ -578,23 +585,23 @@ export default function SettingsScreen() {
                     )}
 
                     {/* Danger Zone */}
-                    <View style={[styles.card, { borderColor: '#EF4444' + '30' }]}>
+                    <View style={[styles.card, { borderColor: 'rgba(229,72,77,0.28)' }]}>
                         <View style={styles.cardHeader}>
-                            <Trash2 color="#EF4444" size={20} />
-                            <Text style={[styles.cardTitle, { color: '#EF4444' }]}>Danger Zone</Text>
+                            <Trash2 color={WT.danger} size={16} strokeWidth={1.5} />
+                            <Text style={[styles.cardTitle, { color: WT.danger }]}>Danger zone</Text>
                         </View>
                         <Text style={styles.dangerText}>
-                            Deleting your account will permanently wipe all your data from our database. There is no way to recover your settings or projects once done.
+                            Deleting your account permanently removes all data from our database. Settings and projects cannot be recovered.
                         </Text>
-                        <TouchableOpacity 
-                            style={styles.deleteBtn} 
+                        <TouchableOpacity
+                            style={styles.deleteBtn}
                             onPress={() => {
                                 setDisclaimerChecked(false);
                                 setIsDeleteModalVisible(true);
                             }}
                         >
-                            <Trash2 color="#FFF" size={16} style={{ marginRight: 6 }} />
-                            <Text style={styles.deleteBtnText}>Delete My Account</Text>
+                            <Trash2 color="#FFF" size={16} strokeWidth={1.5} />
+                            <Text style={styles.deleteBtnText}>Delete my account</Text>
                         </TouchableOpacity>
                     </View>
                 </ScrollView>
@@ -608,17 +615,15 @@ export default function SettingsScreen() {
                 >
                     <View style={styles.modalOverlay}>
                         <View style={styles.modalCard}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-                                <AlertTriangle color="#EF4444" size={20} strokeWidth={2} />
-                                <Text style={styles.modalTitle}>Permanent Account Deletion</Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                <AlertTriangle color={WT.danger} size={16} strokeWidth={1.5} />
+                                <Text style={styles.modalTitle}>Permanent account deletion</Text>
                             </View>
-                            
+
                             <Text style={styles.modalWarningText}>
-                                This action is permanent and absolute. 
+                                This action is permanent. All projects, materials, clients, invoices, machine profiles, templates, and settings will be deleted.
                                 {"\n\n"}
-                                All of your projects, materials logs, client lists, invoices, machine profiles, templates, and settings will be deleted forever.
-                                {"\n\n"}
-                                For security and privacy reasons, we do not keep backups of deleted profiles. Your data <Text style={{ fontWeight: 'bold', color: '#FFF' }}>cannot be recovered</Text> under any circumstances.
+                                Deleted profiles are not backed up and your data <Text style={{ fontWeight: '600', color: WT.text }}>cannot be recovered</Text>.
                             </Text>
 
                             <TouchableOpacity
@@ -660,9 +665,9 @@ export default function SettingsScreen() {
                 <ProUpgradeModal
                     visible={showProModal}
                     onClose={() => setShowProModal(false)}
-                    featureName="CSV & Excel Data Export"
-                    actionTitle="Export Projects, Materials & Clients"
-                    description="Upgrade to Pro ($19/mo) to download your full workshop data in Excel/CSV format for accounting, tax reporting, and offline backups!"
+                    featureName="CSV & Excel data export"
+                    actionTitle="Export projects, materials & clients"
+                    description="Upgrade to Pro ($19/mo) to download your full workshop data in Excel or CSV format."
                 />
 
             </ResponsiveContainer>
@@ -671,79 +676,79 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-    safe: { flex: 1, backgroundColor: '#09090B' },
+    safe: { flex: 1, backgroundColor: WT.bg },
     loadingWrap: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     header: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-        paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.08)',
+        paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: WT.border,
         height: 56,
     },
     backBtn: {
-        width: 40, height: 40, borderRadius: 20,
-        backgroundColor: '#131316', justifyContent: 'center', alignItems: 'center',
-        borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)',
+        width: 36, height: 36, borderRadius: WT.radius.control,
+        backgroundColor: WT.surface, justifyContent: 'center', alignItems: 'center',
+        borderWidth: 1, borderColor: WT.border,
     },
-    headerTitle: { fontSize: 18, fontWeight: '800', color: '#FFFFFF' },
+    headerTitle: { fontSize: 16, fontWeight: '600', color: WT.text },
     saveHeaderBtn: {
-        backgroundColor: '#FE7733', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10,
+        backgroundColor: WT.accent, paddingHorizontal: 14, height: 36, borderRadius: WT.radius.control,
         flexDirection: 'row', alignItems: 'center', gap: 6,
     },
-    saveHeaderBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
+    saveHeaderBtnText: { color: WT.accentInk, fontWeight: '600', fontSize: 13 },
     scroll: { padding: 16, gap: 16, paddingBottom: 40 },
     card: {
-        backgroundColor: '#131316', borderRadius: 16,
-        borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', padding: 16,
+        backgroundColor: WT.surface, borderRadius: WT.radius.card,
+        borderWidth: 1, borderColor: WT.border, padding: 20,
     },
     cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
-    cardTitle: { fontSize: 15, fontWeight: '700', color: '#FFFFFF' },
-    label: { fontSize: 12, fontWeight: '700', color: '#A1A1AA', marginBottom: 6 },
+    cardTitle: { fontSize: 15, fontWeight: '500', color: WT.text },
+    label: { fontSize: 12, fontWeight: '500', color: WT.sub, marginBottom: 8 },
     input: {
-        backgroundColor: '#09090B', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)',
-        borderRadius: 10, paddingVertical: 10, paddingHorizontal: 14, color: '#FFFFFF',
-        fontSize: 14, marginBottom: 14,
+        backgroundColor: WT.surfaceRaised, borderWidth: 1, borderColor: WT.border,
+        borderRadius: WT.radius.control, height: 40, paddingHorizontal: 12, color: WT.text,
+        fontSize: 13, marginBottom: 12,
     },
-    textArea: { height: 60, textAlignVertical: 'top' },
+    textArea: { height: 64, textAlignVertical: 'top' },
     saveBtn: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-        backgroundColor: '#10B981', borderRadius: 12, paddingVertical: 12, marginTop: 8,
+        backgroundColor: WT.accent, borderRadius: WT.radius.control, height: 40, marginTop: 8,
     },
-    saveBtnText: { color: '#FFF', fontWeight: '700', fontSize: 14 },
+    saveBtnText: { color: WT.accentInk, fontWeight: '600', fontSize: 13 },
 
     subInfo: {
         flexDirection: 'row', justifyContent: 'space-between',
-        backgroundColor: 'rgba(255,255,255,0.02)', padding: 12, borderRadius: 12,
-        borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)',
+        backgroundColor: WT.surfaceRaised, padding: 12, borderRadius: WT.radius.control,
+        borderWidth: 1, borderColor: WT.border,
     },
-    subPlanLabel: { fontSize: 11, color: '#A1A1AA', fontWeight: '600' },
-    subPlanValue: { fontSize: 15, fontWeight: '800', color: '#FFFFFF', marginTop: 4 },
+    subPlanLabel: { fontSize: 12, color: WT.muted, fontWeight: '400' },
+    subPlanValue: { fontSize: 15, fontWeight: '600', color: WT.text, marginTop: 4 },
 
-    securityDesc: { fontSize: 13, color: '#A1A1AA', lineHeight: 19, marginBottom: 14 },
+    securityDesc: { fontSize: 13, color: WT.sub, lineHeight: 19, marginBottom: 12 },
     fieldGroup: { marginBottom: 12 },
     passwordInputRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#1C1C1F',
+        backgroundColor: WT.surfaceRaised,
         borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.08)',
-        borderRadius: 10,
+        borderColor: WT.border,
+        borderRadius: WT.radius.control,
     },
     passwordInput: {
         flex: 1,
         paddingHorizontal: 12,
-        paddingVertical: 11,
-        fontSize: 14,
-        color: '#EDEDED',
+        height: 40,
+        fontSize: 13,
+        color: WT.text,
     },
     eyeToggleBtn: {
         paddingHorizontal: 12,
-        paddingVertical: 10,
+        height: 40,
         justifyContent: 'center',
         alignItems: 'center',
     },
     passwordErrorText: {
         fontSize: 12,
-        color: '#E5484D',
-        marginBottom: 10,
+        color: WT.danger,
+        marginBottom: 8,
     },
     passwordSuccessRow: {
         flexDirection: 'row',
@@ -754,128 +759,128 @@ const styles = StyleSheet.create({
     passwordSuccessText: {
         flex: 1,
         fontSize: 12,
-        color: '#4CC38A',
-        lineHeight: 17,
+        color: WT.positive,
+        lineHeight: 18,
     },
     passwordSaveBtn: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         gap: 8,
-        backgroundColor: '#FE7733',
-        borderRadius: 10,
-        paddingVertical: 12,
+        backgroundColor: WT.accent,
+        borderRadius: WT.radius.control,
+        height: 40,
         marginTop: 4,
     },
     passwordSaveBtnDisabled: {
         opacity: 0.5,
     },
     passwordSaveBtnText: {
-        color: '#111113',
-        fontWeight: '700',
+        color: WT.accentInk,
+        fontWeight: '600',
         fontSize: 13,
     },
 
-    dangerText: { fontSize: 13, color: '#A1A1AA', lineHeight: 18, marginBottom: 14 },
+    dangerText: { fontSize: 13, color: WT.sub, lineHeight: 19, marginBottom: 12 },
     deleteBtn: {
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-        backgroundColor: '#EF4444', borderRadius: 12, paddingVertical: 12,
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+        backgroundColor: WT.danger, borderRadius: WT.radius.control, height: 40,
     },
-    deleteBtnText: { color: '#FFF', fontWeight: '700', fontSize: 14 },
+    deleteBtnText: { color: '#FFF', fontWeight: '600', fontSize: 13 },
 
     modalOverlay: {
         flex: 1,
-        backgroundColor: 'rgba(0, 0, 0, 0.85)',
+        backgroundColor: 'rgba(0, 0, 0, 0.75)',
         justifyContent: 'center',
         alignItems: 'center',
         padding: 24,
     },
     modalCard: {
-        backgroundColor: '#131316',
-        borderRadius: 20,
+        backgroundColor: WT.surface,
+        borderRadius: WT.radius.modal,
         borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.08)',
+        borderColor: WT.border,
         padding: 24,
         width: '100%',
         maxWidth: 440,
         gap: 16,
     },
     modalTitle: {
-        fontSize: 18,
-        fontWeight: '800',
-        color: '#FFFFFF',
+        fontSize: 16,
+        fontWeight: '600',
+        color: WT.text,
     },
     modalWarningText: {
         fontSize: 13,
-        color: '#A1A1AA',
+        color: WT.sub,
         lineHeight: 19,
     },
     checkboxContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 10,
-        backgroundColor: 'rgba(255,255,255,0.02)',
+        gap: 12,
+        backgroundColor: WT.surfaceRaised,
         borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.08)',
-        borderRadius: 12,
+        borderColor: WT.border,
+        borderRadius: WT.radius.control,
         padding: 12,
-        marginVertical: 4,
     },
     checkbox: {
-        width: 18,
-        height: 18,
+        width: 16,
+        height: 16,
         borderRadius: 4,
-        borderWidth: 2,
-        borderColor: '#A1A1AA',
+        borderWidth: 1.5,
+        borderColor: WT.muted,
         justifyContent: 'center',
         alignItems: 'center',
     },
     checkboxActive: {
-        borderColor: '#FE7733',
-        backgroundColor: '#FE7733',
+        borderColor: WT.accent,
+        backgroundColor: WT.accent,
     },
     checkboxCheck: {
         width: 8,
         height: 8,
-        backgroundColor: '#FFF',
-        borderRadius: 1.5,
+        backgroundColor: WT.accentInk,
+        borderRadius: 2,
     },
     checkboxLabel: {
         flex: 1,
-        fontSize: 11,
-        color: '#FFFFFF',
-        lineHeight: 15,
+        fontSize: 12,
+        color: WT.text,
+        lineHeight: 16,
     },
     modalActions: {
         flexDirection: 'row',
-        gap: 10,
-        marginTop: 8,
+        gap: 12,
+        marginTop: 4,
     },
     modalCancelBtn: {
         flex: 1,
         borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.08)',
-        borderRadius: 12,
-        paddingVertical: 12,
+        borderColor: WT.border,
+        backgroundColor: WT.surfaceRaised,
+        borderRadius: WT.radius.control,
+        height: 40,
         alignItems: 'center',
         justifyContent: 'center',
     },
     modalCancelText: {
-        color: '#A1A1AA',
-        fontWeight: '700',
-        fontSize: 14,
+        color: WT.text,
+        fontWeight: '500',
+        fontSize: 13,
     },
     modalDeleteBtn: {
         flex: 2,
-        backgroundColor: '#EF4444',
-        borderRadius: 12,
-        paddingVertical: 12,
+        backgroundColor: WT.danger,
+        borderRadius: WT.radius.control,
+        height: 40,
         alignItems: 'center',
         justifyContent: 'center',
     },
     modalDeleteText: {
         color: '#FFF',
-        fontWeight: '700',
-        fontSize: 14,
+        fontWeight: '600',
+        fontSize: 13,
     },
 });

@@ -1,27 +1,17 @@
 import React, { useState } from 'react';
 import {
     View, Text, StyleSheet, SafeAreaView, ScrollView,
-    TouchableOpacity, TextInput, Modal, Platform, Alert,
+    TouchableOpacity, TextInput, Modal, Platform,
 } from 'react-native';
-import { Package, Plus, Pencil, Trash2, X, Check, Layers, DollarSign } from 'lucide-react-native';
-
-const C = {
-    bg: '#09090B', surface: '#131316', surface2: '#18181D',
-    border: 'rgba(255,255,255,0.07)', primary: '#FE7733',
-    green: '#10B981', amber: '#F59E0B', red: '#EF4444',
-    text: '#FFFFFF', sub: '#A1A1AA', dim: '#71717A',
-};
+import { Package, Plus, Pencil, Trash2, X, Check } from 'lucide-react-native';
 
 import { useWorkshop, MaterialItem as Material } from '../context/WorkshopContext';
 import { useRequireVerification } from '../context/VerificationContext';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { ResponsiveContainer } from '../components/ResponsiveContainer';
+import { WT, TABULAR_NUMS } from '../theme/workshopTokens';
 
 const TYPES = ['Wood', 'Acrylic', 'Metal', 'Leather', 'Fabric', 'Cardboard', 'Other'];
-const TYPE_COLORS: Record<string, string> = {
-    Wood: '#92400E', Acrylic: '#1D4ED8', Metal: '#374151', Leather: '#78350F',
-    Fabric: '#7C3AED', Cardboard: '#B45309', Other: '#6B7280',
-};
 
 const BLANK: Omit<Material, 'id'> = {
     name: '', type: 'Wood', thickness: '3', costPerUnit: 0,
@@ -44,26 +34,24 @@ export default function MaterialsScreen() {
 
     const openEdit = (m: Material) => {
         setEditing(m);
-        setForm({ name: m.name, type: m.type, thickness: m.thickness, costPerUnit: m.costPerUnit, sheetWidth: m.sheetWidth, sheetHeight: m.sheetHeight, stock: m.stock });
+        setForm({
+            name: m.name, type: m.type, thickness: m.thickness,
+            costPerUnit: m.costPerUnit, sheetWidth: m.sheetWidth,
+            sheetHeight: m.sheetHeight, stock: m.stock,
+        });
         setShowModal(true);
     };
 
     const save = () => {
         if (!form.name.trim()) return;
         const allowed = requireVerification(editing ? 'Editing material inventory' : 'Adding material to inventory', () => {
-            if (editing) {
-                updateMaterial(editing.id, form);
-            } else {
-                addMaterial(form);
-            }
+            if (editing) updateMaterial(editing.id, form);
+            else addMaterial(form);
             setShowModal(false);
         });
         if (allowed) {
-            if (editing) {
-                updateMaterial(editing.id, form);
-            } else {
-                addMaterial(form);
-            }
+            if (editing) updateMaterial(editing.id, form);
+            else addMaterial(form);
             setShowModal(false);
         }
     };
@@ -81,75 +69,78 @@ export default function MaterialsScreen() {
     const upd = (k: keyof typeof form) => (v: any) => setForm(p => ({ ...p, [k]: v }));
 
     const totalValue = materials.reduce((s, m) => s + m.costPerUnit * m.stock, 0);
+    const lowStockCount = materials.filter(m => m.stock <= 2).length;
 
     return (
         <SafeAreaView style={styles.safe}>
             <ResponsiveContainer padded={false} horizontalInset>
-            {/* Header */}
-            <View style={styles.header}>
-                <View>
-                    <View style={styles.titleRow}>
-                        <View style={styles.headerIcon}><Package color={C.primary} size={20} /></View>
-                        <Text style={styles.title}>Material Inventory</Text>
+                <View style={styles.header}>
+                    <View>
+                        <Text style={styles.title}>Material inventory</Text>
+                        <Text style={styles.subtitle}>
+                            {materials.length} SKUs · ${totalValue.toFixed(2)} total value
+                        </Text>
                     </View>
-                    <Text style={styles.subtitle}>{materials.length} materials · ${totalValue.toFixed(2)} total value</Text>
+                    <TouchableOpacity style={styles.addBtn} onPress={openAdd}>
+                        <Plus color={WT.accentInk} size={16} strokeWidth={1.75} />
+                        <Text style={styles.addBtnText}>Add material</Text>
+                    </TouchableOpacity>
                 </View>
-                <TouchableOpacity style={styles.addBtn} onPress={openAdd}>
-                    <Plus color="#fff" size={18} />
-                    <Text style={styles.addBtnText}>Add Material</Text>
-                </TouchableOpacity>
-            </View>
 
-            {/* Summary bar */}
-            <View style={styles.statsBar}>
-                <StatChip label="Total SKUs" value={materials.length.toString()} color={C.primary} />
-                <StatChip label="Low Stock" value={materials.filter(m => m.stock <= 2).length.toString()} color={C.amber} />
-                <StatChip label="Inventory Value" value={`$${totalValue.toFixed(0)}`} color={C.green} />
-            </View>
+                <View style={styles.statsBar}>
+                    <StatCard label="Total SKUs" value={materials.length.toString()} dotColor={WT.sub} />
+                    <StatCard label="Low stock" value={lowStockCount.toString()} dotColor={lowStockCount > 0 ? WT.warning : WT.positive} />
+                    <StatCard label="Inventory value" value={`$${totalValue.toFixed(2)}`} dotColor={WT.positive} />
+                </View>
 
-            <ScrollView contentContainerStyle={styles.scroll}>
-                {materials.length === 0 ? (
-                    <View style={styles.emptyState}>
-                        <Package color={C.sub} size={48} opacity={0.4} />
-                        <Text style={styles.emptyTitle}>No materials yet</Text>
-                        <Text style={styles.emptyText}>Add your first material to start tracking inventory.</Text>
-                        <TouchableOpacity style={styles.addBtnLg} onPress={openAdd}>
-                            <Plus color="#fff" size={18} />
-                            <Text style={styles.addBtnText}>Add First Material</Text>
-                        </TouchableOpacity>
-                    </View>
-                ) : (
-                    <View style={styles.grid}>
-                        {materials.map(m => (
-                            <MaterialCard key={m.id} material={m} onEdit={() => openEdit(m)} onDelete={() => del(m)} />
-                        ))}
-                    </View>
-                )}
-            </ScrollView>
+                <ScrollView contentContainerStyle={styles.scroll}>
+                    {materials.length === 0 ? (
+                        <View style={styles.emptyState}>
+                            <Package color={WT.muted} size={24} strokeWidth={1.5} />
+                            <Text style={styles.emptyTitle}>No materials yet</Text>
+                            <Text style={styles.emptyText}>Add sheet materials to track stock levels and job costs</Text>
+                            <TouchableOpacity style={styles.addBtnLg} onPress={openAdd}>
+                                <Plus color={WT.accentInk} size={16} strokeWidth={1.75} />
+                                <Text style={styles.addBtnText}>Add first material</Text>
+                            </TouchableOpacity>
+                        </View>
+                    ) : (
+                        <View style={styles.grid}>
+                            {materials.map(m => (
+                                <MaterialCard key={m.id} material={m} onEdit={() => openEdit(m)} onDelete={() => del(m)} />
+                            ))}
+                        </View>
+                    )}
+                </ScrollView>
             </ResponsiveContainer>
 
-            {/* Modal */}
             <Modal visible={showModal} transparent animationType="fade">
                 <View style={styles.overlay}>
                     <View style={styles.modal}>
                         <View style={styles.modalHeader}>
-                            <Text style={styles.modalTitle}>{editing ? 'Edit Material' : 'Add Material'}</Text>
-                            <TouchableOpacity onPress={() => setShowModal(false)}>
-                                <X color={C.sub} size={22} />
+                            <Text style={styles.modalTitle}>{editing ? 'Edit material' : 'Add material'}</Text>
+                            <TouchableOpacity onPress={() => setShowModal(false)} style={styles.iconBtn}>
+                                <X color={WT.muted} size={16} strokeWidth={1.5} />
                             </TouchableOpacity>
                         </View>
 
                         <ScrollView style={styles.modalBody}>
-                            <ModalField label="Material Name" value={form.name} onChange={upd('name')} placeholder="e.g. Birch Plywood 3mm" />
-                            
+                            <ModalField label="Material name" value={form.name} onChange={upd('name')} placeholder="Birch plywood 3mm" />
+
                             <Text style={styles.label}>Type</Text>
                             <View style={styles.typeRow}>
-                                {TYPES.map(t => (
-                                    <TouchableOpacity key={t} onPress={() => upd('type')(t)}
-                                        style={[styles.typeChip, form.type === t && { backgroundColor: C.primary, borderColor: C.primary }]}>
-                                        <Text style={[styles.typeChipText, form.type === t && { color: '#fff' }]}>{t}</Text>
-                                    </TouchableOpacity>
-                                ))}
+                                {TYPES.map(t => {
+                                    const active = form.type === t;
+                                    return (
+                                        <TouchableOpacity
+                                            key={t}
+                                            onPress={() => upd('type')(t)}
+                                            style={[styles.typeChip, active && styles.typeChipActive]}
+                                        >
+                                            <Text style={[styles.typeChipText, active && styles.typeChipTextActive]}>{t}</Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
                             </View>
 
                             <View style={styles.mrow}>
@@ -157,18 +148,18 @@ export default function MaterialsScreen() {
                                     <ModalField label="Thickness (mm)" value={form.thickness} onChange={upd('thickness')} placeholder="3" numeric />
                                 </View>
                                 <View style={{ flex: 1 }}>
-                                    <ModalField label="Cost / Sheet ($)" value={form.costPerUnit.toString()} onChange={v => upd('costPerUnit')(parseFloat(v)||0)} placeholder="18.00" numeric />
+                                    <ModalField label="Cost per sheet ($)" value={form.costPerUnit.toString()} onChange={v => upd('costPerUnit')(parseFloat(v) || 0)} placeholder="18.00" numeric />
                                 </View>
                             </View>
                             <View style={styles.mrow}>
                                 <View style={{ flex: 1 }}>
-                                    <ModalField label="Sheet Width (mm)" value={form.sheetWidth.toString()} onChange={v => upd('sheetWidth')(parseFloat(v)||0)} placeholder="600" numeric />
+                                    <ModalField label="Sheet width (mm)" value={form.sheetWidth.toString()} onChange={v => upd('sheetWidth')(parseFloat(v) || 0)} placeholder="600" numeric />
                                 </View>
                                 <View style={{ flex: 1 }}>
-                                    <ModalField label="Sheet Height (mm)" value={form.sheetHeight.toString()} onChange={v => upd('sheetHeight')(parseFloat(v)||0)} placeholder="400" numeric />
+                                    <ModalField label="Sheet height (mm)" value={form.sheetHeight.toString()} onChange={v => upd('sheetHeight')(parseFloat(v) || 0)} placeholder="400" numeric />
                                 </View>
                             </View>
-                            <ModalField label="Stock (sheets)" value={form.stock.toString()} onChange={v => upd('stock')(parseInt(v)||0)} placeholder="10" numeric />
+                            <ModalField label="Stock (sheets)" value={form.stock.toString()} onChange={v => upd('stock')(parseInt(v, 10) || 0)} placeholder="10" numeric />
                         </ScrollView>
 
                         <View style={styles.modalActions}>
@@ -176,21 +167,20 @@ export default function MaterialsScreen() {
                                 <Text style={styles.cancelBtnText}>Cancel</Text>
                             </TouchableOpacity>
                             <TouchableOpacity style={styles.saveBtn} onPress={save}>
-                                <Check color="#fff" size={18} />
-                                <Text style={styles.saveBtnText}>{editing ? 'Update' : 'Add Material'}</Text>
+                                <Check color={WT.accentInk} size={16} strokeWidth={1.75} />
+                                <Text style={styles.saveBtnText}>{editing ? 'Update' : 'Add material'}</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
                 </View>
             </Modal>
 
-            {/* Confirm Delete Material Modal */}
             <ConfirmDeleteModal
                 visible={materialToDelete !== null}
-                title="Delete Material"
+                title="Delete material"
                 itemName={materialToDelete ? `${materialToDelete.name} (${materialToDelete.thickness}mm)` : undefined}
-                message="Are you sure you want to delete this sheet material from your inventory? Any linked estimates will retain their saved cost."
-                confirmText="Delete Material"
+                message="Delete this sheet material from inventory? Linked estimates will keep their saved cost."
+                confirmText="Delete material"
                 onConfirm={handleConfirmDeleteMaterial}
                 onCancel={() => setMaterialToDelete(null)}
             />
@@ -199,46 +189,50 @@ export default function MaterialsScreen() {
 }
 
 function MaterialCard({ material: m, onEdit, onDelete }: { material: Material; onEdit: () => void; onDelete: () => void }) {
-    const color = TYPE_COLORS[m.type] ?? C.sub;
     const lowStock = m.stock <= 2;
     return (
         <View style={styles.card}>
             <View style={styles.cardTop}>
-                <View style={[styles.typeTag, { backgroundColor: color + '15', borderColor: color + '40' }]}>
-                    <Text style={[styles.typeTagText, { color }]}>{m.type}</Text>
+                <View style={styles.typeTag}>
+                    <Text style={styles.typeTagText}>{m.type}</Text>
                 </View>
                 <View style={styles.cardActions}>
-                    <TouchableOpacity onPress={onEdit} style={styles.iconBtn}>
-                        <Pencil color={C.sub} size={16} />
+                    <TouchableOpacity onPress={onEdit} style={styles.iconBtn} accessibilityLabel={`Edit ${m.name}`}>
+                        <Pencil color={WT.muted} size={16} strokeWidth={1.5} />
                     </TouchableOpacity>
-                    <TouchableOpacity onPress={onDelete} style={styles.iconBtn}>
-                        <Trash2 color={C.red} size={16} />
+                    <TouchableOpacity onPress={onDelete} style={styles.iconBtn} accessibilityLabel={`Delete ${m.name}`}>
+                        <Trash2 color={WT.muted} size={16} strokeWidth={1.5} />
                     </TouchableOpacity>
                 </View>
             </View>
             <Text style={styles.cardName}>{m.name}</Text>
             <View style={styles.cardMeta}>
-                <View style={styles.metaItem}><Layers color={C.sub} size={13}/><Text style={styles.metaText}>{m.thickness}mm</Text></View>
-                <View style={styles.metaItem}><DollarSign color={C.sub} size={13}/><Text style={styles.metaText}>${m.costPerUnit.toFixed(2)}/sheet</Text></View>
+                <Text style={styles.metaText}>{m.thickness} mm</Text>
+                <Text style={styles.metaDot}>·</Text>
+                <Text style={styles.metaText}>{m.sheetWidth}×{m.sheetHeight} mm</Text>
             </View>
-            <View style={styles.sheetSize}>
-                <Text style={styles.sheetSizeText}>{m.sheetWidth}×{m.sheetHeight}mm</Text>
-            </View>
+            <Text style={styles.priceText}>${m.costPerUnit.toFixed(2)} / sheet</Text>
             <View style={styles.cardBottom}>
                 <Text style={styles.stockLabel}>Stock</Text>
-                <View style={[styles.stockBadge, { backgroundColor: lowStock ? C.red + '15' : C.green + '15', borderColor: lowStock ? C.red : C.green }]}>
-                    <Text style={[styles.stockValue, { color: lowStock ? C.red : C.green }]}>{m.stock} sheets{lowStock ? ' (Low)' : ''}</Text>
+                <View style={styles.stockStatus}>
+                    <View style={[styles.statusDot, { backgroundColor: lowStock ? WT.danger : WT.positive }]} />
+                    <Text style={[styles.stockValue, { color: lowStock ? WT.danger : WT.text }]}>
+                        {m.stock} sheets{lowStock ? ' · low' : ''}
+                    </Text>
                 </View>
             </View>
         </View>
     );
 }
 
-function StatChip({ label, value, color }: { label: string; value: string; color: string }) {
+function StatCard({ label, value, dotColor }: { label: string; value: string; dotColor: string }) {
     return (
-        <View style={[styles.statChip, { borderColor: color + '30', backgroundColor: color + '10' }]}>
-            <Text style={[styles.statChipValue, { color }]}>{value}</Text>
-            <Text style={styles.statChipLabel}>{label}</Text>
+        <View style={styles.statCard}>
+            <View style={styles.statLabelRow}>
+                <View style={[styles.statusDot, { backgroundColor: dotColor }]} />
+                <Text style={styles.statLabel}>{label}</Text>
+            </View>
+            <Text style={styles.statValue}>{value}</Text>
         </View>
     );
 }
@@ -249,67 +243,201 @@ function ModalField({ label, value, onChange, placeholder, numeric }: {
     return (
         <View style={styles.mField}>
             <Text style={styles.label}>{label}</Text>
-            <TextInput style={styles.minput} value={value} onChangeText={onChange}
-                placeholder={placeholder} placeholderTextColor={C.sub}
-                keyboardType={numeric ? 'decimal-pad' : 'default'} />
+            <TextInput
+                style={[styles.minput, numeric && TABULAR_NUMS]}
+                value={value}
+                onChangeText={onChange}
+                placeholder={placeholder}
+                placeholderTextColor={WT.muted}
+                keyboardType={numeric ? 'decimal-pad' : 'default'}
+            />
         </View>
     );
 }
 
 const styles = StyleSheet.create({
-    safe: { flex: 1, backgroundColor: C.bg },
-    header: { padding: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 },
-    headerIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: C.primary + '15', justifyContent: 'center', alignItems: 'center', marginRight: 10 },
-    titleRow: { flexDirection: 'row', alignItems: 'center' },
-    title: { fontSize: 20, fontWeight: '800', color: C.text },
-    subtitle: { fontSize: 12, color: C.sub, marginTop: 4, marginLeft: 46 },
-    addBtn: { backgroundColor: C.primary, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 38, borderRadius: 10 },
-    addBtnLg: { backgroundColor: C.primary, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 24, height: 48, borderRadius: 10, marginTop: 20 },
-    addBtnText: { color: '#fff', fontSize: 13, fontWeight: '600' },
-    statsBar: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingBottom: 16, flexWrap: 'wrap' },
-    statChip: { flex: 1, minWidth: 90, borderRadius: 10, borderWidth: 1, padding: 8, alignItems: 'center' },
-    statChipValue: { fontSize: 18, fontWeight: '800' },
-    statChipLabel: { fontSize: 11, color: C.sub, marginTop: 2, fontWeight: '600' },
-    scroll: { padding: 24, paddingTop: 0, paddingBottom: 40 },
+    safe: { flex: 1, backgroundColor: WT.bg },
+    header: {
+        padding: 16,
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: 12,
+    },
+    title: { fontSize: 22, fontWeight: '600', color: WT.text, letterSpacing: -0.3 },
+    subtitle: { fontSize: 13, color: WT.sub, marginTop: 4, ...TABULAR_NUMS },
+    addBtn: {
+        backgroundColor: WT.accent,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingHorizontal: 16,
+        height: 36,
+        borderRadius: WT.radius.control,
+    },
+    addBtnLg: {
+        backgroundColor: WT.accent,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingHorizontal: 20,
+        height: 40,
+        borderRadius: WT.radius.control,
+        marginTop: 16,
+    },
+    addBtnText: { color: WT.accentInk, fontSize: 13, fontWeight: '600' },
+    statsBar: {
+        flexDirection: 'row',
+        gap: 12,
+        paddingHorizontal: 16,
+        paddingBottom: 16,
+        flexWrap: 'wrap',
+    },
+    statCard: {
+        flex: 1,
+        minWidth: 140,
+        backgroundColor: WT.surface,
+        borderColor: WT.border,
+        borderWidth: 1,
+        borderRadius: WT.radius.card,
+        padding: 16,
+        gap: 8,
+    },
+    statLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    statusDot: { width: 6, height: 6, borderRadius: 3 },
+    statLabel: { fontSize: 12, fontWeight: '500', color: WT.sub },
+    statValue: { fontSize: 24, fontWeight: '500', color: WT.text, ...TABULAR_NUMS },
+    scroll: { padding: 16, paddingTop: 0, paddingBottom: 40 },
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
-    emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 80 },
-    emptyTitle: { fontSize: 18, fontWeight: '700', color: C.text, marginTop: 16 },
-    emptyText: { fontSize: 14, color: C.sub, marginTop: 8, textAlign: 'center' },
+    emptyState: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 64,
+        backgroundColor: WT.surface,
+        borderRadius: WT.radius.card,
+        borderWidth: 1,
+        borderColor: WT.border,
+    },
+    emptyTitle: { fontSize: 15, fontWeight: '500', color: WT.text, marginTop: 12 },
+    emptyText: { fontSize: 13, color: WT.sub, marginTop: 4, textAlign: 'center' },
     card: {
-        width: 240, backgroundColor: C.surface, borderRadius: 16, padding: 18,
-        borderWidth: 1, borderColor: C.border,
-        ...Platform.select({ web: { boxShadow: '0 1px 4px rgba(0,0,0,0.05)' } as any }),
+        width: 256,
+        backgroundColor: WT.surface,
+        borderRadius: WT.radius.card,
+        padding: 20,
+        borderWidth: 1,
+        borderColor: WT.border,
     },
     cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-    typeTag: { borderRadius: 6, borderWidth: 1, paddingHorizontal: 8, paddingVertical: 3 },
-    typeTagText: { fontSize: 11, fontWeight: '700' },
+    typeTag: {
+        borderRadius: WT.radius.chip,
+        borderWidth: 1,
+        borderColor: WT.border,
+        backgroundColor: WT.surfaceRaised,
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+    },
+    typeTagText: { fontSize: 12, fontWeight: '500', color: WT.sub },
     cardActions: { flexDirection: 'row', gap: 4 },
-    iconBtn: { padding: 6 },
-    cardName: { fontSize: 15, fontWeight: '700', color: C.text, marginBottom: 10 },
-    cardMeta: { flexDirection: 'row', gap: 12, marginBottom: 8 },
-    metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    metaText: { color: C.sub, fontSize: 13 },
-    sheetSize: { marginBottom: 12 },
-    sheetSizeText: { fontSize: 12, color: C.sub },
-    cardBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: C.border, paddingTop: 10 },
-    stockLabel: { fontSize: 12, color: C.sub, fontWeight: '600' },
-    stockBadge: { borderRadius: 6, borderWidth: 1, paddingHorizontal: 8, paddingVertical: 3 },
-    stockValue: { fontSize: 13, fontWeight: '700' },
-    overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 24 },
-    modal: { backgroundColor: C.surface, borderRadius: 20, width: '100%', maxWidth: 480, maxHeight: '90%', overflow: 'hidden' },
-    modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: C.border },
-    modalTitle: { fontSize: 18, fontWeight: '700', color: C.text },
+    iconBtn: {
+        width: 32,
+        height: 32,
+        borderRadius: WT.radius.chip,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    cardName: { fontSize: 15, fontWeight: '500', color: WT.text, marginBottom: 8 },
+    cardMeta: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+    metaText: { color: WT.sub, fontSize: 13, ...TABULAR_NUMS },
+    metaDot: { color: WT.muted, fontSize: 13 },
+    priceText: { fontSize: 13, fontWeight: '500', color: WT.text, marginBottom: 16, ...TABULAR_NUMS },
+    cardBottom: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        borderTopWidth: 1,
+        borderTopColor: WT.border,
+        paddingTop: 12,
+    },
+    stockLabel: { fontSize: 12, color: WT.muted, fontWeight: '400' },
+    stockStatus: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    stockValue: { fontSize: 12, fontWeight: '500', ...TABULAR_NUMS },
+    overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', alignItems: 'center', padding: 24 },
+    modal: {
+        backgroundColor: WT.surface,
+        borderRadius: WT.radius.modal,
+        borderWidth: 1,
+        borderColor: WT.border,
+        width: '100%',
+        maxWidth: 480,
+        maxHeight: '90%',
+        overflow: 'hidden',
+    },
+    modalHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        padding: 20,
+        borderBottomWidth: 1,
+        borderBottomColor: WT.border,
+    },
+    modalTitle: { fontSize: 16, fontWeight: '600', color: WT.text },
     modalBody: { padding: 20, maxHeight: 400 },
-    modalActions: { flexDirection: 'row', gap: 12, padding: 20, borderTopWidth: 1, borderTopColor: C.border },
-    label: { fontSize: 12, fontWeight: '600', color: C.text, marginBottom: 8, marginTop: 12 },
+    modalActions: {
+        flexDirection: 'row',
+        gap: 12,
+        padding: 20,
+        borderTopWidth: 1,
+        borderTopColor: WT.border,
+    },
+    label: { fontSize: 12, fontWeight: '500', color: WT.sub, marginBottom: 8, marginTop: 12 },
     mField: { marginBottom: 4 },
     mrow: { flexDirection: 'row', gap: 12 },
-    minput: { height: 44, borderWidth: 1, borderColor: C.border, borderRadius: 8, paddingHorizontal: 12, backgroundColor: C.surface2, color: C.text, fontSize: 14, ...(Platform.OS === 'web' ? { outlineStyle: 'none' } as any : {}) },
+    minput: {
+        height: 40,
+        borderWidth: 1,
+        borderColor: WT.border,
+        borderRadius: WT.radius.control,
+        paddingHorizontal: 12,
+        backgroundColor: WT.surfaceRaised,
+        color: WT.text,
+        fontSize: 13,
+        ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {}),
+    },
     typeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
-    typeChip: { borderRadius: 8, borderWidth: 1, borderColor: C.border, paddingHorizontal: 12, paddingVertical: 6 },
-    typeChipText: { fontSize: 13, fontWeight: '600', color: C.text },
-    cancelBtn: { flex: 1, height: 44, borderRadius: 10, borderWidth: 1, borderColor: C.border, justifyContent: 'center', alignItems: 'center' },
-    cancelBtnText: { fontSize: 15, fontWeight: '600', color: C.sub },
-    saveBtn: { flex: 2, height: 44, borderRadius: 10, backgroundColor: C.primary, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 },
-    saveBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+    typeChip: {
+        borderRadius: WT.radius.chip,
+        borderWidth: 1,
+        borderColor: WT.border,
+        backgroundColor: WT.surfaceRaised,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+    },
+    typeChipActive: { backgroundColor: WT.surfaceActive, borderColor: WT.borderStrong },
+    typeChipText: { fontSize: 12, fontWeight: '500', color: WT.sub },
+    typeChipTextActive: { color: WT.text },
+    cancelBtn: {
+        flex: 1,
+        height: 40,
+        borderRadius: WT.radius.control,
+        borderWidth: 1,
+        borderColor: WT.border,
+        backgroundColor: WT.surfaceRaised,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    cancelBtnText: { fontSize: 13, fontWeight: '500', color: WT.text },
+    saveBtn: {
+        flex: 2,
+        height: 40,
+        borderRadius: WT.radius.control,
+        backgroundColor: WT.accent,
+        flexDirection: 'row',
+        justifyContent: 'center',
+        alignItems: 'center',
+        gap: 8,
+    },
+    saveBtnText: { color: WT.accentInk, fontSize: 13, fontWeight: '600' },
 });

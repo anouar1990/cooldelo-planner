@@ -18,17 +18,18 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 
 import { useWorkshop } from '../context/WorkshopContext';
+import { WT, TABULAR_NUMS } from '../theme/workshopTokens';
 
 const COLORS = {
-    bg: '#09090B',
-    surface: '#131316',
-    surfaceHover: '#18181D',
-    border: 'rgba(255,255,255,0.08)',
-    primary: '#FE7733',
-    textSub: '#A1A1AA',
-    text: '#FAFAFA',
-    success: '#10B981',
-    error: '#EF4444',
+    bg: WT.bg,
+    surface: WT.surface,
+    surfaceHover: WT.surfaceRaised,
+    border: WT.border,
+    primary: WT.accent,
+    textSub: WT.sub,
+    text: WT.text,
+    success: WT.positive,
+    error: WT.danger,
 };
 
 interface InvoiceItem {
@@ -158,7 +159,7 @@ export default function InvoiceGeneratorScreen() {
                 .upsert(payload, { onConflict: 'user_id' });
 
             if (error) throw error;
-            showAlert('Success', 'Business Profile settings saved successfully!');
+            showAlert('Success', 'Business Profile settings saved.');
             setActiveTab('list');
         } catch (err: any) {
             showAlert('Error', err.message || 'Failed to save settings');
@@ -262,7 +263,7 @@ export default function InvoiceGeneratorScreen() {
                 });
             }
 
-            showAlert('Success', 'Invoice generated successfully!');
+            showAlert('Success', 'Invoice generated.');
             
             // Trigger print immediately on web
             if (Platform.OS === 'web' && data) {
@@ -516,7 +517,7 @@ export default function InvoiceGeneratorScreen() {
                             <Text style={styles.invoiceNumText}>{item.invoice_number}</Text>
                             <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(37,211,102,0.15)', borderColor: 'rgba(37,211,102,0.3)', borderWidth: 1, borderRadius: 10, paddingHorizontal: 5, paddingVertical: 1 }}>
                                 <MessageSquare color="#25D366" size={10} style={{ marginRight: 2 }} />
-                                <Text style={{ color: '#25D366', fontSize: 9, fontWeight: '700' }}>WhatsApp</Text>
+                                <Text style={{ color: '#25D366', fontSize: 10, fontWeight: '600' }}>WhatsApp</Text>
                             </View>
                         </View>
                         <Text style={styles.invoiceClientText}>{item.client_name}</Text>
@@ -550,7 +551,7 @@ export default function InvoiceGeneratorScreen() {
                         onPress={() => handleWhatsAppInvoice(item)}
                     >
                         <MessageSquare size={15} color="#000000" />
-                        <Text style={[styles.actionIconText, { color: '#000000', fontWeight: '800' }]}>WhatsApp</Text>
+                        <Text style={[styles.actionIconText, { color: '#000000', fontWeight: '600' }]}>WhatsApp</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity 
@@ -578,18 +579,9 @@ export default function InvoiceGeneratorScreen() {
             <ResponsiveContainer padded={false} horizontalInset>
             <View style={styles.header}>
                 <View style={styles.headerTitleRow}>
-                    <View style={styles.headerIcon}>
-                        <Receipt color={COLORS.primary} size={22} />
-                    </View>
                     <View style={{ flex: 1 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                            <Text style={styles.title}>Invoice Generator</Text>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(37,211,102,0.15)', borderColor: 'rgba(37,211,102,0.4)', borderWidth: 1, borderRadius: 12, paddingHorizontal: 7, paddingVertical: 2 }}>
-                                <MessageSquare color="#25D366" size={11} style={{ marginRight: 3 }} />
-                                <Text style={{ color: '#25D366', fontSize: 10, fontWeight: '700' }}>WhatsApp Ready</Text>
-                            </View>
-                        </View>
-                        <Text style={styles.subtitle}>Create & manage professional PDF invoices with 1-click WhatsApp dispatch</Text>
+                        <Text style={styles.title}>Invoice generator</Text>
+                        <Text style={styles.subtitle}>Create PDF invoices and send via WhatsApp</Text>
                     </View>
                 </View>
                 {activeTab !== 'new' && (
@@ -598,8 +590,8 @@ export default function InvoiceGeneratorScreen() {
                         onPress={() => setActiveTab('new')}
                         activeOpacity={0.85}
                     >
-                        <Plus color="#09090B" size={15} strokeWidth={2.5} />
-                        <Text style={styles.headerPrimaryBtnText}>New Invoice</Text>
+                        <Plus color={WT.accentInk} size={16} strokeWidth={1.75} />
+                        <Text style={styles.headerPrimaryBtnText}>New invoice</Text>
                     </TouchableOpacity>
                 )}
             </View>
@@ -734,7 +726,7 @@ export default function InvoiceGeneratorScreen() {
                                 <View style={styles.itemsHeader}>
                                     <Text style={styles.cardTitle}>Line Items</Text>
                                     <TouchableOpacity style={styles.addRowButton} onPress={handleAddItemRow}>
-                                        <Plus size={14} color="#FFF" />
+                                        <Plus size={14} color={WT.accentInk} />
                                         <Text style={styles.addRowButtonText}>Add Row</Text>
                                     </TouchableOpacity>
                                 </View>
@@ -799,8 +791,8 @@ export default function InvoiceGeneratorScreen() {
                                             </View>
                                         )}
                                         <View style={[styles.totalRow, { borderTopWidth: 1, borderTopColor: COLORS.border, paddingTop: 10 }]}>
-                                            <Text style={[styles.totalLabel, { color: COLORS.text, fontWeight: '800' }]}>Grand Total</Text>
-                                            <Text style={[styles.totalVal, { color: COLORS.primary, fontSize: 18, fontWeight: '900' }]}>${total.toFixed(2)}</Text>
+                                            <Text style={[styles.totalLabel, { color: COLORS.text, fontWeight: '600' }]}>Grand Total</Text>
+                                            <Text style={[styles.totalVal, { color: COLORS.primary, fontSize: 18, fontWeight: '600', ...TABULAR_NUMS }]}>${total.toFixed(2)}</Text>
                                         </View>
                                     </View>
                                 </View>
@@ -811,10 +803,10 @@ export default function InvoiceGeneratorScreen() {
                                     disabled={loading}
                                 >
                                     {loading ? (
-                                        <ActivityIndicator color="#FFF" />
+                                        <ActivityIndicator color={WT.accentInk} />
                                     ) : (
                                         <>
-                                            <Printer color="#FFF" size={18} />
+                                            <Printer color={WT.accentInk} size={18} />
                                             <Text style={styles.primaryButtonText}>Generate & Print Invoice</Text>
                                         </>
                                     )}
@@ -899,10 +891,10 @@ export default function InvoiceGeneratorScreen() {
                                     disabled={loading}
                                 >
                                     {loading ? (
-                                        <ActivityIndicator color="#FFF" />
+                                        <ActivityIndicator color={WT.accentInk} />
                                     ) : (
                                         <>
-                                            <Check color="#FFF" size={18} />
+                                            <Check color={WT.accentInk} size={18} />
                                             <Text style={styles.primaryButtonText}>Save Business Settings</Text>
                                         </>
                                     )}
@@ -943,55 +935,54 @@ export default function InvoiceGeneratorScreen() {
 
 const styles = StyleSheet.create({
     safe: { flex: 1, backgroundColor: COLORS.bg },
-    header: { padding: 24, paddingBottom: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 },
-    headerTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 14, flex: 1, minWidth: 240 },
-    headerIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: COLORS.primary + '15', justifyContent: 'center', alignItems: 'center' },
-    headerPrimaryBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FAFAFA', paddingVertical: 9, paddingHorizontal: 14, borderRadius: 10 },
-    headerPrimaryBtnText: { color: '#09090B', fontSize: 12, fontWeight: '700' },
-    title: { fontSize: 22, fontWeight: '800', color: COLORS.text },
-    subtitle: { fontSize: 13, color: COLORS.textSub, marginTop: 2 },
-    tabContainer: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 24, gap: 8, marginBottom: 14 },
-    tab: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 10, backgroundColor: '#0E0E11', borderWidth: 1, borderColor: COLORS.border },
-    activeTab: { borderColor: '#FAFAFA', backgroundColor: '#FAFAFA' },
-    tabText: { color: COLORS.textSub, fontSize: 12, fontWeight: '600' },
-    activeTabText: { color: '#09090B', fontWeight: '700' },
+    header: { padding: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 },
+    headerTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 240 },
+    headerPrimaryBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: WT.accent, height: 36, paddingHorizontal: 16, borderRadius: WT.radius.control },
+    headerPrimaryBtnText: { color: WT.accentInk, fontSize: 13, fontWeight: '600' },
+    title: { fontSize: 22, fontWeight: '600', color: COLORS.text, letterSpacing: -0.3 },
+    subtitle: { fontSize: 13, color: COLORS.textSub, marginTop: 4 },
+    tabContainer: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 16, gap: 8, marginBottom: 16 },
+    tab: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 36, paddingHorizontal: 14, borderRadius: WT.radius.control, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border },
+    activeTab: { borderColor: WT.borderStrong, backgroundColor: WT.surfaceActive },
+    tabText: { color: COLORS.textSub, fontSize: 13, fontWeight: '500' },
+    activeTabText: { color: COLORS.text, fontWeight: '600' },
     billingBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(255,107,53,0.08)', marginHorizontal: 24, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,107,53,0.15)', marginBottom: 16 },
     billingBannerText: { color: COLORS.text, fontSize: 12, fontWeight: '600', flex: 1 },
     scroll: { paddingHorizontal: 24, paddingBottom: 40 },
     viewContent: { width: '100%', alignSelf: 'center' },
-    emptyContainer: { alignItems: 'center', padding: 60, gap: 12, backgroundColor: COLORS.surface, borderRadius: 16, borderStyle: 'dashed', borderWidth: 2, borderColor: COLORS.border, marginTop: 20 },
-    emptyTitle: { fontSize: 16, fontWeight: '700', color: COLORS.text },
+    emptyContainer: { alignItems: 'center', padding: 60, gap: 12, backgroundColor: COLORS.surface, borderRadius: WT.radius.card, borderStyle: 'dashed', borderWidth: 1, borderColor: COLORS.border, marginTop: 20 },
+    emptyTitle: { fontSize: 16, fontWeight: '600', color: COLORS.text },
     emptySubtitle: { fontSize: 13, color: COLORS.textSub },
-    formCard: { backgroundColor: COLORS.surface, borderRadius: 16, padding: 24, borderWidth: 1, borderColor: COLORS.border },
-    cardTitle: { fontSize: 16, fontWeight: '800', color: COLORS.text, marginBottom: 16 },
+    formCard: { backgroundColor: COLORS.surface, borderRadius: WT.radius.card, padding: 24, borderWidth: 1, borderColor: COLORS.border },
+    cardTitle: { fontSize: 16, fontWeight: '600', color: COLORS.text, marginBottom: 16 },
     row: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 0 },
     inputGroup: { flex: 1, minWidth: 200, marginBottom: 12 },
-    label: { fontSize: 12, fontWeight: '600', color: COLORS.text, marginBottom: 6 },
-    input: { height: 44, borderWidth: 1, borderColor: COLORS.border, borderRadius: 8, backgroundColor: COLORS.bg, color: COLORS.text, paddingHorizontal: 12, fontSize: 14, marginBottom: 12, ...(Platform.OS === 'web' ? { outlineStyle: 'none' } as any : {}) },
+    label: { fontSize: 12, fontWeight: '500', color: COLORS.text, marginBottom: 6 },
+    input: { height: 44, borderWidth: 1, borderColor: COLORS.border, borderRadius: WT.radius.control, backgroundColor: COLORS.bg, color: COLORS.text, paddingHorizontal: 12, fontSize: 14, marginBottom: 12, ...(Platform.OS === 'web' ? { outlineStyle: 'none' } as any : {}) },
     itemsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 24, marginBottom: 12 },
-    addRowButton: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: COLORS.primary, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 8 },
-    addRowButtonText: { color: '#FFF', fontSize: 12, fontWeight: '700' },
+    addRowButton: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: COLORS.primary, paddingVertical: 6, paddingHorizontal: 12, borderRadius: WT.radius.control },
+    addRowButtonText: { color: WT.accentInk, fontSize: 12, fontWeight: '600' },
     itemRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 10 },
-    deleteRowBtn: { padding: 8, backgroundColor: COLORS.error + '10', borderRadius: 8, borderWidth: 1, borderColor: COLORS.error + '25' },
+    deleteRowBtn: { padding: 8, backgroundColor: COLORS.error + '10', borderRadius: WT.radius.control, borderWidth: 1, borderColor: COLORS.error + '25' },
     divider: { height: 1, backgroundColor: COLORS.border, marginVertical: 20 },
     summaryContainer: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 },
     summaryInputRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     totalsBox: { width: 280, gap: 10 },
     totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     totalLabel: { fontSize: 13, color: COLORS.textSub },
-    totalVal: { fontSize: 14, fontWeight: '700', color: COLORS.text },
-    primaryButton: { backgroundColor: COLORS.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 15, borderRadius: 12, gap: 10, marginTop: 24 },
-    primaryButtonText: { color: '#FFF', fontSize: 15, fontWeight: '700' },
+    totalVal: { fontSize: 14, fontWeight: '600', color: COLORS.text, ...TABULAR_NUMS },
+    primaryButton: { backgroundColor: COLORS.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: 44, borderRadius: WT.radius.control, gap: 10, marginTop: 24 },
+    primaryButtonText: { color: WT.accentInk, fontSize: 14, fontWeight: '600' },
     settingsHintText: { fontSize: 13, color: COLORS.textSub, lineHeight: 18, marginBottom: 20 },
-    invoiceCard: { backgroundColor: COLORS.surface, borderRadius: 16, padding: 20, borderWidth: 1, borderColor: COLORS.border, marginBottom: 16 },
+    invoiceCard: { backgroundColor: COLORS.surface, borderRadius: WT.radius.card, padding: 20, borderWidth: 1, borderColor: COLORS.border, marginBottom: 16 },
     invoiceCardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 },
-    invoiceNumText: { fontSize: 16, fontWeight: '800', color: COLORS.text },
+    invoiceNumText: { fontSize: 15, fontWeight: '600', color: COLORS.text, ...TABULAR_NUMS },
     invoiceClientText: { fontSize: 13, color: COLORS.textSub, marginTop: 2 },
     statusBadgeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    statusBadge: { paddingVertical: 4, paddingHorizontal: 8, borderRadius: 6, borderWidth: 1 },
+    statusBadge: { paddingVertical: 4, paddingHorizontal: 8, borderRadius: WT.radius.chip, borderWidth: 1 },
     paidBadge: { borderColor: COLORS.success + '30', backgroundColor: COLORS.success + '10' },
     sentBadge: { borderColor: COLORS.primary + '30', backgroundColor: COLORS.primary + '10' },
-    statusBadgeText: { fontSize: 10, fontWeight: '800' },
+    statusBadgeText: { fontSize: 11, fontWeight: '600' },
     invoiceCardDetails: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, borderTopWidth: 1, borderTopColor: COLORS.border, paddingTop: 12 },
     invoiceDateText: { fontSize: 12, color: COLORS.textSub },
     lockedContainer: {
@@ -1004,15 +995,15 @@ const styles = StyleSheet.create({
         width: '100%',
     },
     lockedIconWrap: {
-        width: 80,
-        height: 80,
-        borderRadius: 24,
-        backgroundColor: 'rgba(255,107,53,0.12)',
+        width: 56,
+        height: 56,
+        borderRadius: WT.radius.card,
+        backgroundColor: COLORS.surface,
         borderWidth: 1,
-        borderColor: 'rgba(255,107,53,0.3)',
+        borderColor: COLORS.border,
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: 20,
+        marginBottom: 16,
         position: 'relative',
     },
     lockBadge: {
@@ -1031,13 +1022,13 @@ const styles = StyleSheet.create({
     lockedBadgeText: {
         color: COLORS.primary,
         fontSize: 11,
-        fontWeight: '800',
-        letterSpacing: 1.5,
+        fontWeight: '600',
+        letterSpacing: 1,
         marginBottom: 8,
     },
     lockedTitle: {
-        fontSize: 26,
-        fontWeight: '800',
+        fontSize: 22,
+        fontWeight: '600',
         color: COLORS.text,
         marginBottom: 10,
         textAlign: 'center',
@@ -1053,7 +1044,7 @@ const styles = StyleSheet.create({
         backgroundColor: COLORS.surface,
         borderWidth: 1,
         borderColor: COLORS.border,
-        borderRadius: 16,
+        borderRadius: WT.radius.card,
         padding: 20,
         width: '100%',
         alignItems: 'center',
@@ -1061,8 +1052,9 @@ const styles = StyleSheet.create({
     },
     priceAmount: {
         fontSize: 32,
-        fontWeight: '900',
+        fontWeight: '600',
         color: COLORS.text,
+        ...TABULAR_NUMS,
     },
     pricePeriod: {
         fontSize: 16,
@@ -1081,18 +1073,18 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         gap: 10,
         backgroundColor: COLORS.primary,
-        borderRadius: 14,
-        paddingVertical: 14,
+        borderRadius: WT.radius.control,
+        height: 44,
         paddingHorizontal: 28,
         width: '100%',
     },
     upgradeBtnText: {
-        color: '#FFF',
-        fontSize: 16,
-        fontWeight: '700',
+        color: WT.accentInk,
+        fontSize: 14,
+        fontWeight: '600',
     },
-    invoiceTotalText: { fontSize: 16, fontWeight: '900', color: COLORS.primary },
-    invoiceCardActions: { flexDirection: 'row', gap: 12 },
-    actionIconButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 36, borderWidth: 1, borderColor: COLORS.border, borderRadius: 8 },
-    actionIconText: { fontSize: 12, color: COLORS.text, fontWeight: '600' }
+    invoiceTotalText: { fontSize: 16, fontWeight: '600', color: COLORS.text, ...TABULAR_NUMS },
+    invoiceCardActions: { flexDirection: 'row', gap: 8 },
+    actionIconButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 36, borderWidth: 1, borderColor: COLORS.border, borderRadius: WT.radius.control },
+    actionIconText: { fontSize: 12, color: COLORS.text, fontWeight: '500' }
 });

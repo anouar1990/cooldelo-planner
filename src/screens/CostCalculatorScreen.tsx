@@ -14,12 +14,13 @@ import { useLanguage } from '../context/LanguageContext';
 import { OnboardingModal } from '../components/OnboardingModal';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { ResponsiveContainer } from '../components/ResponsiveContainer';
+import { WT, TABULAR_NUMS } from '../theme/workshopTokens';
 
 const C = {
-    bg: '#09090B', surface: '#131316', surface2: '#18181D',
-    border: 'rgba(255,255,255,0.07)', primary: '#FE7733',
-    green: '#10B981', amber: '#F59E0B', blue: '#3B82F6',
-    text: '#FFFFFF', sub: '#A1A1AA', dim: '#71717A',
+    bg: WT.bg, surface: WT.surface, surface2: WT.surfaceRaised,
+    border: WT.border, primary: WT.accent,
+    green: WT.positive, amber: WT.warning, blue: WT.info,
+    text: WT.text, sub: WT.sub, dim: WT.muted,
 };
 
 interface Inputs {
@@ -274,7 +275,7 @@ export default function CostCalculatorScreen() {
         }));
         
         if (Platform.OS === 'web') {
-            window.alert(`Applied ${Math.ceil(estimatedTimeMin)} minutes of laser cut time to the pricing calculator below!`);
+            window.alert(`Applied ${Math.ceil(estimatedTimeMin)} minutes of laser cut time to the pricing calculator below.`);
         } else {
             Alert.alert('Success', `Applied ${Math.ceil(estimatedTimeMin)} minutes of laser cut time.`);
         }
@@ -343,9 +344,6 @@ export default function CostCalculatorScreen() {
             <ResponsiveContainer padded={false} horizontalInset>
             <View style={styles.header}>
                 <View style={styles.headerTitleRow}>
-                    <View style={styles.headerIcon}>
-                        <Calculator color={C.primary} size={20} />
-                    </View>
                     <View>
                         <Text style={styles.title}>{t('calc_title')}</Text>
                         <Text style={styles.subtitle}>{t('calc_subtitle')}</Text>
@@ -427,7 +425,7 @@ export default function CostCalculatorScreen() {
                                     </View>
 
                                     <TouchableOpacity style={styles.applyBtn} onPress={handleApplyTime}>
-                                        <Check color="#FFF" size={14} />
+                                        <Check color={WT.accentInk} size={14} />
                                         <Text style={styles.applyBtnText}>Apply to Calculator</Text>
                                     </TouchableOpacity>
                                 </View>
@@ -605,7 +603,7 @@ export default function CostCalculatorScreen() {
 
                             <View style={styles.wholesaleBox}>
                                 <Text style={styles.wholesaleLabel}>
-                                    Wholesale Price ({wholesaleDiscountPct}% off): <Text style={{ color: C.text, fontWeight: '800' }}>{fmt(channelCalc.wholesaleUnitPrice)}/unit</Text>
+                                    Wholesale Price ({wholesaleDiscountPct}% off): <Text style={{ color: C.text, fontWeight: '600', ...TABULAR_NUMS }}>{fmt(channelCalc.wholesaleUnitPrice)}/unit</Text>
                                 </Text>
                                 {channelCalc.wholesaleBelowBreakEven && (
                                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 }}>
@@ -691,78 +689,74 @@ function ProfitStat({ label, value, color }: { label: string; value: string; col
 
 const styles = StyleSheet.create({
     safe: { flex: 1, backgroundColor: C.bg },
-    header: { padding: 24, paddingBottom: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    headerTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-    headerIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: C.primary + '15', justifyContent: 'center', alignItems: 'center' },
-    title: { fontSize: 22, fontWeight: '800', color: C.text },
-    subtitle: { fontSize: 13, color: C.sub, marginTop: 2 },
-    scroll: { padding: 24, paddingTop: 0, paddingBottom: 40 },
-    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 24 },
+    header: { padding: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    headerTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    title: { fontSize: 22, fontWeight: '600', color: C.text, letterSpacing: -0.3 },
+    subtitle: { fontSize: 13, color: C.sub, marginTop: 4 },
+    scroll: { padding: 16, paddingTop: 0, paddingBottom: 40 },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
     formCard: {
-        flex: 2, minWidth: 300, backgroundColor: C.surface, borderRadius: 16, padding: 24,
+        flex: 2, minWidth: 300, backgroundColor: C.surface, borderRadius: WT.radius.card, padding: 20,
         borderWidth: 1, borderColor: C.border,
-        ...Platform.select({ web: { boxShadow: '0 1px 4px rgba(0,0,0,0.05)' } as any }),
     },
-    cardTitle: { fontSize: 17, fontWeight: '700', color: C.text, marginBottom: 16 },
-    sectionLabel: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8, marginBottom: 12, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: C.border },
-    sectionLabelText: { fontSize: 12, fontWeight: '700', color: C.sub, letterSpacing: 0.5, textTransform: 'uppercase' },
+    cardTitle: { fontSize: 16, fontWeight: '600', color: C.text, marginBottom: 16 },
+    sectionLabel: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, marginBottom: 12, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: C.border },
+    sectionLabelText: { fontSize: 12, fontWeight: '600', color: C.sub },
     row: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 0 },
     inputGroup: { flex: 1, minWidth: 140, marginBottom: 12 },
-    label: { fontSize: 12, fontWeight: '600', color: C.text, marginBottom: 6 },
-    inputWrap: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: C.border, borderRadius: 8, backgroundColor: C.surface, overflow: 'hidden' },
-    betaBadge: { backgroundColor: 'rgba(177,250,99,0.12)', borderColor: 'rgba(177,250,99,0.34)', borderWidth: 1, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
-    betaBadgeText: { color: '#B1FA63', fontSize: 9.5, fontWeight: '800', letterSpacing: 0.6 },
-    channelRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-    channelPill: { flex: 1, minWidth: 68, paddingVertical: 7, paddingHorizontal: 8, borderRadius: 8, borderWidth: 1, borderColor: C.border, backgroundColor: C.bg, alignItems: 'center' },
-    channelPillActive: { backgroundColor: 'rgba(254,119,51,0.14)', borderColor: 'rgba(254,119,51,0.45)' },
-    channelPillText: { fontSize: 12, fontWeight: '600', color: C.sub },
+    label: { fontSize: 12, fontWeight: '500', color: C.sub, marginBottom: 8 },
+    inputWrap: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: C.border, borderRadius: WT.radius.control, backgroundColor: C.surface2, overflow: 'hidden' },
+    betaBadge: { backgroundColor: C.surface2, borderColor: C.border, borderWidth: 1, borderRadius: WT.radius.chip, paddingHorizontal: 6, paddingVertical: 2 },
+    betaBadgeText: { color: C.sub, fontSize: 11, fontWeight: '500' },
+    channelRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    channelPill: { flex: 1, minWidth: 68, height: 32, paddingHorizontal: 8, borderRadius: WT.radius.chip, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center' },
+    channelPillActive: { backgroundColor: WT.surfaceActive, borderColor: WT.borderStrong },
+    channelPillText: { fontSize: 12, fontWeight: '500', color: C.sub },
     channelPillTextActive: { color: C.text },
     adsToggleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4, marginBottom: 4 },
-    adsCheck: { width: 16, height: 16, borderRadius: 4, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+    adsCheck: { width: 16, height: 16, borderRadius: 4, borderWidth: 1, borderColor: WT.borderStrong, alignItems: 'center', justifyContent: 'center' },
     adsCheckOn: { backgroundColor: C.primary, borderColor: C.primary },
     adsToggleText: { fontSize: 12, color: C.sub },
     channelMetrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    wholesaleBox: { marginTop: 10, padding: 10, borderRadius: 8, backgroundColor: C.bg, borderWidth: 1, borderColor: C.border },
-    wholesaleLabel: { fontSize: 11.5, color: C.sub },
-    inputPrefix: { paddingHorizontal: 10, fontSize: 14, color: C.sub, backgroundColor: C.surface2, alignSelf: 'stretch', textAlignVertical: 'center', lineHeight: 44 },
-    input: { flex: 1, height: 44, paddingHorizontal: 12, color: C.text, fontSize: 14, ...(Platform.OS === 'web' ? { outlineStyle: 'none' } as any : {}) },
+    wholesaleBox: { marginTop: 12, padding: 12, borderRadius: WT.radius.control, backgroundColor: C.surface2, borderWidth: 1, borderColor: C.border },
+    wholesaleLabel: { fontSize: 12, color: C.sub, ...TABULAR_NUMS },
+    inputPrefix: { paddingHorizontal: 10, fontSize: 13, color: C.sub, backgroundColor: C.surface, alignSelf: 'stretch', textAlignVertical: 'center', lineHeight: 40 },
+    input: { flex: 1, height: 40, paddingHorizontal: 12, color: C.text, fontSize: 13, ...TABULAR_NUMS, ...(Platform.OS === 'web' ? { outlineStyle: 'none' } as any : {}) },
     inputPrefixed: { borderRadius: 0 },
     sidebar: { flex: 1, minWidth: 260, gap: 16 },
     card: {
-        backgroundColor: C.surface, borderRadius: 16, padding: 20,
+        backgroundColor: C.surface, borderRadius: WT.radius.card, padding: 20,
         borderWidth: 1, borderColor: C.border,
-        ...Platform.select({ web: { boxShadow: '0 1px 4px rgba(0,0,0,0.05)' } as any }),
     },
-    priceCard: { borderColor: C.primary + '40', borderWidth: 2 },
-    perUnit: { fontSize: 11, fontWeight: '600', color: C.sub, letterSpacing: 0.5, marginBottom: 12, textTransform: 'uppercase' },
-    costRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+    priceCard: { borderColor: C.border, borderWidth: 1 },
+    perUnit: { fontSize: 12, fontWeight: '500', color: C.sub, marginBottom: 12 },
+    costRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
     costRowLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    costLabel: { color: C.sub, fontSize: 14 },
-    costValue: { color: C.text, fontSize: 14, fontWeight: '500' },
+    costLabel: { color: C.sub, fontSize: 13 },
+    costValue: { color: C.text, fontSize: 13, fontWeight: '500', ...TABULAR_NUMS },
     divider: { height: 1, backgroundColor: C.border, marginVertical: 12 },
-    totalLabel: { color: C.text, fontSize: 14, fontWeight: '700' },
-    totalValue: { color: C.text, fontSize: 14, fontWeight: '800' },
+    totalLabel: { color: C.text, fontSize: 14, fontWeight: '500' },
+    totalValue: { color: C.text, fontSize: 14, fontWeight: '600', ...TABULAR_NUMS },
     bigPrice: { alignItems: 'center', paddingVertical: 12 },
-    bigPriceLabel: { fontSize: 13, color: C.sub, fontWeight: '600', marginBottom: 4 },
-    bigPriceValue: { fontSize: 36, fontWeight: '900', color: C.primary },
-    bigPriceUnit: { fontSize: 16, fontWeight: '600', color: C.sub },
-    totalPriceTotal: { fontSize: 14, color: C.sub, marginTop: 4 },
+    bigPriceLabel: { fontSize: 12, color: C.sub, fontWeight: '500', marginBottom: 4 },
+    bigPriceValue: { fontSize: 32, fontWeight: '600', color: C.primary, ...TABULAR_NUMS },
+    bigPriceUnit: { fontSize: 14, fontWeight: '500', color: C.sub },
+    totalPriceTotal: { fontSize: 13, color: C.sub, marginTop: 4, ...TABULAR_NUMS },
     profitGrid: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-    profitStat: { flex: 1, minWidth: 80, borderRadius: 10, borderWidth: 1, padding: 10, alignItems: 'center' },
-    profitStatValue: { fontSize: 16, fontWeight: '800' },
-    profitStatLabel: { fontSize: 11, color: C.sub, marginTop: 2, fontWeight: '600' },
+    profitStat: { flex: 1, minWidth: 80, borderRadius: WT.radius.control, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface2, padding: 12, alignItems: 'center' },
+    profitStatValue: { fontSize: 16, fontWeight: '600', ...TABULAR_NUMS },
+    profitStatLabel: { fontSize: 12, color: C.sub, marginTop: 4, fontWeight: '400' },
     actionsRow: { gap: 8 },
-    resetBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 44, borderRadius: 10, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface },
-    resetBtnText: { color: C.sub, fontSize: 14, fontWeight: '600' },
+    resetBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 40, borderRadius: WT.radius.control, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface },
+    resetBtnText: { color: C.sub, fontSize: 13, fontWeight: '500' },
     analyzerCard: {
         backgroundColor: C.surface,
-        borderRadius: 16,
-        padding: 24,
+        borderRadius: WT.radius.card,
+        padding: 20,
         borderWidth: 1,
         borderColor: C.border,
-        marginBottom: 24,
+        marginBottom: 20,
         width: '100%',
-        ...Platform.select({ web: { boxShadow: '0 1px 4px rgba(0,0,0,0.05)' } as any }),
     },
     analyzerHeader: {
         marginBottom: 20,
@@ -775,7 +769,7 @@ const styles = StyleSheet.create({
     },
     analyzerTitle: {
         fontSize: 16,
-        fontWeight: '800',
+        fontWeight: '600',
         color: C.text,
     },
     analyzerSubtitle: {
@@ -811,15 +805,13 @@ const styles = StyleSheet.create({
         textAlign: 'center',
     },
     uploadZoneHint: {
-        color: C.sub,
-        fontSize: 11,
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
+        color: C.dim,
+        fontSize: 12,
     },
     fileNameText: {
         color: C.green,
         fontSize: 14,
-        fontWeight: '700',
+        fontWeight: '600',
         textAlign: 'center',
     },
     changeFileText: {
@@ -843,7 +835,7 @@ const styles = StyleSheet.create({
     },
     paramLabel: {
         fontSize: 12,
-        fontWeight: '700',
+        fontWeight: '500',
         color: C.text,
     },
     paramInput: {
@@ -851,10 +843,11 @@ const styles = StyleSheet.create({
         backgroundColor: C.surface2,
         borderWidth: 1,
         borderColor: C.border,
-        borderRadius: 8,
+        borderRadius: WT.radius.control,
         paddingHorizontal: 12,
         color: C.text,
         fontSize: 14,
+        ...TABULAR_NUMS,
         ...(Platform.OS === 'web' ? { outlineStyle: 'none' } as any : {}),
     },
     paramHint: {
@@ -880,8 +873,9 @@ const styles = StyleSheet.create({
     },
     metricValue: {
         fontSize: 14,
-        fontWeight: '800',
+        fontWeight: '600',
         color: C.text,
+        ...TABULAR_NUMS,
     },
     metricUnit: {
         fontSize: 11,
@@ -889,18 +883,18 @@ const styles = StyleSheet.create({
         color: C.sub,
     },
     applyBtn: {
-        backgroundColor: C.green,
+        backgroundColor: C.primary,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         gap: 8,
-        paddingVertical: 12,
-        borderRadius: 8,
+        height: 40,
+        borderRadius: WT.radius.control,
         marginTop: 8,
     },
     applyBtnText: {
-        color: '#FFF',
+        color: WT.accentInk,
         fontSize: 13,
-        fontWeight: '700',
+        fontWeight: '600',
     },
 });
