@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { ResponsiveContainer } from '../components/ResponsiveContainer';
-import { ArrowLeft, User, CreditCard, Landmark, Trash2, Save, ExternalLink, Sun, Moon, Download, Upload, Cpu, Globe, Shield, AlertTriangle } from 'lucide-react-native';
+import { ArrowLeft, User, CreditCard, Landmark, Trash2, Save, ExternalLink, Sun, Moon, Download, Upload, Cpu, Globe, Shield, AlertTriangle, Lock, Eye, EyeOff, CheckCircle2 } from 'lucide-react-native';
 import { useAuth } from '../hooks/useAuth';
 import { useSubscription } from '../hooks/useSubscription';
 import { getBillingApiBaseUrl } from '../hooks/usePaymentGateways';
@@ -26,7 +26,7 @@ const WORKSHOP_TYPES: WorkshopType[] = [
 
 export default function SettingsScreen() {
     const navigation = useNavigation<any>();
-    const { user, displayName, signOut } = useAuth();
+    const { user, displayName, signOut, updatePassword } = useAuth();
     const { subscription, isFree, isStarter, isPro, openCustomerPortal, checkoutLoading } = useSubscription();
     const { theme } = useTheme();
     const { language, setLanguage } = useLanguage();
@@ -60,6 +60,14 @@ export default function SettingsScreen() {
 
     const [isDeleteModalVisible, setIsDeleteModalVisible] = useState(false);
     const [disclaimerChecked, setDisclaimerChecked] = useState(false);
+
+    // Account security / password state (useful after 1-click Magic Link or Google sign-in)
+    const [newPassword, setNewPassword] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
+    const [showPasswords, setShowPasswords] = useState(false);
+    const [updatingPassword, setUpdatingPassword] = useState(false);
+    const [passwordError, setPasswordError] = useState('');
+    const [passwordSuccess, setPasswordSuccess] = useState('');
 
     useEffect(() => {
         setWorkshopName(profile.workshopName);
@@ -134,6 +142,37 @@ export default function SettingsScreen() {
     const accountId = user?.id ? `ACC-${user.id.substring(0, 8).toUpperCase()}` : 'N/A';
 
     const [deletingAccount, setDeletingAccount] = useState(false);
+
+    const handleUpdatePassword = async () => {
+        if (!user || updatingPassword) return;
+        setPasswordError('');
+        setPasswordSuccess('');
+
+        if (newPassword.length < 8) {
+            setPasswordError('Password must be at least 8 characters');
+            return;
+        }
+        if (newPassword !== confirmPassword) {
+            setPasswordError('Passwords do not match');
+            return;
+        }
+
+        try {
+            setUpdatingPassword(true);
+            const { error } = await updatePassword(newPassword);
+            if (error) {
+                setPasswordError(error.message || 'Could not update password');
+                return;
+            }
+            setNewPassword('');
+            setConfirmPassword('');
+            setPasswordSuccess('Password saved — you can now sign in with your email and password anytime');
+        } catch (err: any) {
+            setPasswordError(err?.message || 'Could not update password');
+        } finally {
+            setUpdatingPassword(false);
+        }
+    };
 
     const executeAccountDeletion = async () => {
         if (!user || deletingAccount) return;
@@ -444,6 +483,100 @@ export default function SettingsScreen() {
                         </TouchableOpacity>
                     </View>
 
+                    {/* Account Security — Set / Change Password */}
+                    {user && (
+                        <View style={styles.card}>
+                            <View style={styles.cardHeader}>
+                                <Lock color="#A1A1AA" size={16} strokeWidth={1.5} />
+                                <Text style={styles.cardTitle}>Account Security</Text>
+                            </View>
+                            <Text style={styles.securityDesc}>
+                                Signed in as {user.email}. Set or update a password so you can also sign in with email and password anytime.
+                            </Text>
+
+                            <View style={styles.fieldGroup}>
+                                <Text style={styles.label}>New password</Text>
+                                <View style={styles.passwordInputRow}>
+                                    <TextInput
+                                        style={styles.passwordInput}
+                                        value={newPassword}
+                                        onChangeText={(text) => {
+                                            setNewPassword(text);
+                                            if (passwordError) setPasswordError('');
+                                            if (passwordSuccess) setPasswordSuccess('');
+                                        }}
+                                        secureTextEntry={!showPasswords}
+                                        autoCapitalize="none"
+                                        autoCorrect={false}
+                                        placeholder="At least 8 characters"
+                                        placeholderTextColor="#71717A"
+                                    />
+                                    <TouchableOpacity
+                                        style={styles.eyeToggleBtn}
+                                        onPress={() => setShowPasswords((prev) => !prev)}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={showPasswords ? 'Hide passwords' : 'Show passwords'}
+                                    >
+                                        {showPasswords ? (
+                                            <EyeOff color="#85858B" size={16} strokeWidth={1.5} />
+                                        ) : (
+                                            <Eye color="#85858B" size={16} strokeWidth={1.5} />
+                                        )}
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+
+                            <View style={styles.fieldGroup}>
+                                <Text style={styles.label}>Confirm new password</Text>
+                                <TextInput
+                                    style={styles.input}
+                                    value={confirmPassword}
+                                    onChangeText={(text) => {
+                                        setConfirmPassword(text);
+                                        if (passwordError) setPasswordError('');
+                                        if (passwordSuccess) setPasswordSuccess('');
+                                    }}
+                                    secureTextEntry={!showPasswords}
+                                    autoCapitalize="none"
+                                    autoCorrect={false}
+                                    placeholder="Re-enter password"
+                                    placeholderTextColor="#71717A"
+                                />
+                            </View>
+
+                            {passwordError ? (
+                                <Text style={styles.passwordErrorText}>{passwordError}</Text>
+                            ) : null}
+
+                            {passwordSuccess ? (
+                                <View style={styles.passwordSuccessRow}>
+                                    <CheckCircle2 color="#4CC38A" size={16} strokeWidth={1.5} />
+                                    <Text style={styles.passwordSuccessText}>{passwordSuccess}</Text>
+                                </View>
+                            ) : null}
+
+                            <TouchableOpacity
+                                style={[
+                                    styles.passwordSaveBtn,
+                                    (updatingPassword || !newPassword || !confirmPassword) && styles.passwordSaveBtnDisabled,
+                                ]}
+                                onPress={handleUpdatePassword}
+                                disabled={updatingPassword || !newPassword || !confirmPassword}
+                                accessibilityRole="button"
+                                accessibilityLabel="Set or Update Password"
+                            >
+                                {updatingPassword ? (
+                                    <ActivityIndicator color="#111113" size="small" />
+                                ) : (
+                                    <>
+                                        <Lock color="#111113" size={16} strokeWidth={1.5} />
+                                        <Text style={styles.passwordSaveBtnText}>Set / Update Password</Text>
+                                    </>
+                                )}
+                            </TouchableOpacity>
+                        </View>
+                    )}
+
                     {/* Danger Zone */}
                     <View style={[styles.card, { borderColor: '#EF4444' + '30' }]}>
                         <View style={styles.cardHeader}>
@@ -583,6 +716,65 @@ const styles = StyleSheet.create({
     },
     subPlanLabel: { fontSize: 11, color: '#A1A1AA', fontWeight: '600' },
     subPlanValue: { fontSize: 15, fontWeight: '800', color: '#FFFFFF', marginTop: 4 },
+
+    securityDesc: { fontSize: 13, color: '#A1A1AA', lineHeight: 19, marginBottom: 14 },
+    fieldGroup: { marginBottom: 12 },
+    passwordInputRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#1C1C1F',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.08)',
+        borderRadius: 10,
+    },
+    passwordInput: {
+        flex: 1,
+        paddingHorizontal: 12,
+        paddingVertical: 11,
+        fontSize: 14,
+        color: '#EDEDED',
+    },
+    eyeToggleBtn: {
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    passwordErrorText: {
+        fontSize: 12,
+        color: '#E5484D',
+        marginBottom: 10,
+    },
+    passwordSuccessRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        marginBottom: 12,
+    },
+    passwordSuccessText: {
+        flex: 1,
+        fontSize: 12,
+        color: '#4CC38A',
+        lineHeight: 17,
+    },
+    passwordSaveBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        backgroundColor: '#FE7733',
+        borderRadius: 10,
+        paddingVertical: 12,
+        marginTop: 4,
+    },
+    passwordSaveBtnDisabled: {
+        opacity: 0.5,
+    },
+    passwordSaveBtnText: {
+        color: '#111113',
+        fontWeight: '700',
+        fontSize: 13,
+    },
 
     dangerText: { fontSize: 13, color: '#A1A1AA', lineHeight: 18, marginBottom: 14 },
     deleteBtn: {
