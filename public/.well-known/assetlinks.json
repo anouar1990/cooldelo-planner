@@ -5,6 +5,7 @@
       "namespace": "android_app",
       "package_name": "com.zeromachine.planner",
       "sha256_cert_fingerprints": [
+        "74:4E:F8:DF:CA:7A:6E:AC:57:70:80:C2:47:18:D7:84:AA:42:F0:53:B2:74:18:1B:D9:0B:C9:AC:FF:6A:59:CB",
         "FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C"
       ]
     }
