@@ -15,6 +15,7 @@ import { useWorkshop, WorkshopType } from '../context/WorkshopContext';
 import { ProUpgradeModal } from '../components/ProUpgradeModal';
 import { supabase } from '../lib/supabase';
 import { downloadCsv } from '../lib/exportCsv';
+import { isAndroidCompanionMode, COMPANION_COPY } from '../lib/platformBilling';
 import { WT, TABULAR_NUMS } from '../theme/workshopTokens';
 
 const WORKSHOP_TYPES: WorkshopType[] = [
@@ -28,7 +29,8 @@ const WORKSHOP_TYPES: WorkshopType[] = [
 export default function SettingsScreen() {
     const navigation = useNavigation<any>();
     const { user, displayName, signOut, updatePassword } = useAuth();
-    const { subscription, isFree, isStarter, isPro, openCustomerPortal, checkoutLoading } = useSubscription();
+    const { subscription, isFree, isStarter, isPro, openCustomerPortal, checkoutLoading, refetch } = useSubscription();
+    const [refreshingAccount, setRefreshingAccount] = useState(false);
     const { theme } = useTheme();
     const { language, setLanguage } = useLanguage();
     const { profile, updateProfile, exportBackupData, importBackupData } = useWorkshop();
@@ -434,9 +436,17 @@ export default function SettingsScreen() {
                                 </Text>
                             </View>
                             <View style={{ alignItems: 'flex-end' }}>
-                                <Text style={styles.subPlanLabel}>Billing</Text>
+                                <Text style={styles.subPlanLabel}>
+                                    {isAndroidCompanionMode() ? 'Status' : 'Billing'}
+                                </Text>
                                 <Text style={[styles.subPlanValue, TABULAR_NUMS]}>
-                                    {subscription.plan === 'pro'
+                                    {isAndroidCompanionMode()
+                                        ? subscription.plan === 'pro'
+                                            ? 'Pro'
+                                            : subscription.plan === 'starter'
+                                            ? 'Starter'
+                                            : 'Free'
+                                        : subscription.plan === 'pro'
                                         ? subscription.billingCycle === 'annual'
                                             ? '$149/yr'
                                             : '$19/mo'
@@ -449,45 +459,85 @@ export default function SettingsScreen() {
                             </View>
                         </View>
                         <Text style={{ fontSize: 12, color: WT.sub, marginTop: 12, lineHeight: 18 }}>
-                            AI Vector Studio generations use separate pay-as-you-go AI Wallet Credit Packs and are not included in monthly subscription allowances.
+                            {isAndroidCompanionMode()
+                                ? COMPANION_COPY.planSyncNote
+                                : 'AI Vector Studio generations use separate pay-as-you-go AI Wallet Credit Packs and are not included in monthly subscription allowances.'}
                         </Text>
-                        <TouchableOpacity
-                            onPress={() => {
-                                if (isPro || isStarter) {
-                                    openCustomerPortal();
-                                } else {
-                                    navigation.navigate('Paywall');
-                                }
-                            }}
-                            disabled={checkoutLoading}
-                            style={{
-                                marginTop: 16,
-                                backgroundColor: isPro || isStarter ? WT.surfaceRaised : WT.accent,
-                                borderWidth: 1,
-                                borderColor: isPro || isStarter ? WT.borderStrong : WT.accent,
-                                borderRadius: WT.radius.control,
-                                height: 40,
-                                paddingHorizontal: 16,
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                gap: 8,
-                                opacity: checkoutLoading ? 0.65 : 1,
-                            }}
-                            accessibilityRole="button"
-                            accessibilityLabel={isPro || isStarter ? 'Manage Subscription and Cancel' : 'Upgrade to Starter or Pro'}
-                        >
-                            {checkoutLoading ? (
-                                <ActivityIndicator color={isPro || isStarter ? WT.text : WT.accentInk} size="small" />
-                            ) : (
-                                <>
-                                    <ExternalLink color={isPro || isStarter ? WT.sub : WT.accentInk} size={16} strokeWidth={1.5} />
-                                    <Text style={{ color: isPro || isStarter ? WT.text : WT.accentInk, fontWeight: '600', fontSize: 13 }}>
-                                        {isPro || isStarter ? 'Manage subscription & cancel' : 'Upgrade to Starter or Pro'}
+                        {isAndroidCompanionMode() ? (
+                            <TouchableOpacity
+                                onPress={async () => {
+                                    try {
+                                        setRefreshingAccount(true);
+                                        await refetch();
+                                    } finally {
+                                        setRefreshingAccount(false);
+                                    }
+                                }}
+                                disabled={refreshingAccount}
+                                style={{
+                                    marginTop: 16,
+                                    backgroundColor: WT.surfaceRaised,
+                                    borderWidth: 1,
+                                    borderColor: WT.borderStrong,
+                                    borderRadius: WT.radius.control,
+                                    height: 40,
+                                    paddingHorizontal: 16,
+                                    flexDirection: 'row',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    gap: 8,
+                                    opacity: refreshingAccount ? 0.65 : 1,
+                                }}
+                                accessibilityRole="button"
+                                accessibilityLabel={COMPANION_COPY.refreshLabel}
+                            >
+                                {refreshingAccount ? (
+                                    <ActivityIndicator color={WT.text} size="small" />
+                                ) : (
+                                    <Text style={{ color: WT.text, fontWeight: '600', fontSize: 13 }}>
+                                        {COMPANION_COPY.refreshLabel}
                                     </Text>
-                                </>
-                            )}
-                        </TouchableOpacity>
+                                )}
+                            </TouchableOpacity>
+                        ) : (
+                            <TouchableOpacity
+                                onPress={() => {
+                                    if (isPro || isStarter) {
+                                        openCustomerPortal();
+                                    } else {
+                                        navigation.navigate('Paywall');
+                                    }
+                                }}
+                                disabled={checkoutLoading}
+                                style={{
+                                    marginTop: 16,
+                                    backgroundColor: isPro || isStarter ? WT.surfaceRaised : WT.accent,
+                                    borderWidth: 1,
+                                    borderColor: isPro || isStarter ? WT.borderStrong : WT.accent,
+                                    borderRadius: WT.radius.control,
+                                    height: 40,
+                                    paddingHorizontal: 16,
+                                    flexDirection: 'row',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    gap: 8,
+                                    opacity: checkoutLoading ? 0.65 : 1,
+                                }}
+                                accessibilityRole="button"
+                                accessibilityLabel={isPro || isStarter ? 'Manage Subscription and Cancel' : 'Upgrade to Starter or Pro'}
+                            >
+                                {checkoutLoading ? (
+                                    <ActivityIndicator color={isPro || isStarter ? WT.text : WT.accentInk} size="small" />
+                                ) : (
+                                    <>
+                                        <ExternalLink color={isPro || isStarter ? WT.sub : WT.accentInk} size={16} strokeWidth={1.5} />
+                                        <Text style={{ color: isPro || isStarter ? WT.text : WT.accentInk, fontWeight: '600', fontSize: 13 }}>
+                                            {isPro || isStarter ? 'Manage subscription & cancel' : 'Upgrade to Starter or Pro'}
+                                        </Text>
+                                    </>
+                                )}
+                            </TouchableOpacity>
+                        )}
                     </View>
 
                     {/* Account Security — Set / Change Password */}

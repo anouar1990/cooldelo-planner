@@ -184,6 +184,7 @@ export default function DashboardScreen({ navigation }: any) {
         typeof __DEV__ !== 'undefined' &&
         __DEV__ &&
         typeof window !== 'undefined' &&
+        typeof window.location !== 'undefined' &&
         (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
     const hasAiAccess = isPro || balance > 0 || isLocalOrDev;
     const currency = profile.currency || '$';

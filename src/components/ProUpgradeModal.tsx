@@ -11,6 +11,7 @@ import { useSubscription, BillingCycle } from '../hooks/useSubscription';
 import { usePaymentGateways } from '../hooks/usePaymentGateways';
 import { PaymentGatewaySelector } from './PaymentGatewaySelector';
 import { consumeIntendedPlanSelection } from '../lib/authHandoff';
+import { isAndroidCompanionMode, COMPANION_COPY } from '../lib/platformBilling';
 
 interface ProUpgradeModalProps {
   visible: boolean;
@@ -161,6 +162,98 @@ export function ProUpgradeModal({
   };
 
   if (!visible) return null;
+
+  if (isAndroidCompanionMode()) {
+    return (
+      <Modal visible={visible} animationType="fade" transparent={true} onRequestClose={onClose}>
+        <View style={styles.overlay}>
+          <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
+          <View style={[styles.modalCard, isDesktop && styles.modalCardDesktop, { padding: 24, gap: 16 }]}>
+            <TouchableOpacity style={styles.closeBtn} onPress={onClose} accessibilityLabel="Close">
+              <X color={C.text} size={20} />
+            </TouchableOpacity>
+            <View style={{ alignItems: 'center', gap: 10, paddingTop: 12 }}>
+              <View
+                style={{
+                  width: 48,
+                  height: 48,
+                  borderRadius: 24,
+                  backgroundColor: C.primaryGlow,
+                  borderWidth: 1,
+                  borderColor: C.borderPrimary,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Lock color={C.primary} size={22} />
+              </View>
+              <Text style={{ color: C.primary, fontSize: 11, fontWeight: '700', letterSpacing: 1 }}>
+                {contextConfig.badge}
+              </Text>
+              <Text style={{ color: C.text, fontSize: 20, fontWeight: '700', textAlign: 'center' }}>
+                {featureName}
+              </Text>
+              <Text style={{ color: C.sub, fontSize: 14, lineHeight: 20, textAlign: 'center' }}>
+                {COMPANION_COPY.lockedFeatureNote}
+              </Text>
+              <Text style={{ color: C.dim, fontSize: 12, lineHeight: 18, textAlign: 'center' }}>
+                {COMPANION_COPY.planSyncNote}
+              </Text>
+            </View>
+
+            {restoreStatus && (
+              <Text style={{ color: C.green, fontSize: 13, textAlign: 'center' }}>
+                {restoreStatus}
+              </Text>
+            )}
+
+            <View style={{ gap: 10, width: '100%' }}>
+              <TouchableOpacity
+                onPress={handleRestorePurchase}
+                disabled={restoring}
+                activeOpacity={0.85}
+                style={{
+                  backgroundColor: C.primary,
+                  borderRadius: 12,
+                  height: 46,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  opacity: restoring ? 0.7 : 1,
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={COMPANION_COPY.refreshLabel}
+              >
+                {restoring ? (
+                  <ActivityIndicator color="#09090B" size="small" />
+                ) : (
+                  <Text style={{ color: '#09090B', fontWeight: '700', fontSize: 14 }}>
+                    {COMPANION_COPY.refreshLabel}
+                  </Text>
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={onClose}
+                activeOpacity={0.85}
+                style={{
+                  backgroundColor: C.surface2,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: C.border,
+                  height: 44,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+                accessibilityRole="button"
+              >
+                <Text style={{ color: C.text, fontWeight: '600', fontSize: 14 }}>Close</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    );
+  }
 
   return (
     <Modal visible={visible} animationType="fade" transparent={true} onRequestClose={onClose}>

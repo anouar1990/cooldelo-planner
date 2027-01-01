@@ -4,10 +4,19 @@
   "outputDirectory": "web-build",
   "cleanUrls": true,
   "trailingSlash": false,
+  "headers": [
+    {
+      "source": "/.well-known/assetlinks.json",
+      "headers": [
+        { "key": "Content-Type", "value": "application/json" }
+      ]
+    }
+  ],
   "rewrites": [
+    { "source": "/.well-known/(.*)", "destination": "/.well-known/$1" },
     { "source": "/auth/callback", "destination": "/auth/callback" },
     { "source": "/nest", "destination": "/nest" },
     { "source": "/nest/(.*)", "destination": "/nest/$1" },
-    { "source": "/((?!assets/|_expo/|nest|.*\\..*).*)", "destination": "/" }
+    { "source": "/((?!assets/|_expo/|nest|\\.well-known/|.*\\..*).*)", "destination": "/" }
   ]
 }

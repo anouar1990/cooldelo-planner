@@ -12,6 +12,7 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from './useAuth';
 import { trackEvent } from '../lib/analytics';
 import { getBillingApiBaseUrl, type PaymentGatewayId } from './usePaymentGateways';
+import { isAndroidCompanionMode } from '../lib/platformBilling';
 import {
   canPlanAccessFeature,
   getNestingPartLimit,
@@ -92,6 +93,7 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
       typeof __DEV__ !== 'undefined' &&
       __DEV__ &&
       typeof window !== 'undefined' &&
+      typeof window.location !== 'undefined' &&
       (window.location.hostname === 'localhost' ||
         window.location.hostname === '127.0.0.1');
 
@@ -256,6 +258,11 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
       cycle: BillingCycle = 'monthly',
       provider: PaymentGatewayId = 'stripe'
     ) => {
+      if (isAndroidCompanionMode()) {
+        await fetchSubscription();
+        return;
+      }
+
       try {
         setCheckoutLoading(true);
         const expectedValue =
@@ -379,6 +386,10 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
   );
 
   const openCustomerPortal = useCallback(async () => {
+    if (isAndroidCompanionMode()) {
+      await fetchSubscription();
+      return;
+    }
     if (!userId) return;
     try {
       setCheckoutLoading(true);

@@ -13,13 +13,15 @@ import { useTheme } from '../context/ThemeContext';
 import { ProUpgradeModal } from '../components/ProUpgradeModal';
 import { DesktopRecommendedView } from '../components/DesktopRecommendedView';
 import { ResponsiveContainer } from '../components/ResponsiveContainer';
+import { isAndroidCompanionMode, COMPANION_COPY } from '../lib/platformBilling';
 
 const STUDIO_URL = '/nest/index.html?tool=laserai';
 const EXTERNAL_STUDIO_URL = 'https://app.0machine.com/nest?tool=laserai';
 
 export default function LaserAiScreen({ route }: any) {
-    const { isPro, isStarter } = useSubscription();
-    const { balance, startRecharge, rechargeLoading } = useAiWallet();
+    const { isPro, isStarter, refetch: refetchSubscription } = useSubscription();
+    const { balance, startRecharge, rechargeLoading, refreshWallet } = useAiWallet();
+    const [refreshingStatus, setRefreshingStatus] = useState(false);
     const { gateways, selectedGateway, setSelectedGateway } = usePaymentGateways();
     const { colors } = useTheme();
     const { t } = useLanguage();
@@ -62,6 +64,7 @@ export default function LaserAiScreen({ route }: any) {
         typeof __DEV__ !== 'undefined' &&
         __DEV__ &&
         typeof window !== 'undefined' &&
+        typeof window.location !== 'undefined' &&
         (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
     const hasAccess = isPro || balance > 0 || isLocalOrDev;
 
@@ -104,36 +107,66 @@ export default function LaserAiScreen({ route }: any) {
                             </View>
                         </View>
 
-                        <PaymentGatewaySelector
-                            gateways={gateways}
-                            selectedGateway={selectedGateway}
-                            onSelect={setSelectedGateway}
-                        />
-
-                        <View style={{ width: '100%', gap: 10, marginTop: 4 }}>
-                            <TouchableOpacity 
-                                style={styles.upgradeBtn} 
-                                onPress={() => setShowProModal(true)}
-                                activeOpacity={0.85}
-                            >
-                                <Zap size={16} color="#09090B" fill="#09090B" />
-                                <Text style={styles.upgradeBtnText}>Upgrade to Pro ($19/mo)</Text>
-                                <ArrowRight size={16} color="#09090B" />
-                            </TouchableOpacity>
-
-                            <TouchableOpacity 
-                                style={[styles.upgradeBtn, { backgroundColor: '#B1FA63' }]} 
-                                onPress={() => startRecharge('pack_100', selectedGateway)}
-                                activeOpacity={0.85}
-                                disabled={rechargeLoading}
-                            >
-                                <Coins size={16} color="#09090B" />
-                                <Text style={[styles.upgradeBtnText, { color: '#09090B' }]}>
-                                    {rechargeLoading ? 'Opening Checkout...' : 'Or Recharge Credits (from $10)'}
+                        {isAndroidCompanionMode() ? (
+                            <View style={{ width: '100%', gap: 12, marginTop: 6 }}>
+                                <Text style={{ color: colors.sub, fontSize: 13, lineHeight: 19, textAlign: 'center' }}>
+                                    {COMPANION_COPY.laserAiNote}
                                 </Text>
-                                <ArrowRight size={16} color="#09090B" />
-                            </TouchableOpacity>
-                        </View>
+                                <TouchableOpacity
+                                    style={styles.upgradeBtn}
+                                    onPress={async () => {
+                                        try {
+                                            setRefreshingStatus(true);
+                                            await Promise.all([refetchSubscription(), refreshWallet()]);
+                                        } finally {
+                                            setRefreshingStatus(false);
+                                        }
+                                    }}
+                                    activeOpacity={0.85}
+                                    disabled={refreshingStatus}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={COMPANION_COPY.refreshLabel}
+                                >
+                                    <Text style={styles.upgradeBtnText}>
+                                        {refreshingStatus ? 'Refreshing...' : COMPANION_COPY.refreshLabel}
+                                    </Text>
+                                    <ArrowRight size={16} color="#09090B" />
+                                </TouchableOpacity>
+                            </View>
+                        ) : (
+                            <>
+                                <PaymentGatewaySelector
+                                    gateways={gateways}
+                                    selectedGateway={selectedGateway}
+                                    onSelect={setSelectedGateway}
+                                />
+
+                                <View style={{ width: '100%', gap: 10, marginTop: 4 }}>
+                                    <TouchableOpacity 
+                                        style={styles.upgradeBtn} 
+                                        onPress={() => setShowProModal(true)}
+                                        activeOpacity={0.85}
+                                    >
+                                        <Zap size={16} color="#09090B" fill="#09090B" />
+                                        <Text style={styles.upgradeBtnText}>Upgrade to Pro ($19/mo)</Text>
+                                        <ArrowRight size={16} color="#09090B" />
+                                    </TouchableOpacity>
+
+                                    <TouchableOpacity 
+                                        style={[styles.upgradeBtn, { backgroundColor: '#B1FA63' }]} 
+                                        onPress={() => startRecharge('pack_100', selectedGateway)}
+                                        activeOpacity={0.85}
+                                        disabled={rechargeLoading}
+                                    >
+                                        <Coins size={16} color="#09090B" />
+                                        <Text style={[styles.upgradeBtnText, { color: '#09090B' }]}>
+                                            {rechargeLoading ? 'Opening Checkout...' : 'Or Recharge Credits (from $10)'}
+                                        </Text>
+                                        <ArrowRight size={16} color="#09090B" />
+                                    </TouchableOpacity>
+                                </View>
+                            </>
+                        )}
                     </View>
                 </View>
                 <ProUpgradeModal visible={showProModal} onClose={() => setShowProModal(false)} />

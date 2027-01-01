@@ -115,7 +115,7 @@ test('PaywallScreen and ProUpgradeModal enforce Decision 1 (Credit Packs Separat
 test('SettingsScreen wires Manage Subscription portal, server account delete, and Starter labels', () => {
   const settings = read('src/screens/SettingsScreen.tsx');
   assert.match(settings, /openCustomerPortal\(\)/);
-  assert.match(settings, /Manage Subscription & Cancel/);
+  assert.match(settings, /Manage Subscription & Cancel/i);
   assert.match(settings, /\/api\/account\/delete/);
   assert.match(settings, /\$59\/yr/);
   assert.doesNotMatch(settings, /\$79\/yr/);
@@ -164,4 +164,91 @@ test('public/index.html uses updated Meta Pixel ID 1429957431108439', () => {
   const html = read('public/index.html');
   assert.match(html, /1429957431108439/);
   assert.doesNotMatch(html, /517991158551582/);
+});
+
+test('Android native readiness: AsyncStorage persistence, no unguarded localStorage, and clean permissions', () => {
+  const ws = read('src/context/WorkshopContext.tsx');
+  const calc = read('src/screens/CostCalculatorScreen.tsx');
+  const prod = read('src/screens/ProductionScreen.tsx');
+  const appJson = JSON.parse(read('app.json'));
+
+  assert.match(ws, /import AsyncStorage from '@react-native-async-storage\/async-storage'/);
+  assert.match(ws, /AsyncStorage\.multiGet/);
+  assert.match(ws, /AsyncStorage\.setItem/);
+
+  assert.match(calc, /import AsyncStorage from '@react-native-async-storage\/async-storage'/);
+  assert.match(calc, /AsyncStorage\.getItem\('0machine_onboarded'\)/);
+  assert.match(calc, /AsyncStorage\.setItem\('0machine_onboarded'/);
+  assert.doesNotMatch(calc, /(?<!window\.)localStorage\.getItem/);
+
+  assert.match(prod, /import AsyncStorage from '@react-native-async-storage\/async-storage'/);
+  assert.match(prod, /AsyncStorage\.getItem\(STORAGE_KEY\)/);
+  assert.match(prod, /AsyncStorage\.setItem\(STORAGE_KEY/);
+
+  const blocked = appJson?.expo?.android?.blockedPermissions || [];
+  for (const perm of [
+    'android.permission.RECORD_AUDIO',
+    'android.permission.READ_MEDIA_AUDIO',
+    'android.permission.READ_MEDIA_VIDEO',
+    'android.permission.SYSTEM_ALERT_WINDOW',
+  ]) {
+    assert.ok(blocked.includes(perm), `app.json must block unused permission ${perm}`);
+  }
+
+  for (const rel of [
+    'src/hooks/useSubscription.ts',
+    'src/screens/LaserAiScreen.tsx',
+    'src/screens/NestingEstimatorScreen.tsx',
+    'src/screens/DashboardScreen.tsx',
+  ]) {
+    const src = read(rel);
+    assert.match(src, /typeof window\.location !== 'undefined'/, `${rel} must guard window.location on native Android`);
+  }
+});
+
+test('Option A Play Store Companion Mode, native OAuth deep links, and Digital Asset Links', () => {
+  const billingSrc = read('src/lib/platformBilling.ts');
+  assert.match(billingSrc, /export function isAndroidCompanionMode\(platformOS:\s*string\s*=\s*Platform\.OS\)/);
+  assert.match(billingSrc, /return platformOS === 'android';/);
+  assert.doesNotMatch(billingSrc, /\$\d/);
+  assert.doesNotMatch(billingSrc, /https?:\/\//);
+
+  for (const rel of [
+    'src/screens/PaywallScreen.tsx',
+    'src/components/ProUpgradeModal.tsx',
+    'src/screens/LaserAiScreen.tsx',
+    'src/screens/SettingsScreen.tsx',
+    'src/hooks/useSubscription.ts',
+    'src/hooks/useAiWallet.ts',
+  ]) {
+    assert.match(read(rel), /isAndroidCompanionMode/, `${rel} must check isAndroidCompanionMode`);
+  }
+
+  const useAuth = read('src/hooks/useAuth.ts');
+  assert.match(useAuth, /zeromachine:\/\/auth\/callback/);
+  assert.match(useAuth, /exchangeCodeForSession/);
+  assert.match(useAuth, /Linking\.addEventListener/);
+  assert.match(useAuth, /skipBrowserRedirect:\s*true/);
+  assert.doesNotMatch(useAuth, /typeof window !== 'undefined' \? window\.location\.origin/);
+
+  const appJson = JSON.parse(read('app.json'));
+  assert.equal(appJson?.expo?.scheme, 'zeromachine');
+  assert.equal(typeof appJson?.expo?.android?.versionCode, 'number');
+  assert.ok(
+    appJson?.expo?.android?.intentFilters?.some((f) =>
+      f.data?.some((d) => d.host === 'app.0machine.com')
+    ),
+    'app.json must configure Android App Links intent filter for app.0machine.com'
+  );
+
+  const assetLinks = JSON.parse(read('public/.well-known/assetlinks.json'));
+  assert.ok(Array.isArray(assetLinks) && assetLinks.length >= 1);
+  assert.equal(assetLinks[0]?.target?.package_name, 'com.zeromachine.planner');
+  assert.ok(assetLinks[0]?.relation?.includes('delegate_permission/common.handle_all_urls'));
+
+  const vercelJson = JSON.parse(read('vercel.json'));
+  assert.ok(
+    vercelJson?.headers?.some((h) => h.source === '/.well-known/assetlinks.json'),
+    'vercel.json must serve assetlinks.json with application/json header'
+  );
 });

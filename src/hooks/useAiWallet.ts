@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from './useAuth';
 import { trackEvent } from '../lib/analytics';
 import { getBillingApiBaseUrl, PaymentGatewayId } from './usePaymentGateways';
+import { isAndroidCompanionMode } from '../lib/platformBilling';
 
 export type AiPackageId = 'pack_100' | 'pack_300' | 'pack_700';
 
@@ -147,6 +148,11 @@ export function useAiWallet() {
     packageId: AiPackageId = 'pack_300',
     provider: PaymentGatewayId = 'stripe'
   ) => {
+    if (isAndroidCompanionMode()) {
+      await fetchWallet();
+      return;
+    }
+
     if (!user) {
       Alert.alert('Sign In Required', 'Please sign in or create an account to recharge your AI credits.');
       return;

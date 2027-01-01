@@ -3,6 +3,7 @@ import {
     View, Text, StyleSheet, SafeAreaView, ScrollView,
     TouchableOpacity, Modal, Linking, Platform, useWindowDimensions,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
     Factory, Play, Pause, CheckCircle, AlertTriangle, Clock,
     ChevronRight, Package, User, DollarSign, Calendar,
@@ -52,8 +53,13 @@ function loadSessions(): Record<string, ProductionSession> {
 }
 
 function saveSessions(sessions: Record<string, ProductionSession>) {
-    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions)); } catch {}
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
+        try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions)); } catch {}
+        return;
+    }
+    if (Platform.OS !== 'web') {
+        AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(sessions)).catch(() => {});
+    }
 }
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
@@ -114,8 +120,32 @@ export default function ProductionScreen() {
 
     // Production session state
     const [sessions, setSessions] = useState<Record<string, ProductionSession>>(loadSessions);
+    const hydratedRef = useRef(Platform.OS === 'web');
     const [tick, setTick] = useState(0); // force re-render for live timer
     const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+    // Hydrate saved production sessions on native Android/iOS
+    useEffect(() => {
+        if (Platform.OS === 'web') return undefined;
+        let cancelled = false;
+        AsyncStorage.getItem(STORAGE_KEY)
+            .then((raw) => {
+                if (cancelled) return;
+                if (raw) {
+                    try {
+                        const parsed = JSON.parse(raw) as Record<string, ProductionSession>;
+                        setSessions(prev => ({ ...parsed, ...prev }));
+                    } catch {}
+                }
+            })
+            .catch(() => {})
+            .finally(() => {
+                hydratedRef.current = true;
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     // Modal state
     const [selectedOrder, setSelectedOrder] = useState<OrderItem | null>(null);
@@ -135,8 +165,11 @@ export default function ProductionScreen() {
         return () => { if (timerRef.current) clearInterval(timerRef.current); };
     }, [orders, sessions]);
 
-    // Persist sessions whenever they change
-    useEffect(() => { saveSessions(sessions); }, [sessions]);
+    // Persist sessions whenever they change (after native hydration finishes)
+    useEffect(() => {
+        if (!hydratedRef.current) return;
+        saveSessions(sessions);
+    }, [sessions]);
 
     // ── Computed data ─────────────────────────────────────────────────────
     const today = new Date().toISOString().slice(0, 10);

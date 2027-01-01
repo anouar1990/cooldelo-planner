@@ -7,6 +7,7 @@ import React, {
     useCallback,
     useMemo,
 } from 'react';
+import { Linking, Platform } from 'react-native';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { clearAllSharedAuthCookies } from '../lib/sharedAuthStorage';
@@ -16,6 +17,15 @@ import {
     type AuthSessionOrigin,
 } from '../lib/authConversion';
 import { createSignupHandoffController } from '../lib/authSessionHandoff';
+
+const NATIVE_AUTH_REDIRECT = 'zeromachine://auth/callback';
+
+function getAuthRedirectUrl(): string {
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location) {
+        return `${window.location.origin}/auth/callback`;
+    }
+    return NATIVE_AUTH_REDIRECT;
+}
 
 export interface AuthContextValue {
     session: Session | null;
@@ -261,6 +271,57 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         };
     }, [handleAuthSession]);
 
+    // Native deep-link OAuth & magic-link callback handler (Android / iOS)
+    useEffect(() => {
+        if (Platform.OS === 'web') return undefined;
+        let cancelled = false;
+
+        const handleAuthCallbackUrl = async (rawUrl: string | null) => {
+            if (!rawUrl || cancelled) return;
+            const isCallback =
+                rawUrl.startsWith('zeromachine://auth/callback') ||
+                rawUrl.startsWith('https://app.0machine.com/auth/callback');
+            if (!isCallback) return;
+
+            try {
+                const [beforeHash, hashPart = ''] = rawUrl.split('#');
+                const queryPart = beforeHash.includes('?') ? beforeHash.split('?')[1] : '';
+                const queryParams = new URLSearchParams(queryPart);
+                const hashParams = new URLSearchParams(hashPart);
+
+                const code = queryParams.get('code');
+                const type = hashParams.get('type') || queryParams.get('type');
+                const accessToken = hashParams.get('access_token');
+                const refreshToken = hashParams.get('refresh_token');
+
+                if (code) {
+                    await supabase.auth.exchangeCodeForSession(code);
+                } else if (accessToken && refreshToken) {
+                    await supabase.auth.setSession({
+                        access_token: accessToken,
+                        refresh_token: refreshToken,
+                    });
+                }
+
+                if (type === 'recovery' && !cancelled) {
+                    setIsPasswordRecovery(true);
+                }
+            } catch (err) {
+                console.warn('[useAuth] Deep-link callback error:', err);
+            }
+        };
+
+        Linking.getInitialURL().then(handleAuthCallbackUrl).catch(() => {});
+        const subscription = Linking.addEventListener('url', ({ url }) => {
+            handleAuthCallbackUrl(url);
+        });
+
+        return () => {
+            cancelled = true;
+            subscription.remove();
+        };
+    }, []);
+
     const completeSession = useCallback(
         (targetSession: Session | null) => {
             const resolved = handoffRef.current.commitDeferredSession(targetSession, 'signup');
@@ -274,10 +335,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const signUp = useCallback(
         async (email: string, password: string, options?: { deferSession?: boolean }) => {
             const cleanEmail = email.trim();
-            const origin =
-                typeof window !== 'undefined'
-                    ? window.location.origin
-                    : 'https://app.0machine.com';
             const defer = options?.deferSession === true;
             if (defer) {
                 handoffRef.current.beginDeferredSignup();
@@ -286,7 +343,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 email: cleanEmail,
                 password,
                 options: {
-                    emailRedirectTo: `${origin}/auth/callback`,
+                    emailRedirectTo: getAuthRedirectUrl(),
                 },
             });
 
@@ -362,15 +419,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     );
 
     const resendConfirmation = useCallback(async (email: string) => {
-        const origin =
-            typeof window !== 'undefined'
-                ? window.location.origin
-                : 'https://app.0machine.com';
         const { error } = await supabase.auth.resend({
             type: 'signup',
             email: email.trim(),
             options: {
-                emailRedirectTo: `${origin}/auth/callback`,
+                emailRedirectTo: getAuthRedirectUrl(),
             },
         });
         return { error };
@@ -466,28 +519,42 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }, [clearRecoveryUrlParams]);
 
     const resetPassword = useCallback(async (email: string) => {
-        const origin =
-            typeof window !== 'undefined' ? window.location.origin : 'https://app.0machine.com';
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
-            redirectTo: `${origin}/auth/callback`,
+            redirectTo: getAuthRedirectUrl(),
         });
         return { error };
     }, []);
 
     const signInWithGoogle = useCallback(async () => {
         trackEvent('signup_started', { method: 'google', source: 'app_oauth' });
-        const origin =
-            typeof window !== 'undefined' ? window.location.origin : 'https://app.0machine.com';
-        const { error } = await supabase.auth.signInWithOAuth({
+        if (Platform.OS === 'web') {
+            const { error } = await supabase.auth.signInWithOAuth({
+                provider: 'google',
+                options: {
+                    redirectTo: getAuthRedirectUrl(),
+                    queryParams: {
+                        access_type: 'offline',
+                        prompt: 'consent',
+                    },
+                },
+            });
+            return { error };
+        }
+
+        const { data, error } = await supabase.auth.signInWithOAuth({
             provider: 'google',
             options: {
-                redirectTo: `${origin}/auth/callback`,
+                redirectTo: NATIVE_AUTH_REDIRECT,
+                skipBrowserRedirect: true,
                 queryParams: {
                     access_type: 'offline',
                     prompt: 'consent',
                 },
             },
         });
+        if (!error && data?.url) {
+            await Linking.openURL(data.url);
+        }
         return { error };
     }, []);
 

@@ -109,6 +109,14 @@ for (const file of publicFiles) {
     }
 }
 
+// Copy Android App Links Digital Asset Links (.well-known/assetlinks.json) to web-build
+const wellKnownSource = path.join(__dirname, '../public/.well-known');
+const wellKnownDest = path.join(__dirname, '../web-build/.well-known');
+if (fs.existsSync(wellKnownSource)) {
+    fs.cpSync(wellKnownSource, wellKnownDest, { recursive: true });
+    console.log('Successfully copied public/.well-known to web-build/.well-known');
+}
+
 // Copy layered logo parts used by AnimatedLogo
 const logoPartsSource = path.join(__dirname, '../public/logo-parts');
 const logoPartsDest = path.join(__dirname, '../web-build/logo-parts');

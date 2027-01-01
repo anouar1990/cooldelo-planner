@@ -546,7 +546,7 @@ function AppShell() {
                   ref={navigationRef}
                   linking={
                     {
-                      prefixes: ['https://app.0machine.com', 'http://localhost:8085'],
+                      prefixes: ['zeromachine://', 'https://app.0machine.com', 'http://localhost:8085'],
                       config: {
                         screens: {
                           Dashboard: {

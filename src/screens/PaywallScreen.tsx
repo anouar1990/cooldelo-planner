@@ -14,6 +14,7 @@ import { usePaymentGateways } from '../hooks/usePaymentGateways';
 import { PaymentGatewaySelector } from '../components/PaymentGatewaySelector';
 import { useLanguage } from '../context/LanguageContext';
 import { consumeIntendedPlanSelection } from '../lib/authHandoff';
+import { isAndroidCompanionMode, COMPANION_COPY } from '../lib/platformBilling';
 
 const C = {
     bg: '#09090B',
@@ -67,6 +68,128 @@ export default function PaywallScreen() {
     const handleCheckout = () => {
         createCheckoutSession(selectedPlan, cycle, selectedGateway);
     };
+
+    if (isAndroidCompanionMode()) {
+        const tierLabel =
+            subscription.plan === 'pro'
+                ? 'Workshop Pro'
+                : subscription.plan === 'starter'
+                ? 'Starter'
+                : 'Free';
+        return (
+            <SafeAreaView style={styles.safe}>
+                <ResponsiveContainer padded={false}>
+                    <View style={styles.header}>
+                        <TouchableOpacity
+                            style={styles.closeBtn}
+                            onPress={() => navigation.goBack()}
+                            accessibilityLabel="Close account plan"
+                        >
+                            <X color={C.text} size={22} />
+                        </TouchableOpacity>
+                        <Text style={styles.headerTitle}>Account Plan</Text>
+                        <TouchableOpacity
+                            style={styles.restoreHeaderBtn}
+                            onPress={handleRestorePurchase}
+                            disabled={restoring}
+                        >
+                            {restoring ? (
+                                <ActivityIndicator color={C.sub} size="small" />
+                            ) : (
+                                <Text style={styles.restoreHeaderText}>Refresh</Text>
+                            )}
+                        </TouchableOpacity>
+                    </View>
+
+                    <ScrollView
+                        contentContainerStyle={[styles.scroll, { paddingTop: 24 }]}
+                        showsVerticalScrollIndicator={false}
+                    >
+                        <View style={styles.titleSection}>
+                            <View
+                                style={{
+                                    alignSelf: 'center',
+                                    paddingHorizontal: 14,
+                                    paddingVertical: 6,
+                                    borderRadius: 999,
+                                    backgroundColor: 'rgba(254,119,51,0.14)',
+                                    borderWidth: 1,
+                                    borderColor: 'rgba(254,119,51,0.35)',
+                                    marginBottom: 16,
+                                }}
+                            >
+                                <Text style={{ color: C.primary, fontSize: 12, fontWeight: '700', letterSpacing: 0.8 }}>
+                                    {tierLabel.toUpperCase()} ACCOUNT
+                                </Text>
+                            </View>
+                            <Text style={styles.mainTitle}>Your 0Machine Plan</Text>
+                            <Text style={styles.subtitle}>{COMPANION_COPY.planSyncNote}</Text>
+                        </View>
+
+                        <View
+                            style={{
+                                marginTop: 8,
+                                marginBottom: 24,
+                                backgroundColor: C.surface,
+                                borderRadius: 16,
+                                borderWidth: 1,
+                                borderColor: C.border,
+                                padding: 20,
+                                gap: 12,
+                            }}
+                        >
+                            {[
+                                'Commercial Design Vault (DXF & SVG library)',
+                                'Laser cost calculator, quotes & invoices',
+                                'Materials, orders & production tracking',
+                                'LaserAI Studio access synced with your AI wallet',
+                            ].map((item) => (
+                                <View key={item} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                                    <Check color={C.green} size={16} />
+                                    <Text style={{ color: C.text, fontSize: 14, flex: 1 }}>{item}</Text>
+                                </View>
+                            ))}
+                        </View>
+
+                        {restoreStatus && (
+                            <Text style={{ color: C.green, textAlign: 'center', fontSize: 13, marginBottom: 12 }}>
+                                {restoreStatus}
+                            </Text>
+                        )}
+
+                        <TouchableOpacity
+                            onPress={handleRestorePurchase}
+                            disabled={restoring}
+                            activeOpacity={0.85}
+                            style={{
+                                backgroundColor: C.primary,
+                                borderRadius: 12,
+                                height: 48,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                flexDirection: 'row',
+                                gap: 8,
+                                opacity: restoring ? 0.7 : 1,
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel={COMPANION_COPY.refreshLabel}
+                        >
+                            {restoring ? (
+                                <ActivityIndicator color="#09090B" size="small" />
+                            ) : (
+                                <>
+                                    <RefreshCw color="#09090B" size={16} />
+                                    <Text style={{ color: '#09090B', fontWeight: '700', fontSize: 15 }}>
+                                        {COMPANION_COPY.refreshLabel}
+                                    </Text>
+                                </>
+                            )}
+                        </TouchableOpacity>
+                    </ScrollView>
+                </ResponsiveContainer>
+            </SafeAreaView>
+        );
+    }
 
     return (
         <SafeAreaView style={styles.safe}>

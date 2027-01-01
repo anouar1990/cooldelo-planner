@@ -3,6 +3,7 @@ import {
     View, Text, StyleSheet, SafeAreaView, ScrollView,
     TextInput, TouchableOpacity, Platform, ActivityIndicator, Alert
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Calculator, RotateCcw, Save, DollarSign, Zap, Wrench, Clock, UploadCloud, FileText, Check, Trash2, Store, AlertTriangle } from 'lucide-react-native';
 import { calculateChannelProfit, type SalesChannel } from '../lib/betaEngines';
 import * as DocumentPicker from 'expo-document-picker';
@@ -84,12 +85,27 @@ export default function CostCalculatorScreen() {
     const [wholesaleDiscountPct, setWholesaleDiscountPct] = useState('40');
 
     useEffect(() => {
-        if (typeof window !== 'undefined') {
-            const hasDone = localStorage.getItem('0machine_onboarded');
+        if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
+            const hasDone = window.localStorage.getItem('0machine_onboarded');
             if (!hasDone) {
                 setShowOnboarding(true);
             }
+            return undefined;
         }
+        if (Platform.OS === 'web') return undefined;
+
+        let cancelled = false;
+        AsyncStorage.getItem('0machine_onboarded')
+            .then((hasDone) => {
+                if (!cancelled && !hasDone) {
+                    setShowOnboarding(true);
+                }
+            })
+            .catch(() => {});
+
+        return () => {
+            cancelled = true;
+        };
     }, []);
     const upd = (k: keyof Inputs) => (v: string) => setF(prev => ({ ...prev, [k]: v }));
 
@@ -632,8 +648,10 @@ export default function CostCalculatorScreen() {
                 visible={showOnboarding}
                 onComplete={(data) => {
                     setShowOnboarding(false);
-                    if (typeof window !== 'undefined') {
-                        localStorage.setItem('0machine_onboarded', 'true');
+                    if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
+                        window.localStorage.setItem('0machine_onboarded', 'true');
+                    } else if (Platform.OS !== 'web') {
+                        AsyncStorage.setItem('0machine_onboarded', 'true').catch(() => {});
                     }
                     // Auto-fill calculator with initial stock material & project
                     setF(prev => ({

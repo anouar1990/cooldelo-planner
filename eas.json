@@ -15,14 +15,20 @@
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://kfydsuuelaxaffntdjxh.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtmeWRzdXVlbGF4YWZmbnRkanhoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI1NDM1NDQsImV4cCI6MjA4ODExOTU0NH0._hb_RTEmoUevs3fjlv3IaZksZo7Ho3AdIdprYA1OaGQ",
-        "EXPO_PUBLIC_STRIPE_PRICE_ID": "price_1TAtn4GNkz6GTxuMwTn9DjU3"
+        "EXPO_PUBLIC_STRIPE_STARTER_MONTHLY_PRICE_ID": "price_1TAtn4GNkz6GTxuMwTn9DjU3",
+        "EXPO_PUBLIC_STRIPE_STARTER_ANNUAL_PRICE_ID": "price_1U0sHpGNkz6GTxuMMsaB6NUp",
+        "EXPO_PUBLIC_STRIPE_PRO_MONTHLY_PRICE_ID": "price_1TuaQPGNkz6GTxuMEEjO6kny",
+        "EXPO_PUBLIC_STRIPE_PRO_ANNUAL_PRICE_ID": "price_1U0sHkGNkz6GTxuMW2LnYzpW"
       }
     },
     "production": {
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://kfydsuuelaxaffntdjxh.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtmeWRzdXVlbGF4YWZmbnRkanhoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI1NDM1NDQsImV4cCI6MjA4ODExOTU0NH0._hb_RTEmoUevs3fjlv3IaZksZo7Ho3AdIdprYA1OaGQ",
-        "EXPO_PUBLIC_STRIPE_PRICE_ID": "price_1TAtn4GNkz6GTxuMwTn9DjU3"
+        "EXPO_PUBLIC_STRIPE_STARTER_MONTHLY_PRICE_ID": "price_1TAtn4GNkz6GTxuMwTn9DjU3",
+        "EXPO_PUBLIC_STRIPE_STARTER_ANNUAL_PRICE_ID": "price_1U0sHpGNkz6GTxuMMsaB6NUp",
+        "EXPO_PUBLIC_STRIPE_PRO_MONTHLY_PRICE_ID": "price_1TuaQPGNkz6GTxuMEEjO6kny",
+        "EXPO_PUBLIC_STRIPE_PRO_ANNUAL_PRICE_ID": "price_1U0sHkGNkz6GTxuMW2LnYzpW"
       }
     }
   },

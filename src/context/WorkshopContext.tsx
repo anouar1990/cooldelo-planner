@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
 
@@ -197,122 +198,180 @@ export const WorkshopProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const [sampleCleared, setSampleCleared] = useState<boolean>(false);
     const [lastLensCleanDate, setLastLensCleanDate] = useState<string | null>(null);
 
-    // Initialize from user-scoped LocalStorage (one-time safe migration of legacy unscoped keys)
-    useEffect(() => {
-        if (Platform.OS !== 'web' || typeof window === 'undefined') return;
-        try {
-            const readScoped = (base: string, legacyKey: string): string | null => {
-                const scopedKey = scopeKey(base);
-                const scopedVal = localStorage.getItem(scopedKey);
-                if (scopedVal !== null) return scopedVal;
-
-                if (!userId) return localStorage.getItem(legacyKey);
-
-                const legacyOwner = localStorage.getItem('0machine_legacy_owner_id');
-                if (legacyOwner && legacyOwner !== userId) {
-                    return null;
-                }
-                const legacyVal = localStorage.getItem(legacyKey);
-                if (legacyVal !== null) {
-                    localStorage.setItem(scopedKey, legacyVal);
-                    if (!legacyOwner) {
-                        localStorage.setItem('0machine_legacy_owner_id', userId);
-                    }
-                    return legacyVal;
-                }
-                return null;
-            };
-
-            const storedProfile = readScoped('workshop_profile', '0machine_workshop_profile');
-            if (storedProfile) {
-                const parsed = JSON.parse(storedProfile);
-                if (
-                    parsed.ownerName?.includes('Anouar') ||
-                    parsed.workshopName?.includes('Atlas')
-                ) {
-                    const migrated = {
-                        ...parsed,
-                        workshopName: 'Apex Precision Fab',
-                        ownerName: 'Ethan Vance',
-                        companyName: 'Apex Precision Fabrication LLC',
-                        email: 'contact@apexprecisionfab.com',
-                        phone: '+1 (512) 890-3421',
-                        country: 'United States',
-                        city: 'Austin, TX',
-                        address: '1042 Industrial Parkway, Suite 100',
-                        taxId: 'US-987654321',
-                    };
-                    setProfile(migrated);
-                    localStorage.setItem(scopeKey('workshop_profile'), JSON.stringify(migrated));
-                } else {
-                    setProfile(parsed);
-                }
-            } else {
-                setProfile(DEFAULT_PROFILE);
+    const persistKey = useCallback((key: string, value: string) => {
+        if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
+            try {
+                window.localStorage.setItem(key, value);
+            } catch (err) {
+                console.warn('localStorage save error:', err);
             }
-
-            const storedMats = readScoped('materials', '0machine_materials');
-            setMaterials(storedMats ? JSON.parse(storedMats) : SEED_MATERIALS);
-
-            const storedOrders = readScoped('orders', '0machine_orders');
-            setOrders(storedOrders ? JSON.parse(storedOrders) : SEED_ORDERS);
-
-            const storedInvoices = readScoped('invoices', '0machine_invoices');
-            setInvoices(storedInvoices ? JSON.parse(storedInvoices) : SEED_INVOICES);
-
-            const storedClients = readScoped('clients', '0machine_clients');
-            setClients(storedClients ? JSON.parse(storedClients) : SEED_CLIENTS);
-
-            const cleared = readScoped('sample_cleared', '0machine_sample_cleared');
-            setSampleCleared(cleared === 'true');
-
-            const storedLens = readScoped('last_lens_clean', '0machine_last_lens_clean');
-            setLastLensCleanDate(storedLens || null);
-        } catch (err) {
-            console.error('Failed loading workshop local storage cache:', err);
+            return;
         }
+        AsyncStorage.setItem(key, value).catch((err) => {
+            console.warn('AsyncStorage save error:', err);
+        });
+    }, []);
+
+    // Initialize from user-scoped storage (localStorage on web, AsyncStorage on Android/iOS)
+    useEffect(() => {
+        if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
+            try {
+                const readScoped = (base: string, legacyKey: string): string | null => {
+                    const scopedKey = scopeKey(base);
+                    const scopedVal = localStorage.getItem(scopedKey);
+                    if (scopedVal !== null) return scopedVal;
+
+                    if (!userId) return localStorage.getItem(legacyKey);
+
+                    const legacyOwner = localStorage.getItem('0machine_legacy_owner_id');
+                    if (legacyOwner && legacyOwner !== userId) {
+                        return null;
+                    }
+                    const legacyVal = localStorage.getItem(legacyKey);
+                    if (legacyVal !== null) {
+                        localStorage.setItem(scopedKey, legacyVal);
+                        if (!legacyOwner) {
+                            localStorage.setItem('0machine_legacy_owner_id', userId);
+                        }
+                        return legacyVal;
+                    }
+                    return null;
+                };
+
+                const storedProfile = readScoped('workshop_profile', '0machine_workshop_profile');
+                if (storedProfile) {
+                    const parsed = JSON.parse(storedProfile);
+                    if (
+                        parsed.ownerName?.includes('Anouar') ||
+                        parsed.workshopName?.includes('Atlas')
+                    ) {
+                        const migrated = {
+                            ...parsed,
+                            workshopName: 'Apex Precision Fab',
+                            ownerName: 'Ethan Vance',
+                            companyName: 'Apex Precision Fabrication LLC',
+                            email: 'contact@apexprecisionfab.com',
+                            phone: '+1 (512) 890-3421',
+                            country: 'United States',
+                            city: 'Austin, TX',
+                            address: '1042 Industrial Parkway, Suite 100',
+                            taxId: 'US-987654321',
+                        };
+                        setProfile(migrated);
+                        localStorage.setItem(scopeKey('workshop_profile'), JSON.stringify(migrated));
+                    } else {
+                        setProfile(parsed);
+                    }
+                } else {
+                    setProfile(DEFAULT_PROFILE);
+                }
+
+                const storedMats = readScoped('materials', '0machine_materials');
+                setMaterials(storedMats ? JSON.parse(storedMats) : SEED_MATERIALS);
+
+                const storedOrders = readScoped('orders', '0machine_orders');
+                setOrders(storedOrders ? JSON.parse(storedOrders) : SEED_ORDERS);
+
+                const storedInvoices = readScoped('invoices', '0machine_invoices');
+                setInvoices(storedInvoices ? JSON.parse(storedInvoices) : SEED_INVOICES);
+
+                const storedClients = readScoped('clients', '0machine_clients');
+                setClients(storedClients ? JSON.parse(storedClients) : SEED_CLIENTS);
+
+                const cleared = readScoped('sample_cleared', '0machine_sample_cleared');
+                setSampleCleared(cleared === 'true');
+
+                const storedLens = readScoped('last_lens_clean', '0machine_last_lens_clean');
+                setLastLensCleanDate(storedLens || null);
+            } catch (err) {
+                console.error('Failed loading workshop local storage cache:', err);
+            }
+            return undefined;
+        }
+
+        if (Platform.OS === 'web') return undefined;
+
+        let cancelled = false;
+        const safeParse = <T,>(raw: string | null | undefined, fallback: T): T => {
+            if (!raw) return fallback;
+            try {
+                return JSON.parse(raw) as T;
+            } catch {
+                return fallback;
+            }
+        };
+
+        (async () => {
+            try {
+                const keys = [
+                    scopeKey('workshop_profile'),
+                    scopeKey('materials'),
+                    scopeKey('orders'),
+                    scopeKey('invoices'),
+                    scopeKey('clients'),
+                    scopeKey('sample_cleared'),
+                    scopeKey('last_lens_clean'),
+                ];
+                const entries = await AsyncStorage.multiGet(keys);
+                if (cancelled) return;
+                const map = new Map(entries);
+                const rawProfile = map.get(keys[0]);
+                const rawMats = map.get(keys[1]);
+                const rawOrders = map.get(keys[2]);
+                const rawInvoices = map.get(keys[3]);
+                const rawClients = map.get(keys[4]);
+                const rawCleared = map.get(keys[5]);
+                const rawLens = map.get(keys[6]);
+
+                setProfile(safeParse<WorkshopProfile>(rawProfile, DEFAULT_PROFILE));
+                setMaterials(safeParse<MaterialItem[]>(rawMats, SEED_MATERIALS));
+                setOrders(safeParse<OrderItem[]>(rawOrders, SEED_ORDERS));
+                setInvoices(safeParse<InvoiceItem[]>(rawInvoices, SEED_INVOICES));
+                setClients(safeParse<ClientItem[]>(rawClients, SEED_CLIENTS));
+                setSampleCleared(rawCleared === 'true');
+                setLastLensCleanDate(rawLens || null);
+            } catch (err) {
+                console.error('Failed loading workshop AsyncStorage cache:', err);
+            }
+        })();
+
+        return () => {
+            cancelled = true;
+        };
     }, [userId, scopeKey]);
 
     // Save helpers
     const updateProfile = useCallback((updates: Partial<WorkshopProfile>) => {
         setProfile(prev => {
             const next = { ...prev, ...updates };
-            if (Platform.OS === 'web' && typeof window !== 'undefined') {
-                localStorage.setItem(scopeKey('workshop_profile'), JSON.stringify(next));
-            }
+            persistKey(scopeKey('workshop_profile'), JSON.stringify(next));
             return next;
         });
-    }, [scopeKey]);
+    }, [scopeKey, persistKey]);
 
     const addMaterial = useCallback((m: Omit<MaterialItem, 'id'>) => {
         setMaterials(prev => {
             const next = [{ id: Date.now().toString(), ...m }, ...prev];
-            if (Platform.OS === 'web' && typeof window !== 'undefined') {
-                localStorage.setItem(scopeKey('materials'), JSON.stringify(next));
-            }
+            persistKey(scopeKey('materials'), JSON.stringify(next));
             return next;
         });
-    }, [scopeKey]);
+    }, [scopeKey, persistKey]);
 
     const updateMaterial = useCallback((id: string, updates: Partial<MaterialItem>) => {
         setMaterials(prev => {
             const next = prev.map(m => m.id === id ? { ...m, ...updates } : m);
-            if (Platform.OS === 'web' && typeof window !== 'undefined') {
-                localStorage.setItem(scopeKey('materials'), JSON.stringify(next));
-            }
+            persistKey(scopeKey('materials'), JSON.stringify(next));
             return next;
         });
-    }, [scopeKey]);
+    }, [scopeKey, persistKey]);
 
     const deleteMaterial = useCallback((id: string) => {
         setMaterials(prev => {
             const next = prev.filter(m => m.id !== id);
-            if (Platform.OS === 'web' && typeof window !== 'undefined') {
-                localStorage.setItem(scopeKey('materials'), JSON.stringify(next));
-            }
+            persistKey(scopeKey('materials'), JSON.stringify(next));
             return next;
         });
-    }, [scopeKey]);
+    }, [scopeKey, persistKey]);
 
     const addOrder = useCallback((o: Omit<OrderItem, 'id' | 'orderNumber' | 'createdAt'>) => {
         setOrders(prev => {
@@ -324,32 +383,26 @@ export const WorkshopProvider: React.FC<{ children: React.ReactNode }> = ({ chil
                 ...o,
             };
             const next = [newItem, ...prev];
-            if (Platform.OS === 'web' && typeof window !== 'undefined') {
-                localStorage.setItem(scopeKey('orders'), JSON.stringify(next));
-            }
+            persistKey(scopeKey('orders'), JSON.stringify(next));
             return next;
         });
-    }, [scopeKey]);
+    }, [scopeKey, persistKey]);
 
     const updateOrder = useCallback((id: string, updates: Partial<OrderItem>) => {
         setOrders(prev => {
             const next = prev.map(o => o.id === id ? { ...o, ...updates } : o);
-            if (Platform.OS === 'web' && typeof window !== 'undefined') {
-                localStorage.setItem(scopeKey('orders'), JSON.stringify(next));
-            }
+            persistKey(scopeKey('orders'), JSON.stringify(next));
             return next;
         });
-    }, [scopeKey]);
+    }, [scopeKey, persistKey]);
 
     const deleteOrder = useCallback((id: string) => {
         setOrders(prev => {
             const next = prev.filter(o => o.id !== id);
-            if (Platform.OS === 'web' && typeof window !== 'undefined') {
-                localStorage.setItem(scopeKey('orders'), JSON.stringify(next));
-            }
+            persistKey(scopeKey('orders'), JSON.stringify(next));
             return next;
         });
-    }, [scopeKey]);
+    }, [scopeKey, persistKey]);
 
     const addInvoice = useCallback((inv: Omit<InvoiceItem, 'id' | 'invoiceNumber'>) => {
         setInvoices(prev => {
@@ -360,32 +413,26 @@ export const WorkshopProvider: React.FC<{ children: React.ReactNode }> = ({ chil
                 ...inv,
             };
             const next = [newItem, ...prev];
-            if (Platform.OS === 'web' && typeof window !== 'undefined') {
-                localStorage.setItem(scopeKey('invoices'), JSON.stringify(next));
-            }
+            persistKey(scopeKey('invoices'), JSON.stringify(next));
             return next;
         });
-    }, [scopeKey]);
+    }, [scopeKey, persistKey]);
 
     const updateInvoice = useCallback((id: string, updates: Partial<InvoiceItem>) => {
         setInvoices(prev => {
             const next = prev.map(inv => inv.id === id ? { ...inv, ...updates } : inv);
-            if (Platform.OS === 'web' && typeof window !== 'undefined') {
-                localStorage.setItem(scopeKey('invoices'), JSON.stringify(next));
-            }
+            persistKey(scopeKey('invoices'), JSON.stringify(next));
             return next;
         });
-    }, [scopeKey]);
+    }, [scopeKey, persistKey]);
 
     const deleteInvoice = useCallback((id: string) => {
         setInvoices(prev => {
             const next = prev.filter(inv => inv.id !== id);
-            if (Platform.OS === 'web' && typeof window !== 'undefined') {
-                localStorage.setItem(scopeKey('invoices'), JSON.stringify(next));
-            }
+            persistKey(scopeKey('invoices'), JSON.stringify(next));
             return next;
         });
-    }, [scopeKey]);
+    }, [scopeKey, persistKey]);
 
     const addClient = useCallback((c: Omit<ClientItem, 'id' | 'createdAt'>) => {
         setClients(prev => {
@@ -395,12 +442,10 @@ export const WorkshopProvider: React.FC<{ children: React.ReactNode }> = ({ chil
                 ...c,
             };
             const next = [newItem, ...prev];
-            if (Platform.OS === 'web' && typeof window !== 'undefined') {
-                localStorage.setItem(scopeKey('clients'), JSON.stringify(next));
-            }
+            persistKey(scopeKey('clients'), JSON.stringify(next));
             return next;
         });
-    }, [scopeKey]);
+    }, [scopeKey, persistKey]);
 
     // Real-Time Statistics Calculations
     const stats: WorkshopStats = useMemo(() => {
@@ -479,16 +524,28 @@ export const WorkshopProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         try {
             const parsed = JSON.parse(jsonData);
             if (parsed.profile) updateProfile(parsed.profile);
-            if (Array.isArray(parsed.materials)) setMaterials(parsed.materials);
-            if (Array.isArray(parsed.orders)) setOrders(parsed.orders);
-            if (Array.isArray(parsed.invoices)) setInvoices(parsed.invoices);
-            if (Array.isArray(parsed.clients)) setClients(parsed.clients);
+            if (Array.isArray(parsed.materials)) {
+                setMaterials(parsed.materials);
+                persistKey(scopeKey('materials'), JSON.stringify(parsed.materials));
+            }
+            if (Array.isArray(parsed.orders)) {
+                setOrders(parsed.orders);
+                persistKey(scopeKey('orders'), JSON.stringify(parsed.orders));
+            }
+            if (Array.isArray(parsed.invoices)) {
+                setInvoices(parsed.invoices);
+                persistKey(scopeKey('invoices'), JSON.stringify(parsed.invoices));
+            }
+            if (Array.isArray(parsed.clients)) {
+                setClients(parsed.clients);
+                persistKey(scopeKey('clients'), JSON.stringify(parsed.clients));
+            }
             return true;
         } catch (err) {
             console.error('Backup import error:', err);
             return false;
         }
-    }, [updateProfile]);
+    }, [updateProfile, scopeKey, persistKey]);
 
     const isSampleData = useMemo(() => {
         if (sampleCleared) return false;
@@ -500,21 +557,17 @@ export const WorkshopProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setInvoices([]);
         setClients([]);
         setSampleCleared(true);
-        if (Platform.OS === 'web' && typeof window !== 'undefined') {
-            localStorage.setItem(scopeKey('orders'), '[]');
-            localStorage.setItem(scopeKey('invoices'), '[]');
-            localStorage.setItem(scopeKey('clients'), '[]');
-            localStorage.setItem(scopeKey('sample_cleared'), 'true');
-        }
-    }, [scopeKey]);
+        persistKey(scopeKey('orders'), '[]');
+        persistKey(scopeKey('invoices'), '[]');
+        persistKey(scopeKey('clients'), '[]');
+        persistKey(scopeKey('sample_cleared'), 'true');
+    }, [scopeKey, persistKey]);
 
     const logLensCleaned = useCallback(() => {
         const nowIso = new Date().toISOString();
         setLastLensCleanDate(nowIso);
-        if (Platform.OS === 'web' && typeof window !== 'undefined') {
-            localStorage.setItem(scopeKey('last_lens_clean'), nowIso);
-        }
-    }, [scopeKey]);
+        persistKey(scopeKey('last_lens_clean'), nowIso);
+    }, [scopeKey, persistKey]);
 
     return (
         <WorkshopContext.Provider value={{
