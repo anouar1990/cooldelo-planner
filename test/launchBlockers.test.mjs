@@ -190,10 +190,19 @@ test('Android native readiness: AsyncStorage persistence, no unguarded localStor
     'android.permission.RECORD_AUDIO',
     'android.permission.READ_MEDIA_AUDIO',
     'android.permission.READ_MEDIA_VIDEO',
+    'android.permission.READ_MEDIA_IMAGES',
+    'android.permission.READ_MEDIA_VISUAL_USER_SELECTED',
     'android.permission.SYSTEM_ALERT_WINDOW',
   ]) {
     assert.ok(blocked.includes(perm), `app.json must block unused permission ${perm}`);
   }
+
+  const pkg = JSON.parse(read('package.json'));
+  assert.equal(
+    pkg?.dependencies?.['expo-media-library'],
+    undefined,
+    'package.json must not depend on unused expo-media-library'
+  );
 
   for (const rel of [
     'src/hooks/useSubscription.ts',
