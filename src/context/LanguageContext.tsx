@@ -128,6 +128,35 @@ export const DICTIONARY: Translations = {
   btn_whatsapp: { en: 'Send via WhatsApp', fr: 'Envoyer via WhatsApp', es: 'Enviar por WhatsApp' },
   locked_feature: { en: 'Pro Feature', fr: 'Fonctionnalité Pro', es: 'Función Pro' },
   upgrade_modal_title: { en: 'Unlock Pro Workshop Features', fr: 'Débloquez les fonctionnalités Pro', es: 'Desbloquea las Funciones Pro' },
+
+  // iOS Add to Home Screen Prompt
+  ios_install_title: {
+    en: 'Install 0Machine App',
+    fr: 'Installer l\'app 0Machine',
+    es: 'Instalar app 0Machine',
+  },
+  ios_install_subtitle: {
+    en: 'Add to Home Screen for 1-tap full-screen access.',
+    fr: 'Ajoutez à l\'écran d\'accueil pour un accès direct.',
+    es: 'Añádela a tu pantalla de inicio para acceso directo.',
+  },
+  ios_install_cta: { en: 'Add', fr: 'Ajouter', es: 'Añadir' },
+  ios_install_step1_safari: {
+    en: 'Tap the Share button in Safari\'s bottom bar.',
+    fr: 'Appuyez sur Partager en bas de Safari.',
+    es: 'Pulsa el botón Compartir en la barra inferior de Safari.',
+  },
+  ios_install_step1_chrome: {
+    en: 'Tap the Share button in the top-right address bar.',
+    fr: 'Appuyez sur Partager en haut à droite.',
+    es: 'Pulsa Compartir arriba a la derecha en la barra.',
+  },
+  ios_install_step2: {
+    en: 'Scroll down and tap "Add to Home Screen".',
+    fr: 'Faites défiler et appuyez sur « Sur l\'écran d\'accueil ».',
+    es: 'Desliza y pulsa «Añadir a pantalla de inicio».',
+  },
+  ios_install_done: { en: 'Got it', fr: 'Compris', es: 'Entendido' },
 };
 
 interface LanguageContextType {

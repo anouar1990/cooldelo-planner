@@ -53,6 +53,7 @@ import { SubscriptionProvider, useSubscription } from './src/hooks/useSubscripti
 import { getBillingApiBaseUrl } from './src/hooks/usePaymentGateways';
 import { ResponsiveTabBar } from './src/components/ResponsiveTabBar';
 import { LaserExpertBubble } from './src/components/LaserExpertBubble';
+import { IosInstallBanner } from './src/components/IosInstallBanner';
 import { ThemeProvider } from './src/context/ThemeContext';
 import { LanguageProvider } from './src/context/LanguageContext';
 import { WorkshopProvider } from './src/context/WorkshopContext';
@@ -604,9 +605,14 @@ function AppShell() {
                     hidden={
                       activeRouteName === 'Laser Expert' ||
                       activeRouteName === 'Nesting Estimator' ||
-                      activeRouteName === 'LaserAI Studio'
+                      activeRouteName === 'LaserAI Studio' ||
+                      activeRouteName === 'Paywall'
                     }
                     onOpenFullScreen={() => navigationRef.current?.navigate('Laser Expert')}
+                  />
+                  <IosInstallBanner
+                    userId={session.user.id}
+                    hidden={activeRouteName === 'Paywall'}
                   />
                 </NavigationContainer>
               </SafeAreaProvider>

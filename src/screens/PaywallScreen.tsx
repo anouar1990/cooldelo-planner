@@ -1,52 +1,112 @@
 import React, { useState } from 'react';
 import {
-    View, Text, StyleSheet, TouchableOpacity, SafeAreaView,
-    ScrollView, ActivityIndicator, Image, Platform, TextInput
+    ActivityIndicator,
+    Image,
+    Platform,
+    SafeAreaView,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
+    useWindowDimensions,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { Check, ChevronRight, RefreshCw, ShieldCheck, Tag, X } from 'lucide-react-native';
 import { ResponsiveContainer } from '../components/ResponsiveContainer';
-import {
-    X, Zap, Check, ShieldCheck, Tag, Sparkles,
-    Wrench, Clock, RefreshCw, Scissors, FileText, ChevronRight, Star
-} from 'lucide-react-native';
 import { useSubscription, BillingCycle } from '../hooks/useSubscription';
 import { usePaymentGateways } from '../hooks/usePaymentGateways';
 import { PaymentGatewaySelector } from '../components/PaymentGatewaySelector';
-import { useLanguage } from '../context/LanguageContext';
 import { consumeIntendedPlanSelection } from '../lib/authHandoff';
 import { isAndroidCompanionMode, COMPANION_COPY } from '../lib/platformBilling';
 
 const C = {
-    bg: '#09090B',
-    surface: '#131316',
-    surface2: '#18181D',
-    border: 'rgba(255,255,255,0.1)',
-    borderPrimary: 'rgba(254,119,51,0.4)',
-    primary: '#FE7733',
-    primaryGlow: 'rgba(254,119,51,0.15)',
-    neon: '#B1FA63',
-    neonGlow: 'rgba(177,250,99,0.2)',
-    text: '#FFFFFF',
-    sub: '#94A3B8',
-    dim: '#64748B',
-    green: '#10B981',
+    deepest: '#0F0F10',
+    bg: '#141415',
+    card: '#19191B',
+    raised: '#232325',
+    border: 'rgba(237,237,237,0.08)',
+    borderStrong: 'rgba(237,237,237,0.14)',
+    text: '#EDEDED',
+    sub: '#A1A1A6',
+    muted: '#85858B',
+    accent: '#FE7733',
+    accentSoft: 'rgba(254,119,51,0.12)',
+    accentBorder: 'rgba(254,119,51,0.36)',
+    positive: '#4CC38A',
 };
 
-const HERO_IMAGE_SOURCE = Platform.OS === 'web'
-    ? { uri: '/paywall_hero.png' }
-    : require('../../assets/paywall_hero.png');
+const MONO_FONT = Platform.select({
+    web: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+    default: undefined,
+});
+
+const WEB_TRANSITION = Platform.select({
+    web: {
+        transition:
+            'background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms cubic-bezier(0.22, 1, 0.36, 1)',
+    } as any,
+    default: {},
+});
+
+const HERO_IMAGE_SOURCE =
+    Platform.OS === 'web'
+        ? { uri: '/paywall_hero.png' }
+        : require('../../assets/paywall_hero.png');
+
+const PRO_BENEFITS = [
+    'LaserAI Vector Studio access (Credit Packs Separate)',
+    'Unlimited true-shape sheet nesting',
+    'Commercial DXF and SVG Design Vault',
+    'PDF quotes and invoices with WhatsApp dispatch',
+    'LightBurn, Ruida and xTool ready SVG/DXF export',
+    'Laser presets, cost calculator and production tracker',
+];
+
+const STARTER_BENEFITS = [
+    'Pay-as-you-go AI Credit Packs',
+    'Commercial DXF and SVG Design Vault',
+    'True-shape nesting (up to 25 parts)',
+    'PDF quotes and material inventory',
+    'Laser presets and production tracker',
+];
+
+const REFUND_SECTIONS = [
+    {
+        title: '1. No refunds on digital plans',
+        body: 'All paid plans (Starter and Workshop Pro, Monthly and Annual) and AI Credit Packs grant instant access to digital software tools and downloadable commercial DXF/SVG files. Because digital resources are delivered immediately, all sales are final and non-refundable.',
+    },
+    {
+        title: '2. Evaluate free before purchasing',
+        body: '0Machine provides a Free Plan with the laser cost calculator, parametric CAD tools, and 3 sample design packs so you can evaluate the platform thoroughly before purchasing a paid plan.',
+    },
+    {
+        title: '3. Cancel anytime to stop renewals',
+        body: 'Subscriptions renew automatically unless cancelled. Cancel in one click anytime from Settings to stop future renewals. Your access continues through the end of the current paid billing period.',
+    },
+    {
+        title: '4. Duplicate or erroneous charges',
+        body: 'If you experience a verified duplicate charge or technical billing error, email support@0machine.com within 7 days of the charge with your account email and receipt so we can investigate and refund the erroneous charge.',
+    },
+];
 
 export default function PaywallScreen() {
     const navigation = useNavigation();
+    const { width } = useWindowDimensions();
+    const isDesktop = width >= 768;
+
     const { createCheckoutSession, checkoutLoading, refetch, subscription } = useSubscription();
     const { gateways, selectedGateway, setSelectedGateway } = usePaymentGateways();
-    const { t } = useLanguage();
 
     const [intendedDefaults] = useState(() => consumeIntendedPlanSelection());
     const [cycle, setCycle] = useState<BillingCycle>(intendedDefaults.cycle || 'annual');
-    const [selectedPlan, setSelectedPlan] = useState<'pro' | 'starter'>(intendedDefaults.plan || 'pro');
+    const [selectedPlan, setSelectedPlan] = useState<'pro' | 'starter'>(
+        intendedDefaults.plan || 'pro'
+    );
+    const [activeTab, setActiveTab] = useState<'plans' | 'refund'>('plans');
+    const [acceptedRefundPolicy, setAcceptedRefundPolicy] = useState(false);
+    const [policyError, setPolicyError] = useState(false);
 
-    // Restore purchase state
     const [restoring, setRestoring] = useState(false);
     const [restoreStatus, setRestoreStatus] = useState<string | null>(null);
 
@@ -55,10 +115,10 @@ export default function PaywallScreen() {
         setRestoreStatus(null);
         try {
             await refetch();
-            setRestoreStatus('Subscription restored successfully!');
+            setRestoreStatus('Subscription restored');
             setTimeout(() => setRestoreStatus(null), 3000);
-        } catch (err: any) {
-            setRestoreStatus('No active subscription found for this account.');
+        } catch {
+            setRestoreStatus('No active subscription found for this account');
             setTimeout(() => setRestoreStatus(null), 3000);
         } finally {
             setRestoring(false);
@@ -66,125 +126,108 @@ export default function PaywallScreen() {
     };
 
     const handleCheckout = () => {
+        if (!acceptedRefundPolicy) {
+            setPolicyError(true);
+            return;
+        }
+        setPolicyError(false);
         createCheckoutSession(selectedPlan, cycle, selectedGateway);
     };
 
     if (isAndroidCompanionMode()) {
         const tierLabel =
             subscription.plan === 'pro'
-                ? 'Workshop Pro'
+                ? 'Workshop Pro account'
                 : subscription.plan === 'starter'
-                ? 'Starter'
-                : 'Free';
+                ? 'Starter account'
+                : 'Free account';
+
         return (
             <SafeAreaView style={styles.safe}>
                 <ResponsiveContainer padded={false}>
-                    <View style={styles.header}>
+                    <View style={[styles.header, isDesktop && styles.headerDesktop]}>
                         <TouchableOpacity
-                            style={styles.closeBtn}
+                            style={styles.iconBtn}
                             onPress={() => navigation.goBack()}
+                            activeOpacity={0.8}
+                            accessibilityRole="button"
                             accessibilityLabel="Close account plan"
                         >
-                            <X color={C.text} size={22} />
+                            <X color={C.sub} size={16} strokeWidth={1.5} />
                         </TouchableOpacity>
-                        <Text style={styles.headerTitle}>Account Plan</Text>
+                        <Text style={styles.headerTitle}>Account plan</Text>
                         <TouchableOpacity
-                            style={styles.restoreHeaderBtn}
+                            style={styles.textHeaderBtn}
                             onPress={handleRestorePurchase}
                             disabled={restoring}
+                            activeOpacity={0.8}
                         >
                             {restoring ? (
                                 <ActivityIndicator color={C.sub} size="small" />
                             ) : (
-                                <Text style={styles.restoreHeaderText}>Refresh</Text>
+                                <Text style={styles.textHeaderBtnLabel}>Refresh</Text>
                             )}
                         </TouchableOpacity>
                     </View>
 
                     <ScrollView
-                        contentContainerStyle={[styles.scroll, { paddingTop: 24 }]}
+                        contentContainerStyle={[
+                            styles.scroll,
+                            isDesktop && styles.scrollDesktop,
+                            styles.companionScroll,
+                        ]}
                         showsVerticalScrollIndicator={false}
                     >
-                        <View style={styles.titleSection}>
-                            <View
-                                style={{
-                                    alignSelf: 'center',
-                                    paddingHorizontal: 14,
-                                    paddingVertical: 6,
-                                    borderRadius: 999,
-                                    backgroundColor: 'rgba(254,119,51,0.14)',
-                                    borderWidth: 1,
-                                    borderColor: 'rgba(254,119,51,0.35)',
-                                    marginBottom: 16,
-                                }}
-                            >
-                                <Text style={{ color: C.primary, fontSize: 12, fontWeight: '700', letterSpacing: 0.8 }}>
-                                    {tierLabel.toUpperCase()} ACCOUNT
-                                </Text>
+                        <View style={styles.companionInner}>
+                            <View style={styles.tierTag}>
+                                <Text style={styles.tierTagText}>{tierLabel}</Text>
                             </View>
-                            <Text style={styles.mainTitle}>Your 0Machine Plan</Text>
+                            <Text style={styles.mainTitle}>Your 0Machine plan</Text>
                             <Text style={styles.subtitle}>{COMPANION_COPY.planSyncNote}</Text>
+
+                            <View style={styles.companionCard}>
+                                {[
+                                    'Commercial Design Vault (DXF and SVG library)',
+                                    'Laser cost calculator, quotes and invoices',
+                                    'Materials, orders and production tracking',
+                                    'LaserAI Studio access synced with your AI wallet',
+                                ].map((item) => (
+                                    <View key={item} style={styles.benefitRow}>
+                                        <View style={styles.iconCol}>
+                                            <Check color={C.positive} size={16} strokeWidth={1.5} />
+                                        </View>
+                                        <Text style={styles.benefitTextPrimary}>{item}</Text>
+                                    </View>
+                                ))}
+                            </View>
+
+                            {restoreStatus ? (
+                                <Text style={styles.companionStatus}>{restoreStatus}</Text>
+                            ) : null}
+
+                            <TouchableOpacity
+                                onPress={handleRestorePurchase}
+                                disabled={restoring}
+                                activeOpacity={0.85}
+                                style={[
+                                    styles.mainCtaBtn,
+                                    restoring && styles.disabledCtaBtn,
+                                ]}
+                                accessibilityRole="button"
+                                accessibilityLabel={COMPANION_COPY.refreshLabel}
+                            >
+                                {restoring ? (
+                                    <ActivityIndicator color={C.deepest} size="small" />
+                                ) : (
+                                    <View style={styles.ctaBtnContent}>
+                                        <RefreshCw color={C.deepest} size={16} strokeWidth={1.75} />
+                                        <Text style={styles.mainCtaText}>
+                                            {COMPANION_COPY.refreshLabel}
+                                        </Text>
+                                    </View>
+                                )}
+                            </TouchableOpacity>
                         </View>
-
-                        <View
-                            style={{
-                                marginTop: 8,
-                                marginBottom: 24,
-                                backgroundColor: C.surface,
-                                borderRadius: 16,
-                                borderWidth: 1,
-                                borderColor: C.border,
-                                padding: 20,
-                                gap: 12,
-                            }}
-                        >
-                            {[
-                                'Commercial Design Vault (DXF & SVG library)',
-                                'Laser cost calculator, quotes & invoices',
-                                'Materials, orders & production tracking',
-                                'LaserAI Studio access synced with your AI wallet',
-                            ].map((item) => (
-                                <View key={item} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                                    <Check color={C.green} size={16} />
-                                    <Text style={{ color: C.text, fontSize: 14, flex: 1 }}>{item}</Text>
-                                </View>
-                            ))}
-                        </View>
-
-                        {restoreStatus && (
-                            <Text style={{ color: C.green, textAlign: 'center', fontSize: 13, marginBottom: 12 }}>
-                                {restoreStatus}
-                            </Text>
-                        )}
-
-                        <TouchableOpacity
-                            onPress={handleRestorePurchase}
-                            disabled={restoring}
-                            activeOpacity={0.85}
-                            style={{
-                                backgroundColor: C.primary,
-                                borderRadius: 12,
-                                height: 48,
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                flexDirection: 'row',
-                                gap: 8,
-                                opacity: restoring ? 0.7 : 1,
-                            }}
-                            accessibilityRole="button"
-                            accessibilityLabel={COMPANION_COPY.refreshLabel}
-                        >
-                            {restoring ? (
-                                <ActivityIndicator color="#09090B" size="small" />
-                            ) : (
-                                <>
-                                    <RefreshCw color="#09090B" size={16} />
-                                    <Text style={{ color: '#09090B', fontWeight: '700', fontSize: 15 }}>
-                                        {COMPANION_COPY.refreshLabel}
-                                    </Text>
-                                </>
-                            )}
-                        </TouchableOpacity>
                     </ScrollView>
                 </ResponsiveContainer>
             </SafeAreaView>
@@ -194,266 +237,453 @@ export default function PaywallScreen() {
     return (
         <SafeAreaView style={styles.safe}>
             <ResponsiveContainer padded={false}>
-                {/* Header Navigation */}
-                <View style={styles.header}>
+                <View style={[styles.header, isDesktop && styles.headerDesktop]}>
                     <TouchableOpacity
-                        style={styles.closeBtn}
+                        style={styles.iconBtn}
                         onPress={() => navigation.goBack()}
+                        activeOpacity={0.8}
+                        accessibilityRole="button"
                         accessibilityLabel="Close paywall"
                     >
-                        <X color={C.text} size={22} />
+                        <X color={C.sub} size={16} strokeWidth={1.5} />
                     </TouchableOpacity>
-                    <Text style={styles.headerTitle}>0Machine Pro</Text>
+                    <Text style={styles.headerTitle}>Workshop plans</Text>
                     <TouchableOpacity
-                        style={styles.restoreHeaderBtn}
+                        style={styles.textHeaderBtn}
                         onPress={handleRestorePurchase}
                         disabled={restoring}
+                        activeOpacity={0.8}
                     >
                         {restoring ? (
                             <ActivityIndicator color={C.sub} size="small" />
                         ) : (
-                            <Text style={styles.restoreHeaderText}>Restore</Text>
+                            <Text style={styles.textHeaderBtnLabel}>Restore</Text>
                         )}
                     </TouchableOpacity>
                 </View>
 
                 <ScrollView
-                    contentContainerStyle={styles.scroll}
+                    contentContainerStyle={[styles.scroll, isDesktop && styles.scrollDesktop]}
                     showsVerticalScrollIndicator={false}
                 >
-                    {/* Hero Artwork Header */}
-                    <View style={styles.heroContainer}>
-                        <Image
-                            source={HERO_IMAGE_SOURCE}
-                            style={styles.heroImage}
-                            resizeMode="cover"
-                        />
-                        <View style={styles.heroBadge}>
-                            <Wrench color={C.primary} size={14} />
-                            <Text style={styles.heroBadgeText}>FABRICATION WORKSHOP OS</Text>
-                        </View>
-                    </View>
-
-                    {/* Headline Section */}
-                    <View style={styles.titleSection}>
-                        <Text style={styles.mainTitle}>
-                            Run Your Entire Laser Business in One Place
-                        </Text>
-                        <Text style={styles.subtitle}>
-                            The fabrication operating system engineered to eliminate material scrap, automate quotes, and generate instant laser-ready CAD designs.
-                        </Text>
-                        <View style={styles.impactPill}>
-                            <Text style={styles.impactPillText}>
-                                Transparent pricing · AI Credit Packs sold separately
-                            </Text>
-                        </View>
-                    </View>
-
-                    {/* Value Comparison Card */}
-                    <View style={styles.roiCard}>
-                        <View style={styles.roiHeader}>
-                            <Sparkles color="#B1FA63" size={14} />
-                            <Text style={styles.roiHeaderText}>WHAT WORKSHOP PRO UNLOCKS</Text>
-                        </View>
-                        <View style={styles.roiBody}>
-                            <View style={styles.roiRow}>
-                                <Text style={styles.roiWithoutText}>Free Plan: Calculators, parametric CAD tools &amp; 3 sample packs</Text>
+                    <View style={styles.innerMax}>
+                        {/* View Tab Switcher (Plans vs Refund policy) */}
+                        <View style={styles.pageTabRow}>
+                            <View style={styles.pageTabWrap}>
+                                <TouchableOpacity
+                                    style={[
+                                        styles.pageTabBtn,
+                                        activeTab === 'plans' && styles.pageTabBtnActive,
+                                    ]}
+                                    onPress={() => setActiveTab('plans')}
+                                    activeOpacity={0.85}
+                                    accessibilityRole="tab"
+                                    accessibilityState={{ selected: activeTab === 'plans' }}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.pageTabText,
+                                            activeTab === 'plans' && styles.pageTabTextActive,
+                                        ]}
+                                    >
+                                        Plans
+                                    </Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                    style={[
+                                        styles.pageTabBtn,
+                                        activeTab === 'refund' && styles.pageTabBtnActive,
+                                    ]}
+                                    onPress={() => setActiveTab('refund')}
+                                    activeOpacity={0.85}
+                                    accessibilityRole="tab"
+                                    accessibilityState={{ selected: activeTab === 'refund' }}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.pageTabText,
+                                            activeTab === 'refund' && styles.pageTabTextActive,
+                                        ]}
+                                    >
+                                        Refund policy
+                                    </Text>
+                                </TouchableOpacity>
                             </View>
-                            <View style={styles.roiRow}>
-                                <Text style={styles.roiWithText}>0Machine Pro: Unlimited nesting, full Design Vault &amp; WhatsApp invoices</Text>
-                            </View>
                         </View>
-                        <View style={styles.roiFooter}>
-                            <Text style={styles.roiFooterText}>
-                                <Text style={{ color: '#B1FA63', fontWeight: '900' }}>$0.41/day</Text> billed annually ($149/yr) · Cancel anytime in Settings
-                            </Text>
-                        </View>
-                    </View>
 
-                    {/* Billing Cycle Toggle (Monthly vs Annual) */}
-                    <View style={styles.cycleToggleWrap}>
-                        <TouchableOpacity
-                            style={[styles.cycleBtn, cycle === 'monthly' && styles.activeCycleBtn]}
-                            onPress={() => setCycle('monthly')}
-                            activeOpacity={0.8}
-                        >
-                            <Text style={[styles.cycleBtnText, cycle === 'monthly' && styles.activeCycleText]}>
-                                MONTHLY
-                            </Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                            style={[styles.cycleBtn, cycle === 'annual' && styles.activeCycleBtn]}
-                            onPress={() => setCycle('annual')}
-                            activeOpacity={0.8}
-                        >
-                            <View style={styles.annualLabelWrap}>
-                                <Text style={[styles.cycleBtnText, cycle === 'annual' && styles.activeCycleText]}>
-                                    ANNUAL PASS
-                                </Text>
-                                <View style={styles.saveBadge}>
-                                    <Text style={styles.saveBadgeText}>SAVE 35%</Text>
+                        {activeTab === 'refund' ? (
+                            <View style={styles.refundCard}>
+                                <View style={styles.refundHeader}>
+                                    <Text style={styles.eyebrow}>Digital sales policy</Text>
+                                    <Text style={styles.refundTitle}>Refund policy</Text>
+                                    <Text style={styles.refundSubtitle}>
+                                        All 0Machine plans and design resources are digital and
+                                        delivered immediately upon purchase
+                                    </Text>
+                                    <Text style={styles.refundMeta}>
+                                        Last updated: January 2, 2027 · COOLDELO LABS LLC
+                                    </Text>
+                                </View>
+
+                                <View style={styles.refundList}>
+                                    {REFUND_SECTIONS.map((section) => (
+                                        <View key={section.title} style={styles.refundItem}>
+                                            <Text style={styles.refundItemTitle}>
+                                                {section.title}
+                                            </Text>
+                                            <Text style={styles.refundItemBody}>
+                                                {section.body}
+                                            </Text>
+                                        </View>
+                                    ))}
+                                </View>
+
+                                <View style={styles.refundFooterRow}>
+                                    <TouchableOpacity
+                                        style={styles.backToPlansBtn}
+                                        onPress={() => setActiveTab('plans')}
+                                        activeOpacity={0.85}
+                                        accessibilityRole="button"
+                                    >
+                                        <Text style={styles.backToPlansText}>Back to plans</Text>
+                                    </TouchableOpacity>
                                 </View>
                             </View>
-                        </TouchableOpacity>
-                    </View>
-
-                    {/* Plan Selection Cards */}
-                    <View style={styles.plansContainer}>
-                        {/* Pro Plan Card (Primary Highlight) */}
-                        <TouchableOpacity
+                        ) : (
+                            <>
+                        {/* Hero visual blended into graphite page background */}
+                        <View
                             style={[
-                                styles.planCard,
-                                styles.proPlanCard,
-                                selectedPlan === 'pro' && styles.selectedPlanCard
+                                styles.heroContainer,
+                                isDesktop && styles.heroContainerDesktop,
                             ]}
-                            onPress={() => setSelectedPlan('pro')}
-                            activeOpacity={0.9}
                         >
-                            <View style={styles.popularRibbon}>
-                                <Sparkles color="#09090B" size={11} />
-                                <Text style={styles.popularRibbonText}>RECOMMENDED</Text>
-                            </View>
+                            <Image
+                                source={HERO_IMAGE_SOURCE}
+                                style={styles.heroImage}
+                                resizeMode="cover"
+                                accessibilityLabel="Laser-cut birch and walnut box beside a caliper on a dark honeycomb bed"
+                            />
+                            {Platform.OS === 'web' ? <View style={styles.heroFadeOverlay} /> : null}
+                        </View>
 
-                            <View style={styles.planCardHeader}>
-                                <View>
-                                    <Text style={styles.planTitlePro}>Workshop Pro</Text>
-                                    <Text style={styles.planSubtext}>Complete fabrication OS & CAD engine</Text>
+                        {/* Heading */}
+                        <View style={[styles.titleSection, isDesktop && styles.titleSectionDesktop]}>
+                            <Text style={styles.eyebrow}>Workshop OS</Text>
+                            <Text style={[styles.mainTitle, isDesktop && styles.mainTitleDesktop]}>
+                                Run your laser workshop in one place
+                            </Text>
+                            <Text style={styles.subtitle}>
+                                Nesting, job costing, commercial DXF and SVG files, and client
+                                invoicing for CO2, diode, and fiber shops. AI Credit Packs are sold
+                                separately.
+                            </Text>
+                        </View>
+
+                        {/* Quiet Free vs Pro comparison strip */}
+                        <View
+                            style={[
+                                styles.comparisonStrip,
+                                isDesktop && styles.comparisonStripRow,
+                            ]}
+                        >
+                            <View style={styles.comparisonCell}>
+                                <Text style={styles.comparisonLabel}>Free plan</Text>
+                                <Text style={styles.comparisonValue}>
+                                    Calculators, CAD tools and 3 sample packs
+                                </Text>
+                            </View>
+                            <View
+                                style={[
+                                    styles.comparisonDivider,
+                                    isDesktop && styles.comparisonDividerVertical,
+                                ]}
+                            />
+                            <View style={styles.comparisonCell}>
+                                <Text style={[styles.comparisonLabel, styles.comparisonLabelPro]}>
+                                    Workshop Pro
+                                </Text>
+                                <Text style={styles.comparisonValuePrimary}>
+                                    Unlimited nesting, Design Vault and WhatsApp invoicing
+                                </Text>
+                            </View>
+                        </View>
+
+                        {/* Billing Cycle Segmented Control */}
+                        <View style={styles.controlsRow}>
+                            <View style={styles.cycleToggleWrap}>
+                                <TouchableOpacity
+                                    style={[
+                                        styles.cycleBtn,
+                                        cycle === 'monthly' && styles.activeCycleBtn,
+                                    ]}
+                                    onPress={() => setCycle('monthly')}
+                                    activeOpacity={0.85}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.cycleBtnText,
+                                            cycle === 'monthly' && styles.activeCycleText,
+                                        ]}
+                                    >
+                                        Monthly
+                                    </Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                    style={[
+                                        styles.cycleBtn,
+                                        cycle === 'annual' && styles.activeCycleBtn,
+                                    ]}
+                                    onPress={() => setCycle('annual')}
+                                    activeOpacity={0.85}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.cycleBtnText,
+                                            cycle === 'annual' && styles.activeCycleText,
+                                        ]}
+                                    >
+                                        Annual{' '}
+                                        <Text style={styles.saveText}>Save 35%</Text>
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+
+                        {/* Plan Selection Cards (side-by-side on desktop) */}
+                        <View style={[styles.plansContainer, isDesktop && styles.plansRow]}>
+                            {/* Workshop Pro */}
+                            <TouchableOpacity
+                                style={[
+                                    styles.planCard,
+                                    isDesktop && styles.planCardHalf,
+                                    selectedPlan === 'pro' && styles.selectedPlanCard,
+                                ]}
+                                onPress={() => setSelectedPlan('pro')}
+                                activeOpacity={0.9}
+                                accessibilityRole="radio"
+                                accessibilityState={{ selected: selectedPlan === 'pro' }}
+                            >
+                                {selectedPlan === 'pro' ? <View style={styles.activeRail} /> : null}
+                                <View style={styles.planHeaderTop}>
+                                    <View style={styles.planTitleGroup}>
+                                        <Text style={styles.planTitle}>Workshop Pro</Text>
+                                        <Text style={styles.recommendedTag}>Recommended</Text>
+                                    </View>
+                                    <View
+                                        style={[
+                                            styles.radioOuter,
+                                            selectedPlan === 'pro' && styles.radioOuterActive,
+                                        ]}
+                                    >
+                                        {selectedPlan === 'pro' ? (
+                                            <View style={styles.radioInner} />
+                                        ) : null}
+                                    </View>
                                 </View>
-                                <View style={{ alignItems: 'flex-end' }}>
+                                <Text style={styles.planSubtext}>
+                                    Full workshop OS and nesting engine
+                                </Text>
+
+                                <View style={styles.priceBlock}>
                                     <Text style={styles.priceNumber}>
                                         {cycle === 'annual' ? '$12.42' : '$19'}
                                     </Text>
                                     <Text style={styles.pricePeriod}>
-                                        {cycle === 'annual' ? '/mo ($0.41/day · $149/yr)' : '/month'}
+                                        {cycle === 'annual' ? '/mo · $149/yr' : '/mo'}
                                     </Text>
                                 </View>
-                            </View>
 
-                            <View style={styles.benefitList}>
-                                <BenefitRow text="LaserAI Vector Studio Access (Credit Packs Separate)" bold />
-                                <BenefitRow text="Unlimited True-Shape Sheet Nesting" bold />
-                                <BenefitRow text="Commercial DXF & SVG Design Vault Access" bold />
-                                <BenefitRow text="1-Click WhatsApp Direct PDF Quotes & Invoices" bold />
-                                <BenefitRow text="LightBurn, Ruida & xTool Ready SVG/DXF Export" bold />
-                                <BenefitRow text="Laser Presets, Cost Calculator & Production Tracker" bold />
-                            </View>
-                        </TouchableOpacity>
-
-                        {/* Starter Plan Card (Secondary Option) */}
-                        <TouchableOpacity
-                            style={[
-                                styles.planCard,
-                                styles.starterPlanCard,
-                                selectedPlan === 'starter' && styles.selectedPlanCard
-                            ]}
-                            onPress={() => setSelectedPlan('starter')}
-                            activeOpacity={0.9}
-                        >
-                            <View style={styles.planCardHeader}>
-                                <View>
-                                    <Text style={styles.planTitleStarter}>Starter</Text>
-                                    <Text style={styles.planSubtext}>Essential tools for solo makers</Text>
+                                <View style={styles.benefitList}>
+                                    {PRO_BENEFITS.map((item) => (
+                                        <BenefitRow
+                                            key={item}
+                                            text={item}
+                                            active={selectedPlan === 'pro'}
+                                        />
+                                    ))}
                                 </View>
-                                <View style={{ alignItems: 'flex-end' }}>
-                                    <Text style={styles.priceNumberStarter}>
+                            </TouchableOpacity>
+
+                            {/* Starter */}
+                            <TouchableOpacity
+                                style={[
+                                    styles.planCard,
+                                    isDesktop && styles.planCardHalf,
+                                    selectedPlan === 'starter' && styles.selectedPlanCard,
+                                ]}
+                                onPress={() => setSelectedPlan('starter')}
+                                activeOpacity={0.9}
+                                accessibilityRole="radio"
+                                accessibilityState={{ selected: selectedPlan === 'starter' }}
+                            >
+                                {selectedPlan === 'starter' ? (
+                                    <View style={styles.activeRail} />
+                                ) : null}
+                                <View style={styles.planHeaderTop}>
+                                    <View style={styles.planTitleGroup}>
+                                        <Text style={styles.planTitle}>Starter</Text>
+                                    </View>
+                                    <View
+                                        style={[
+                                            styles.radioOuter,
+                                            selectedPlan === 'starter' && styles.radioOuterActive,
+                                        ]}
+                                    >
+                                        {selectedPlan === 'starter' ? (
+                                            <View style={styles.radioInner} />
+                                        ) : null}
+                                    </View>
+                                </View>
+                                <Text style={styles.planSubtext}>
+                                    Essential tools for solo makers
+                                </Text>
+
+                                <View style={styles.priceBlock}>
+                                    <Text style={styles.priceNumber}>
                                         {cycle === 'annual' ? '$4.92' : '$9'}
                                     </Text>
                                     <Text style={styles.pricePeriod}>
-                                        {cycle === 'annual' ? '/mo ($59/yr)' : '/month'}
+                                        {cycle === 'annual' ? '/mo · $59/yr' : '/mo'}
                                     </Text>
                                 </View>
+
+                                <View style={styles.benefitList}>
+                                    {STARTER_BENEFITS.map((item) => (
+                                        <BenefitRow
+                                            key={item}
+                                            text={item}
+                                            active={selectedPlan === 'starter'}
+                                        />
+                                    ))}
+                                </View>
+                            </TouchableOpacity>
+                        </View>
+
+                        {/* Terms & Promo Code Note */}
+                        <View style={styles.metaNoteCard}>
+                            <Text style={styles.termsText}>
+                                Commercial resale license is included for physical laser-cut
+                                products. Subscriptions activate immediately and AI Vector Studio
+                                uses separate pay-as-you-go Credit Packs.
+                            </Text>
+                            <View style={styles.promoInline}>
+                                <Tag color={C.muted} size={16} strokeWidth={1.5} />
+                                <Text style={styles.promoInlineText}>
+                                    Promo codes apply at Stripe checkout
+                                </Text>
                             </View>
+                        </View>
 
-                            <View style={styles.benefitList}>
-                                <BenefitRow text="Pay-As-You-Go AI Credit Packs" />
-                                <BenefitRow text="Commercial DXF & SVG Design Vault Access" />
-                                <BenefitRow text="True-Shape Nesting (25 parts)" />
-                                <BenefitRow text="PDF Quotes & Material Inventory" />
-                                <BenefitRow text="Laser Presets & Production Tracker" />
-                            </View>
-                        </TouchableOpacity>
-                    </View>
-
-                    {/* Commercial Terms & Guarantee Note */}
-                    <View style={styles.socialProofBox}>
-                        <Text style={styles.testimonialQuote}>
-                            Commercial resale license included for physical laser-cut products. Instant Stripe activation. AI Vector Studio uses separate pay-as-you-go Credit Packs.
-                        </Text>
-                        <Text style={styles.testimonialAuthor}>14-day money-back guarantee · Cancel anytime in Settings</Text>
-                    </View>
-
-                    {/* Dynamic Payment Method Selector (renders when >1 gateway is enabled in /admin) */}
-                    <View style={{ paddingHorizontal: 18 }}>
                         <PaymentGatewaySelector
                             gateways={gateways}
                             selectedGateway={selectedGateway}
                             onSelect={setSelectedGateway}
                         />
-                    </View>
 
-                    {/* Promo Code Note (Redeemed via Stripe Checkout) */}
-                    <View style={styles.promoSection}>
-                        <View style={styles.promoToggleRow}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                                <Tag color={C.primary} size={18} />
-                                <Text style={styles.promoToggleText}>Have a promo code? Enter it directly at Stripe Checkout.</Text>
+                        {restoreStatus ? (
+                            <View style={styles.restoreStatusBanner}>
+                                <Text style={styles.restoreStatusText}>{restoreStatus}</Text>
                             </View>
-                        </View>
+                        ) : null}
+                            </>
+                        )}
+
+                        {/* Spacer for sticky footer */}
+                        <View style={{ height: 184 }} />
                     </View>
-
-                    {/* Notification Status for Restore */}
-                    {restoreStatus ? (
-                        <View style={styles.restoreStatusBanner}>
-                            <Text style={styles.restoreStatusText}>{restoreStatus}</Text>
-                        </View>
-                    ) : null}
-
-                    {/* Safe Bottom Spacing so sticky CTA doesn't cover scroll content */}
-                    <View style={{ height: 140 }} />
                 </ScrollView>
 
-                {/* Sticky Bottom CTA Section (Optimized for 45+ users & tap targets) */}
+                {/* Quiet Sticky Footer */}
                 <View style={styles.stickyCtaContainer}>
-                    <TouchableOpacity
-                        style={[styles.mainCtaBtn, checkoutLoading && styles.disabledCtaBtn]}
-                        onPress={handleCheckout}
-                        disabled={checkoutLoading}
-                        activeOpacity={0.85}
-                    >
-                        {checkoutLoading ? (
-                            <ActivityIndicator color="#0E100F" size="large" />
-                        ) : (
-                            <View style={styles.ctaBtnContent}>
-                                <Text style={styles.mainCtaText}>
-                                    {selectedPlan === 'pro' ? 'Unlock All Pro Features Now — Risk Free' : 'Start Starter Plan — Risk Free'}
+                    <View style={styles.stickyCtaInner}>
+                        {/* Required Refund Policy acceptance checkbox */}
+                        <View style={styles.consentWrap}>
+                            <View style={styles.consentRow}>
+                                <TouchableOpacity
+                                    style={[
+                                        styles.checkboxBox,
+                                        acceptedRefundPolicy && styles.checkboxBoxChecked,
+                                        policyError &&
+                                            !acceptedRefundPolicy &&
+                                            styles.checkboxBoxError,
+                                    ]}
+                                    onPress={() => {
+                                        const next = !acceptedRefundPolicy;
+                                        setAcceptedRefundPolicy(next);
+                                        if (next) setPolicyError(false);
+                                    }}
+                                    activeOpacity={0.8}
+                                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                    accessibilityRole="checkbox"
+                                    accessibilityState={{ checked: acceptedRefundPolicy }}
+                                    accessibilityLabel="Accept Refund Policy"
+                                >
+                                    {acceptedRefundPolicy ? (
+                                        <Check color={C.deepest} size={12} strokeWidth={2.5} />
+                                    ) : null}
+                                </TouchableOpacity>
+
+                                <Text style={styles.consentText}>
+                                    I agree to the{' '}
+                                    <Text
+                                        style={styles.consentLink}
+                                        onPress={() => setActiveTab('refund')}
+                                    >
+                                        Refund policy
+                                    </Text>
+                                    {' — digital plans activate immediately and are non-refundable (cancel anytime).'}
                                 </Text>
-                                <ChevronRight color="#0E100F" size={24} />
                             </View>
-                        )}
-                    </TouchableOpacity>
+                            {policyError && !acceptedRefundPolicy ? (
+                                <Text style={styles.policyErrorText}>
+                                    Please confirm the refund policy before continuing
+                                </Text>
+                            ) : null}
+                        </View>
 
-                    {/* Reassurance Guarantee Line */}
-                    <View style={styles.guaranteeSubRow}>
-                        <ShieldCheck color={C.green} size={14} />
-                        <Text style={styles.guaranteeSubText}>
-                            14-Day Money-Back Guarantee · Cancel Anytime in 1-Click
-                        </Text>
-                    </View>
+                        <TouchableOpacity
+                            style={[
+                                styles.mainCtaBtn,
+                                (!acceptedRefundPolicy || checkoutLoading) &&
+                                    styles.disabledCtaBtn,
+                            ]}
+                            onPress={handleCheckout}
+                            disabled={checkoutLoading}
+                            activeOpacity={0.85}
+                            accessibilityRole="button"
+                            accessibilityState={{ disabled: !acceptedRefundPolicy || checkoutLoading }}
+                        >
+                            {checkoutLoading ? (
+                                <ActivityIndicator color={C.deepest} size="small" />
+                            ) : (
+                                <View style={styles.ctaBtnContent}>
+                                    <Text style={styles.mainCtaText}>
+                                        {selectedPlan === 'pro'
+                                            ? 'Continue with Workshop Pro'
+                                            : 'Continue with Starter'}
+                                    </Text>
+                                    <ChevronRight color={C.deepest} size={16} strokeWidth={1.75} />
+                                </View>
+                            )}
+                        </TouchableOpacity>
 
-                    {/* Secondary Option: Free Forever */}
-                    <TouchableOpacity
-                        style={styles.freeOptionBtn}
-                        onPress={() => navigation.goBack()}
-                        activeOpacity={0.7}
-                    >
-                        <Text style={styles.freeOptionText}>Keep using Free Plan</Text>
-                    </TouchableOpacity>
-
-                    <View style={styles.securityBadgeRow}>
-                        <ShieldCheck color={C.green} size={14} />
-                        <Text style={styles.securityBadgeText}>
-                            Processed via Stripe SSL Secure Checkout · Instant Tool Access
-                        </Text>
+                        <View style={styles.footerMetaRow}>
+                            <View style={styles.footerTrustItem}>
+                                <ShieldCheck color={C.muted} size={14} strokeWidth={1.5} />
+                                <Text style={styles.footerMetaText}>
+                                    All digital sales are final · Cancel anytime in Settings ·
+                                    Secured by Stripe
+                                </Text>
+                            </View>
+                            <TouchableOpacity
+                                onPress={() => navigation.goBack()}
+                                activeOpacity={0.75}
+                                style={styles.freeLinkBtn}
+                            >
+                                <Text style={styles.freeOptionText}>Keep free plan</Text>
+                            </TouchableOpacity>
+                        </View>
                     </View>
                 </View>
             </ResponsiveContainer>
@@ -461,23 +691,19 @@ export default function PaywallScreen() {
     );
 }
 
-function BenefitRow({ text, bold }: { text: string; bold?: boolean }) {
-    const isWhatsApp = text.toLowerCase().includes('whatsapp') || text.toLowerCase().includes('quote') || text.toLowerCase().includes('invoice');
+function BenefitRow({ text, active }: { text: string; active?: boolean }) {
     return (
         <View style={styles.benefitRow}>
-            <View style={[styles.checkCircle, bold && styles.checkCircleBold, isWhatsApp && { backgroundColor: '#25D366' }]}>
-                <Check color="#FFFFFF" size={13} strokeWidth={3} />
+            <View style={styles.iconCol}>
+                <Check
+                    color={active ? C.accent : C.muted}
+                    size={16}
+                    strokeWidth={1.5}
+                />
             </View>
-            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-                <Text style={[styles.benefitText, bold && styles.benefitTextBold]}>
-                    {text}
-                </Text>
-                {isWhatsApp && !text.includes('WhatsApp') && (
-                    <View style={{ backgroundColor: 'rgba(37,211,102,0.15)', borderColor: 'rgba(37,211,102,0.4)', borderWidth: 1, borderRadius: 10, paddingHorizontal: 6, paddingVertical: 1 }}>
-                        <Text style={{ color: '#25D366', fontSize: 10, fontWeight: '700' }}>WhatsApp</Text>
-                    </View>
-                )}
-            </View>
+            <Text style={[styles.benefitText, active && styles.benefitTextPrimary]}>
+                {text}
+            </Text>
         </View>
     );
 }
@@ -491,506 +717,623 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        paddingHorizontal: 20,
-        height: 54,
+        paddingHorizontal: 16,
+        height: 56,
         borderBottomWidth: 1,
         borderBottomColor: C.border,
-        backgroundColor: C.bg,
+        backgroundColor: C.deepest,
     },
-    closeBtn: {
-        width: 38,
-        height: 38,
-        borderRadius: 19,
-        backgroundColor: C.surface,
+    headerDesktop: {
+        paddingHorizontal: 24,
+    },
+    iconBtn: {
+        width: 36,
+        height: 36,
+        borderRadius: 8,
+        backgroundColor: C.card,
+        borderWidth: 1,
+        borderColor: C.border,
+        justifyContent: 'center',
+        alignItems: 'center',
+        ...WEB_TRANSITION,
+    },
+    headerTitle: {
+        fontSize: 15,
+        fontWeight: '500',
+        color: C.text,
+    },
+    textHeaderBtn: {
+        height: 36,
+        paddingHorizontal: 12,
+        borderRadius: 8,
         justifyContent: 'center',
         alignItems: 'center',
     },
-    headerTitle: {
-        fontSize: 17,
-        fontWeight: '800',
-        color: C.text,
-        letterSpacing: 0.5,
-    },
-    restoreHeaderBtn: {
-        paddingVertical: 6,
-        paddingHorizontal: 12,
-        borderRadius: 8,
-        backgroundColor: C.surface,
-    },
-    restoreHeaderText: {
+    textHeaderBtnLabel: {
         fontSize: 13,
-        fontWeight: '700',
+        fontWeight: '500',
         color: C.sub,
     },
     scroll: {
         paddingHorizontal: 20,
-        paddingTop: 16,
+        paddingTop: 20,
+        paddingBottom: 24,
+    },
+    scrollDesktop: {
+        paddingHorizontal: 24,
+        paddingTop: 24,
+    },
+    innerMax: {
+        width: '100%',
+        maxWidth: 820,
+        alignSelf: 'center',
     },
 
-    /* Hero Artwork */
-    heroContainer: {
-        width: '100%',
-        height: 210,
-        borderRadius: 20,
-        overflow: 'hidden',
-        position: 'relative',
-        marginBottom: 20,
+    /* Page View Tabs */
+    pageTabRow: {
+        marginBottom: 16,
+        alignItems: 'flex-start',
+    },
+    pageTabWrap: {
+        flexDirection: 'row',
+        backgroundColor: C.deepest,
+        borderRadius: 12,
+        padding: 4,
         borderWidth: 1,
         borderColor: C.border,
+        gap: 4,
+    },
+    pageTabBtn: {
+        height: 36,
+        paddingHorizontal: 16,
+        borderRadius: 8,
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: 'transparent',
+        ...WEB_TRANSITION,
+    },
+    pageTabBtnActive: {
+        backgroundColor: C.raised,
+        borderColor: C.borderStrong,
+    },
+    pageTabText: {
+        fontSize: 13,
+        fontWeight: '500',
+        color: C.muted,
+    },
+    pageTabTextActive: {
+        color: C.text,
+    },
+
+    /* Refund Policy Tab View */
+    refundCard: {
+        backgroundColor: C.card,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: C.border,
+        padding: 20,
+        gap: 20,
+    },
+    refundHeader: {
+        gap: 8,
+        paddingBottom: 16,
+        borderBottomWidth: 1,
+        borderBottomColor: C.border,
+    },
+    refundTitle: {
+        fontSize: 24,
+        lineHeight: 28,
+        fontWeight: '500',
+        color: C.text,
+        letterSpacing: -0.3,
+    },
+    refundSubtitle: {
+        fontSize: 14,
+        lineHeight: 20,
+        fontWeight: '400',
+        color: C.sub,
+    },
+    refundMeta: {
+        fontSize: 12,
+        fontWeight: '400',
+        color: C.muted,
+        fontFamily: MONO_FONT,
+    },
+    refundList: {
+        gap: 16,
+    },
+    refundItem: {
+        gap: 4,
+    },
+    refundItemTitle: {
+        fontSize: 14,
+        fontWeight: '500',
+        color: C.text,
+    },
+    refundItemBody: {
+        fontSize: 13,
+        lineHeight: 20,
+        fontWeight: '400',
+        color: C.sub,
+    },
+    refundFooterRow: {
+        paddingTop: 12,
+        borderTopWidth: 1,
+        borderTopColor: C.border,
+        alignItems: 'flex-start',
+    },
+    backToPlansBtn: {
+        height: 36,
+        paddingHorizontal: 16,
+        borderRadius: 8,
+        backgroundColor: C.raised,
+        borderWidth: 1,
+        borderColor: C.borderStrong,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    backToPlansText: {
+        fontSize: 13,
+        fontWeight: '500',
+        color: C.text,
+    },
+
+    /* Refund Policy Consent Checkbox */
+    consentWrap: {
+        gap: 6,
+    },
+    consentRow: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        gap: 10,
+    },
+    checkboxBox: {
+        width: 18,
+        height: 18,
+        borderRadius: 4,
+        borderWidth: 1.5,
+        borderColor: C.muted,
+        backgroundColor: C.deepest,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginTop: 1,
+    },
+    checkboxBoxChecked: {
+        backgroundColor: C.accent,
+        borderColor: C.accent,
+    },
+    checkboxBoxError: {
+        borderColor: C.accent,
+        backgroundColor: C.accentSoft,
+    },
+    consentText: {
+        flex: 1,
+        fontSize: 12,
+        lineHeight: 18,
+        fontWeight: '400',
+        color: C.sub,
+    },
+    consentLink: {
+        color: C.accent,
+        fontWeight: '500',
+        textDecorationLine: 'underline',
+    },
+    policyErrorText: {
+        fontSize: 12,
+        fontWeight: '500',
+        color: C.accent,
+        marginLeft: 28,
+    },
+
+    /* Companion Mode */
+    companionScroll: {
+        flexGrow: 1,
+        justifyContent: 'center',
+    },
+    companionInner: {
+        width: '100%',
+        maxWidth: 480,
+        alignSelf: 'center',
+        gap: 16,
+    },
+    tierTag: {
+        alignSelf: 'flex-start',
+        paddingHorizontal: 12,
+        paddingVertical: 4,
+        borderRadius: 6,
+        backgroundColor: C.accentSoft,
+        borderWidth: 1,
+        borderColor: C.accentBorder,
+    },
+    tierTagText: {
+        color: C.accent,
+        fontSize: 12,
+        fontWeight: '500',
+    },
+    companionCard: {
+        backgroundColor: C.card,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: C.border,
+        padding: 20,
+        gap: 12,
+    },
+    companionStatus: {
+        color: C.positive,
+        fontSize: 13,
+        fontWeight: '400',
+    },
+
+    /* Hero Image */
+    heroContainer: {
+        width: '100%',
+        height: 180,
+        borderRadius: 12,
+        overflow: 'hidden',
+        backgroundColor: C.deepest,
+        borderWidth: 1,
+        borderColor: C.border,
+        marginBottom: 20,
+        position: 'relative',
+    },
+    heroContainerDesktop: {
+        height: 220,
+        marginBottom: 24,
     },
     heroImage: {
         width: '100%',
         height: '100%',
     },
-    heroBadge: {
+    heroFadeOverlay: {
         position: 'absolute',
-        bottom: 12,
-        left: 12,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        backgroundColor: 'rgba(11, 13, 20, 0.88)',
-        paddingVertical: 6,
-        paddingHorizontal: 12,
-        borderRadius: 20,
-        borderWidth: 1,
-        borderColor: C.borderPrimary,
-    },
-    heroBadgeText: {
-        fontSize: 10,
-        fontWeight: '900',
-        color: C.text,
-        letterSpacing: 1.2,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        height: 72,
+        ...Platform.select({
+            web: {
+                backgroundImage: 'linear-gradient(to bottom, rgba(20,20,21,0) 0%, #141415 100%)',
+                pointerEvents: 'none',
+            } as any,
+            default: {},
+        }),
     },
 
-    /* Title Section */
+    /* Title */
     titleSection: {
-        alignItems: 'center',
         marginBottom: 20,
+        gap: 8,
+    },
+    titleSectionDesktop: {
+        marginBottom: 24,
+    },
+    eyebrow: {
+        fontSize: 13,
+        fontWeight: '500',
+        color: C.accent,
     },
     mainTitle: {
         fontSize: 28,
-        fontWeight: '900',
+        fontWeight: '500',
         color: C.text,
-        textAlign: 'center',
-        lineHeight: 34,
-        marginBottom: 10,
+        lineHeight: 32,
         letterSpacing: -0.4,
+    },
+    mainTitleDesktop: {
+        fontSize: 32,
+        lineHeight: 36,
     },
     subtitle: {
         fontSize: 15,
+        fontWeight: '400',
         color: C.sub,
-        textAlign: 'center',
         lineHeight: 22,
-        maxWidth: 380,
-    },
-    impactPill: {
-        alignSelf: 'center',
-        backgroundColor: 'rgba(254, 119, 51, 0.12)',
-        borderWidth: 1,
-        borderColor: 'rgba(254, 119, 51, 0.35)',
-        paddingVertical: 6,
-        paddingHorizontal: 14,
-        borderRadius: 18,
-        marginTop: 12,
-    },
-    impactPillText: {
-        color: '#FE7733',
-        fontSize: 12,
-        fontWeight: '800',
-        letterSpacing: 0.3,
+        maxWidth: 620,
     },
 
-    /* 10x ROI Comparison Card */
-    roiCard: {
-        backgroundColor: '#161922',
-        borderRadius: 18,
-        borderWidth: 1.5,
-        borderColor: 'rgba(177, 250, 99, 0.35)',
+    /* Free vs Pro strip */
+    comparisonStrip: {
+        backgroundColor: C.card,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: C.border,
         padding: 16,
+        gap: 12,
         marginBottom: 20,
-        ...Platform.select({
-            web: {
-                boxShadow: '0 4px 24px rgba(177, 250, 99, 0.09)',
-            } as any,
-        }),
     },
-    roiHeader: {
+    comparisonStripRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 6,
-        marginBottom: 10,
-        borderBottomWidth: 1,
-        borderBottomColor: 'rgba(255, 255, 255, 0.08)',
-        paddingBottom: 8,
+        gap: 20,
     },
-    roiHeaderText: {
-        color: '#B1FA63',
-        fontSize: 11,
-        fontWeight: '900',
-        letterSpacing: 0.8,
+    comparisonCell: {
+        flex: 1,
+        gap: 4,
     },
-    roiBody: {
-        gap: 8,
-        marginBottom: 12,
+    comparisonDivider: {
+        height: 1,
+        backgroundColor: C.border,
     },
-    roiRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
+    comparisonDividerVertical: {
+        width: 1,
+        height: 36,
     },
-    roiWithoutText: {
-        color: '#EF4444',
-        fontSize: 13,
-        fontWeight: '600',
-        lineHeight: 19,
-    },
-    roiWithText: {
-        color: '#10B981',
-        fontSize: 13,
-        fontWeight: '700',
-        lineHeight: 19,
-    },
-    roiFooter: {
-        backgroundColor: 'rgba(177, 250, 99, 0.08)',
-        borderRadius: 8,
-        paddingVertical: 8,
-        paddingHorizontal: 12,
-        borderWidth: 1,
-        borderColor: 'rgba(177, 250, 99, 0.2)',
-    },
-    roiFooterText: {
-        color: '#CBD5E1',
+    comparisonLabel: {
         fontSize: 12,
-        textAlign: 'center',
-        fontWeight: '600',
+        fontWeight: '500',
+        color: C.muted,
+    },
+    comparisonLabelPro: {
+        color: C.accent,
+    },
+    comparisonValue: {
+        fontSize: 13,
+        fontWeight: '400',
+        color: C.sub,
+        lineHeight: 20,
+    },
+    comparisonValuePrimary: {
+        fontSize: 13,
+        fontWeight: '400',
+        color: C.text,
+        lineHeight: 20,
     },
 
-    /* Cycle Toggle */
+    /* Billing Cycle Toggle */
+    controlsRow: {
+        marginBottom: 16,
+        alignItems: 'flex-start',
+    },
     cycleToggleWrap: {
         flexDirection: 'row',
-        backgroundColor: C.surface,
-        borderRadius: 16,
+        width: '100%',
+        maxWidth: 320,
+        backgroundColor: C.deepest,
+        borderRadius: 12,
         padding: 4,
         borderWidth: 1,
         borderColor: C.border,
-        marginBottom: 20,
+        gap: 4,
     },
     cycleBtn: {
         flex: 1,
-        paddingVertical: 12,
+        height: 36,
+        borderRadius: 8,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: 'transparent',
+        ...WEB_TRANSITION,
     },
     activeCycleBtn: {
-        backgroundColor: C.primary,
-        shadowColor: C.primary,
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 8,
-        elevation: 4,
+        backgroundColor: C.raised,
+        borderColor: C.borderStrong,
     },
     cycleBtnText: {
         fontSize: 13,
-        fontWeight: '800',
-        color: C.sub,
-        letterSpacing: 0.8,
+        fontWeight: '500',
+        color: C.muted,
     },
     activeCycleText: {
-        color: '#FFFFFF',
+        color: C.text,
     },
-    annualLabelWrap: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-    },
-    saveBadge: {
-        backgroundColor: '#FFFFFF',
-        paddingVertical: 2,
-        paddingHorizontal: 6,
-        borderRadius: 6,
-    },
-    saveBadgeText: {
-        color: C.primary,
-        fontSize: 10,
-        fontWeight: '900',
+    saveText: {
+        color: C.accent,
+        fontWeight: '500',
     },
 
-    /* Plans Container */
+    /* Plans */
     plansContainer: {
         gap: 16,
-        marginBottom: 24,
-    },
-    planCard: {
-        backgroundColor: C.surface,
-        borderRadius: 20,
-        borderWidth: 1.5,
-        borderColor: C.border,
-        padding: 20,
-    },
-    proPlanCard: {
-        backgroundColor: C.surface2,
-        borderColor: C.primary,
-    },
-    selectedPlanCard: {
-        borderColor: C.primary,
-        backgroundColor: '#1E1410',
-    },
-    popularRibbon: {
-        alignSelf: 'flex-start',
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        backgroundColor: '#B1FA63',
-        paddingVertical: 4,
-        paddingHorizontal: 10,
-        borderRadius: 8,
-        marginBottom: 12,
-    },
-    popularRibbonText: {
-        fontSize: 10,
-        fontWeight: '900',
-        color: '#09090B',
-        letterSpacing: 0.8,
-    },
-    planCardHeader: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'flex-start',
-        marginBottom: 16,
-    },
-    planTitlePro: {
-        fontSize: 22,
-        fontWeight: '900',
-        color: C.primary,
-    },
-    planTitleStarter: {
-        fontSize: 22,
-        fontWeight: '900',
-        color: C.text,
-    },
-    planSubtext: {
-        fontSize: 13,
-        color: C.sub,
-        marginTop: 2,
-    },
-    priceNumber: {
-        fontSize: 32,
-        fontWeight: '900',
-        color: C.text,
-        lineHeight: 34,
-    },
-    priceNumberStarter: {
-        fontSize: 32,
-        fontWeight: '900',
-        color: C.text,
-        lineHeight: 34,
-    },
-    pricePeriod: {
-        fontSize: 12,
-        color: C.sub,
-        marginTop: 2,
-    },
-
-    benefitList: {
-        gap: 10,
-    },
-    benefitRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 10,
-    },
-    checkCircle: {
-        width: 20,
-        height: 20,
-        borderRadius: 10,
-        backgroundColor: C.green,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    checkCircleBold: {
-        backgroundColor: C.primary,
-    },
-    benefitText: {
-        fontSize: 14,
-        color: C.sub,
-        flex: 1,
-        lineHeight: 19,
-    },
-    benefitTextBold: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: C.text,
-        flex: 1,
-        lineHeight: 19,
-    },
-
-    /* Social Proof Box */
-    socialProofBox: {
-        backgroundColor: '#191C26',
-        borderRadius: 18,
-        borderWidth: 1,
-        borderColor: 'rgba(255, 255, 255, 0.09)',
-        padding: 16,
         marginBottom: 20,
     },
-    starsRow: {
+    plansRow: {
+        flexDirection: 'row',
+        alignItems: 'stretch',
+    },
+    planCard: {
+        position: 'relative',
+        overflow: 'hidden',
+        backgroundColor: C.card,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: C.border,
+        padding: 20,
+        ...WEB_TRANSITION,
+    },
+    planCardHalf: {
+        flex: 1,
+    },
+    selectedPlanCard: {
+        backgroundColor: C.raised,
+        borderColor: C.borderStrong,
+    },
+    activeRail: {
+        position: 'absolute',
+        left: 0,
+        top: 0,
+        bottom: 0,
+        width: 2,
+        backgroundColor: C.accent,
+    },
+    planHeaderTop: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 4,
+    },
+    planTitleGroup: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
-        marginBottom: 10,
+        flexWrap: 'wrap',
     },
-    starsRating: {
-        color: '#FBBF24',
-        fontSize: 14,
-        fontWeight: '900',
+    planTitle: {
+        fontSize: 18,
+        fontWeight: '500',
+        color: C.text,
     },
-    starsSub: {
-        color: '#94A3B8',
+    recommendedTag: {
         fontSize: 12,
         fontWeight: '500',
+        color: C.accent,
     },
-    testimonialQuote: {
-        color: '#FAFAFA',
-        fontSize: 13,
-        lineHeight: 20,
-        fontStyle: 'italic',
-        marginBottom: 8,
-    },
-    testimonialAuthor: {
-        color: '#FE7733',
-        fontSize: 12,
-        fontWeight: '700',
-    },
-
-    starterPlanCard: {
-        opacity: 0.85,
-        borderWidth: 1,
-        borderColor: 'rgba(255, 255, 255, 0.1)',
-    },
-
-    guaranteeSubRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
+    radioOuter: {
+        width: 16,
+        height: 16,
+        borderRadius: 8,
+        borderWidth: 1.5,
+        borderColor: C.borderStrong,
         justifyContent: 'center',
-        gap: 6,
-        marginBottom: 12,
+        alignItems: 'center',
     },
-    guaranteeSubText: {
-        color: '#10B981',
-        fontSize: 12,
-        fontWeight: '700',
+    radioOuterActive: {
+        borderColor: C.accent,
     },
-
-    /* Promo Section */
-    promoSection: {
-        backgroundColor: C.surface,
-        borderRadius: 16,
-        borderWidth: 1,
-        borderColor: C.border,
-        padding: 14,
+    radioInner: {
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+        backgroundColor: C.accent,
+    },
+    planSubtext: {
+        fontSize: 13,
+        fontWeight: '400',
+        color: C.sub,
         marginBottom: 16,
     },
-    promoToggleRow: {
+    priceBlock: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
+        alignItems: 'baseline',
+        gap: 8,
+        marginBottom: 20,
+        paddingBottom: 16,
+        borderBottomWidth: 1,
+        borderBottomColor: C.border,
     },
-    promoToggleText: {
-        fontSize: 14,
-        fontWeight: '700',
+    priceNumber: {
+        fontSize: 32,
+        lineHeight: 36,
+        fontWeight: '500',
         color: C.text,
+        fontFamily: MONO_FONT,
+        fontVariant: ['tabular-nums'],
     },
-    promoActionText: {
+    pricePeriod: {
         fontSize: 13,
-        fontWeight: '700',
-        color: C.primary,
+        fontWeight: '400',
+        color: C.muted,
+        fontFamily: MONO_FONT,
+        fontVariant: ['tabular-nums'],
     },
-    promoForm: {
-        marginTop: 12,
+    benefitList: {
+        gap: 12,
     },
-    promoInput: {
-        flex: 1,
-        height: 46,
-        backgroundColor: C.surface2,
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: C.border,
-        paddingHorizontal: 14,
-        color: C.text,
-        fontSize: 14,
-        fontWeight: '700',
+    benefitRow: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        gap: 8,
     },
-    promoApplyBtn: {
-        height: 46,
-        backgroundColor: C.primary,
-        paddingHorizontal: 18,
-        borderRadius: 10,
+    iconCol: {
+        width: 16,
+        height: 20,
         justifyContent: 'center',
         alignItems: 'center',
     },
-    promoApplyBtnText: {
-        color: '#FFFFFF',
+    benefitText: {
+        flex: 1,
         fontSize: 14,
-        fontWeight: '800',
+        lineHeight: 20,
+        fontWeight: '400',
+        color: C.sub,
     },
-    promoStatusText: {
+    benefitTextPrimary: {
+        color: C.text,
+    },
+
+    /* Terms & Promo */
+    metaNoteCard: {
+        backgroundColor: C.card,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: C.border,
+        padding: 16,
+        gap: 12,
+        marginBottom: 16,
+    },
+    termsText: {
         fontSize: 13,
-        fontWeight: '600',
-        marginTop: 8,
+        lineHeight: 20,
+        fontWeight: '400',
+        color: C.sub,
     },
-    promoSuccess: {
-        color: C.green,
+    promoInline: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingTop: 12,
+        borderTopWidth: 1,
+        borderTopColor: C.border,
     },
-    promoError: {
-        color: '#EF4444',
+    promoInlineText: {
+        fontSize: 13,
+        fontWeight: '400',
+        color: C.muted,
     },
 
     restoreStatusBanner: {
-        backgroundColor: C.surface,
-        borderRadius: 12,
-        padding: 12,
-        marginBottom: 16,
+        backgroundColor: C.card,
+        borderRadius: 8,
         borderWidth: 1,
         borderColor: C.border,
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        marginTop: 12,
     },
     restoreStatusText: {
         fontSize: 13,
+        fontWeight: '400',
         color: C.text,
         textAlign: 'center',
-        fontWeight: '600',
     },
 
-    /* Sticky Bottom CTA */
+    /* Sticky Footer */
     stickyCtaContainer: {
         position: 'absolute',
         bottom: 0,
         left: 0,
         right: 0,
-        backgroundColor: 'rgba(11, 13, 20, 0.95)',
+        backgroundColor: 'rgba(15,15,16,0.94)',
         borderTopWidth: 1,
         borderTopColor: C.border,
         paddingHorizontal: 20,
-        paddingTop: 14,
-        paddingBottom: Platform.OS === 'ios' ? 28 : 16,
-        alignItems: 'center',
+        paddingTop: 12,
+        paddingBottom: Platform.OS === 'ios' ? 24 : 16,
+        ...Platform.select({
+            web: {
+                backdropFilter: 'blur(16px)',
+                WebkitBackdropFilter: 'blur(16px)',
+            } as any,
+        }),
+    },
+    stickyCtaInner: {
+        width: '100%',
+        maxWidth: 820,
+        alignSelf: 'center',
+        gap: 12,
     },
     mainCtaBtn: {
         width: '100%',
-        height: 58,
-        backgroundColor: C.primary,
-        borderRadius: 16,
+        height: 48,
+        backgroundColor: C.accent,
+        borderRadius: 8,
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: 10,
-        shadowColor: C.primary,
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.4,
-        shadowRadius: 12,
-        elevation: 8,
+        ...WEB_TRANSITION,
     },
     disabledCtaBtn: {
-        opacity: 0.7,
+        opacity: 0.55,
     },
     ctaBtnContent: {
         flexDirection: 'row',
@@ -998,29 +1341,35 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     mainCtaText: {
-        color: '#0E100F',
-        fontSize: 18,
-        fontWeight: '900',
-        letterSpacing: 0.5,
+        color: C.deepest,
+        fontSize: 15,
+        fontWeight: '600',
     },
-    freeOptionBtn: {
-        paddingVertical: 6,
-        marginBottom: 8,
+    footerMetaRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        gap: 8,
     },
-    freeOptionText: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: C.sub,
-        textDecorationLine: 'underline',
-    },
-    securityBadgeRow: {
+    footerTrustItem: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 6,
+        gap: 8,
+        flexShrink: 1,
     },
-    securityBadgeText: {
-        fontSize: 11,
-        color: C.dim,
+    footerMetaText: {
+        fontSize: 12,
+        fontWeight: '400',
+        color: C.muted,
+        lineHeight: 16,
+    },
+    freeLinkBtn: {
+        paddingVertical: 4,
+    },
+    freeOptionText: {
+        fontSize: 13,
+        fontWeight: '500',
+        color: C.sub,
     },
 });
-

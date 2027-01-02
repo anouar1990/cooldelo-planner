@@ -109,7 +109,16 @@ test('PaywallScreen and ProUpgradeModal enforce Decision 1 (Credit Packs Separat
     assert.doesNotMatch(src, /\$6\.58/, `${file} must use $4.92/mo for $59/yr`);
     assert.doesNotMatch(src, /\$79\/yr/, `${file} must use $59/yr`);
     assert.match(src, /Credit Packs Separate/i);
+    assert.doesNotMatch(src, /14-day money-back/i, `${file} must not promise 14-day money-back refunds`);
+    assert.match(src, /acceptedRefundPolicy/, `${file} must gate checkout on acceptedRefundPolicy checkbox`);
+    assert.match(src, /Refund policy/i, `${file} must expose Refund policy tab`);
+    assert.match(src, /non-refundable/i, `${file} must disclose non-refundable digital sales`);
   }
+
+  const refundHtml = read('public/refund.html');
+  assert.match(refundHtml, /COOLDELO LABS LLC/);
+  assert.match(refundHtml, /non-refundable/i);
+  assert.doesNotMatch(refundHtml, /30 days|3-day free trial|\$90/i);
 });
 
 test('SettingsScreen wires Manage Subscription portal, server account delete, and Starter labels', () => {
