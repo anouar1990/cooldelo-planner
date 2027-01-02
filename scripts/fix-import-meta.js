@@ -99,7 +99,7 @@ if (fs.existsSync(nestSource)) {
 }
 
 // Copy icon and favicon assets to web-build root
-const publicFiles = ['icon.svg', 'favicon.svg', 'favicon.png', 'favicon.ico', 'icon-192.png', 'icon-512.png', 'apple-icon.png', 'manifest.json', 'logo.png', 'paywall_hero.png', 'refund.html'];
+const publicFiles = ['icon.svg', 'favicon.svg', 'favicon.png', 'favicon.ico', 'icon-192.png', 'icon-512.png', 'apple-icon.png', 'manifest.json', 'logo.png', 'paywall_hero.png', 'paywall_hero.webp', 'refund.html'];
 for (const file of publicFiles) {
     const src = path.join(__dirname, '../public', file);
     const dest = path.join(__dirname, '../web-build', file);

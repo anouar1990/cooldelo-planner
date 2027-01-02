@@ -17,6 +17,7 @@ import { usePaymentGateways } from '../hooks/usePaymentGateways';
 import { PaymentGatewaySelector } from './PaymentGatewaySelector';
 import { consumeIntendedPlanSelection } from '../lib/authHandoff';
 import { isAndroidCompanionMode, COMPANION_COPY } from '../lib/platformBilling';
+import { APP_COLORS as C } from '../lib/appTokens';
 
 interface ProUpgradeModalProps {
   visible: boolean;
@@ -101,22 +102,6 @@ function getPaywallContext(
   };
 }
 
-const C = {
-  deepest: '#0F0F10',
-  bg: '#141415',
-  card: '#19191B',
-  raised: '#232325',
-  border: 'rgba(237,237,237,0.08)',
-  borderStrong: 'rgba(237,237,237,0.14)',
-  text: '#EDEDED',
-  sub: '#A1A1A6',
-  muted: '#85858B',
-  accent: '#FE7733',
-  accentSoft: 'rgba(254,119,51,0.12)',
-  accentBorder: 'rgba(254,119,51,0.36)',
-  positive: '#4CC38A',
-};
-
 const MONO_FONT = Platform.select({
   web: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
   default: undefined,
@@ -132,7 +117,7 @@ const WEB_TRANSITION = Platform.select({
 
 const HERO_IMAGE_SOURCE =
   Platform.OS === 'web'
-    ? { uri: '/paywall_hero.png' }
+    ? { uri: '/paywall_hero.webp' }
     : require('../../assets/paywall_hero.png');
 
 const PRO_BENEFITS = [
@@ -572,7 +557,7 @@ export function ProUpgradeModal({
                     if (next) setPolicyError(false);
                   }}
                   activeOpacity={0.8}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={{ top: 13, bottom: 13, left: 13, right: 13 }}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: acceptedRefundPolicy }}
                   accessibilityLabel="Accept Refund Policy"
@@ -793,7 +778,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   pageTabBtn: {
-    height: 34,
+    height: 36,
     paddingHorizontal: 14,
     borderRadius: 8,
     justifyContent: 'center',

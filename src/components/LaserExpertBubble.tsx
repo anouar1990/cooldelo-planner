@@ -23,7 +23,7 @@ const C = {
     lime: '#B1FA63',
     text: '#FAFAFA',
     textSub: '#A1A1AA',
-    muted: '#71717A',
+    muted: '#8E8E98',
 };
 
 const QUICK_PROMPTS = [
@@ -467,6 +467,10 @@ export function LaserExpertBubble({ onOpenFullScreen, hidden = false }: LaserExp
                     setIsOpen(true);
                 }
             },
+            onPanResponderTerminate: () => {
+                pan.flattenOffset();
+                isDraggingRef.current = false;
+            },
         })
     ).current;
 
@@ -676,6 +680,8 @@ export function LaserExpertBubble({ onOpenFullScreen, hidden = false }: LaserExp
                                             onOpenFullScreen();
                                         }}
                                         style={styles.headerIconBtn}
+                                        hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+                                        accessibilityRole="button"
                                         accessibilityLabel="Open full screen"
                                         {...(Platform.OS === 'web' ? ({ title: 'Open full screen' } as any) : {})}
                                     >
@@ -689,6 +695,8 @@ export function LaserExpertBubble({ onOpenFullScreen, hidden = false }: LaserExp
                                         newConversation();
                                     }}
                                     style={styles.headerIconBtn}
+                                    hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+                                    accessibilityRole="button"
                                     accessibilityLabel="New conversation"
                                     {...(Platform.OS === 'web' ? ({ title: 'New conversation' } as any) : {})}
                                 >
@@ -697,6 +705,8 @@ export function LaserExpertBubble({ onOpenFullScreen, hidden = false }: LaserExp
                                 <TouchableOpacity
                                     onPress={() => setIsOpen(false)}
                                     style={styles.headerIconBtn}
+                                    hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+                                    accessibilityRole="button"
                                     accessibilityLabel="Close chat"
                                     {...(Platform.OS === 'web' ? ({ title: 'Close' } as any) : {})}
                                 >
@@ -811,6 +821,8 @@ export function LaserExpertBubble({ onOpenFullScreen, hidden = false }: LaserExp
                                     ]}
                                     onPress={() => handleSend()}
                                     disabled={!inputText.trim() || sending}
+                                    hitSlop={{ top: 2, bottom: 2, left: 2, right: 2 }}
+                                    accessibilityRole="button"
                                     accessibilityLabel="Send message"
                                 >
                                     <Send color="#09090B" size={15} strokeWidth={2} />
@@ -1068,9 +1080,9 @@ const styles = StyleSheet.create({
         gap: 4,
     },
     headerIconBtn: {
-        width: 28,
-        height: 28,
-        borderRadius: 6,
+        width: 36,
+        height: 36,
+        borderRadius: 8,
         backgroundColor: 'transparent',
         alignItems: 'center',
         justifyContent: 'center',
@@ -1235,8 +1247,8 @@ const styles = StyleSheet.create({
         borderColor: C.border,
     },
     sendBtn: {
-        width: 34,
-        height: 34,
+        width: 40,
+        height: 40,
         borderRadius: 8,
         backgroundColor: C.primary,
         alignItems: 'center',

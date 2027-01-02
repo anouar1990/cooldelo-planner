@@ -89,6 +89,7 @@ export function SignupSuccessTransition({ email, onComplete }: SignupSuccessTran
                     source={{ uri: '/logo.png' }}
                     style={styles.logo}
                     resizeMode="contain"
+                    accessibilityLabel="0Machine logo"
                 />
 
                 <View style={styles.iconBadge}>

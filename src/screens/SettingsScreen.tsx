@@ -250,7 +250,7 @@ export default function SettingsScreen() {
                         <Text style={styles.label}>Workshop logo URL</Text>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 }}>
                             {logoUrl ? (
-                                <Image source={{ uri: logoUrl }} style={{ width: 48, height: 48, borderRadius: WT.radius.card, borderWidth: 1, borderColor: WT.border }} />
+                                <Image source={{ uri: logoUrl }} style={{ width: 48, height: 48, borderRadius: WT.radius.card, borderWidth: 1, borderColor: WT.border }} accessibilityLabel="Workshop logo preview" />
                             ) : (
                                 <View style={{ width: 48, height: 48, borderRadius: WT.radius.card, backgroundColor: WT.surfaceRaised, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: WT.border }}>
                                     <Text style={{ color: WT.text, fontWeight: '600', fontSize: 16 }}>{workshopName ? workshopName.charAt(0) : 'W'}</Text>

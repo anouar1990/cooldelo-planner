@@ -271,7 +271,7 @@ ${dueDateStr ? `<div class="row"><span>Due Date</span><span>${dueDateStr}</span>
                     {/* Photo Banner */}
                     <TouchableOpacity onPress={handlePickPhoto} disabled={uploadingPhoto}>
                         {(project as any).photo_url ? (
-                            <Image source={{ uri: (project as any).photo_url }} style={styles.image} />
+                            <Image source={{ uri: (project as any).photo_url }} style={styles.image} accessibilityLabel={`${project.title || 'Project'} photo`} />
                         ) : (
                             <View style={[styles.imageBanner, { backgroundColor: statusColor + '18' }]}>
                                 <Camera color={C.sub} size={28} />

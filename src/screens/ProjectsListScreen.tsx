@@ -108,7 +108,7 @@ export default function ProjectsListScreen({ navigation }: any) {
             >
                 {/* Banner */}
                 {p.image_uri ? (
-                    <Image source={{ uri: p.image_uri }} style={styles.cardImage} />
+                    <Image source={{ uri: p.image_uri }} style={styles.cardImage} accessibilityLabel={`${p.title || 'Project'} thumbnail`} />
                 ) : (
                     <View style={[styles.cardImagePlaceholder, { backgroundColor: color + '15' }]}>
                         {(() => {

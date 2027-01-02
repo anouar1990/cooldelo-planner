@@ -50,7 +50,7 @@ export const DARK_THEME: ThemeColors = {
   accentLime: '#B1FA63',
   text: '#FAFAFA',
   sub: '#A1A1AA',
-  dim: '#71717A',
+  dim: '#8E8E98',
   isDark: true,
   success: '#10B981',
   warning: '#F59E0B',

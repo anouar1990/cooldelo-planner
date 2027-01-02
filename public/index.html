@@ -166,9 +166,9 @@
     }
 
     #zero-machine-mobile-nav {
-      background: rgba(18, 18, 22, 0.74) !important;
-      backdrop-filter: blur(22px) saturate(165%) !important;
-      -webkit-backdrop-filter: blur(22px) saturate(165%) !important;
+      background: rgba(18, 18, 22, 0.90) !important;
+      backdrop-filter: blur(14px) saturate(140%) !important;
+      -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
       border: 1px solid rgba(255, 255, 255, 0.11) !important;
       box-shadow:
         0 14px 36px rgba(0, 0, 0, 0.62),
@@ -182,7 +182,6 @@
         border-color 180ms ease,
         transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
         color 160ms ease !important;
-      will-change: transform;
     }
 
     #zero-machine-mobile-nav [data-mobile-tab]:active {
@@ -200,9 +199,9 @@
     }
 
     #zero-machine-mobile-sheet {
-      background: rgba(17, 17, 21, 0.88) !important;
-      backdrop-filter: blur(24px) saturate(160%) !important;
-      -webkit-backdrop-filter: blur(24px) saturate(160%) !important;
+      background: rgba(17, 17, 21, 0.94) !important;
+      backdrop-filter: blur(16px) saturate(140%) !important;
+      -webkit-backdrop-filter: blur(16px) saturate(140%) !important;
     }
 
     /* Custom Per-Tool Animated Sidebar Icons */
@@ -939,7 +938,6 @@
 
       @media (prefers-reduced-motion: reduce) {
         #zero-machine-mobile-nav,
-        #zero-machine-mobile-nav [data-mobile-tab],
         #zero-machine-sidebar [data-icon-anim],
         #zero-machine-sidebar [data-icon-anim] *,
         [data-om-logo="true"],
@@ -947,6 +945,11 @@
           animation: none !important;
           transition: none !important;
           transform: none !important;
+        }
+        #zero-machine-mobile-nav [data-mobile-tab] {
+          animation: none !important;
+          transform: none !important;
+          transition: background-color 120ms ease, color 120ms ease !important;
         }
         [data-om-logo="true"] .om-spark-overlay,
         [data-om-logo="true"] .om-word-spark-mask {

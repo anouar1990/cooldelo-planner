@@ -19,22 +19,7 @@ import { usePaymentGateways } from '../hooks/usePaymentGateways';
 import { PaymentGatewaySelector } from '../components/PaymentGatewaySelector';
 import { consumeIntendedPlanSelection } from '../lib/authHandoff';
 import { isAndroidCompanionMode, COMPANION_COPY } from '../lib/platformBilling';
-
-const C = {
-    deepest: '#0F0F10',
-    bg: '#141415',
-    card: '#19191B',
-    raised: '#232325',
-    border: 'rgba(237,237,237,0.08)',
-    borderStrong: 'rgba(237,237,237,0.14)',
-    text: '#EDEDED',
-    sub: '#A1A1A6',
-    muted: '#85858B',
-    accent: '#FE7733',
-    accentSoft: 'rgba(254,119,51,0.12)',
-    accentBorder: 'rgba(254,119,51,0.36)',
-    positive: '#4CC38A',
-};
+import { APP_COLORS as C } from '../lib/appTokens';
 
 const MONO_FONT = Platform.select({
     web: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
@@ -51,7 +36,7 @@ const WEB_TRANSITION = Platform.select({
 
 const HERO_IMAGE_SOURCE =
     Platform.OS === 'web'
-        ? { uri: '/paywall_hero.png' }
+        ? { uri: '/paywall_hero.webp' }
         : require('../../assets/paywall_hero.png');
 
 const PRO_BENEFITS = [
@@ -614,7 +599,7 @@ export default function PaywallScreen() {
                                         if (next) setPolicyError(false);
                                     }}
                                     activeOpacity={0.8}
-                                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                    hitSlop={{ top: 13, bottom: 13, left: 13, right: 13 }}
                                     accessibilityRole="checkbox"
                                     accessibilityState={{ checked: acceptedRefundPolicy }}
                                     accessibilityLabel="Accept Refund Policy"
@@ -1304,7 +1289,7 @@ const styles = StyleSheet.create({
         bottom: 0,
         left: 0,
         right: 0,
-        backgroundColor: 'rgba(15,15,16,0.94)',
+        backgroundColor: 'rgba(15,15,16,0.96)',
         borderTopWidth: 1,
         borderTopColor: C.border,
         paddingHorizontal: 20,
@@ -1312,8 +1297,8 @@ const styles = StyleSheet.create({
         paddingBottom: Platform.OS === 'ios' ? 24 : 16,
         ...Platform.select({
             web: {
-                backdropFilter: 'blur(16px)',
-                WebkitBackdropFilter: 'blur(16px)',
+                backdropFilter: 'blur(14px)',
+                WebkitBackdropFilter: 'blur(14px)',
             } as any,
         }),
     },

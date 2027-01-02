@@ -133,7 +133,7 @@ export default function DesignLibraryScreen() {
             >
                 <View style={styles.thumbnailContainer}>
                     {item.thumbnail_url ? (
-                        <Image source={{ uri: item.thumbnail_url }} style={styles.thumbnail} resizeMode="contain" />
+                        <Image source={{ uri: item.thumbnail_url }} style={styles.thumbnail} resizeMode="contain" accessibilityLabel={item.title || 'Design preview'} />
                     ) : (
                         <View style={styles.placeholderThumbnail}>
                             <FileType2 color={COLORS.textDim} size={30} />

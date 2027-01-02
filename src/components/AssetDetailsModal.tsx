@@ -278,6 +278,7 @@ export function AssetDetailsModal({ design, visible, onClose, onRefresh }: Props
                                     source={{ uri: design.thumbnail_url }} 
                                     style={styles.previewImage} 
                                     resizeMode="contain" 
+                                    accessibilityLabel={design.title || 'Design preview'}
                                 />
                             ) : (
                                 <View style={styles.placeholderPreview}>

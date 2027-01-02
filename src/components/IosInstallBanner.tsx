@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   Animated,
   Image,
   Platform,
@@ -33,9 +34,29 @@ export const IosInstallBanner: React.FC<IosInstallBannerProps> = ({ userId, hidd
   const [mounted, setMounted] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [browser, setBrowser] = useState<IosBrowserKind>('safari');
+  const [reduceMotion, setReduceMotion] = useState(false);
 
   const translateY = useRef(new Animated.Value(-24)).current;
   const opacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    let active = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => {
+        if (active) setReduceMotion(Boolean(enabled));
+      })
+      .catch(() => {});
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      try {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          setReduceMotion(true);
+        }
+      } catch {}
+    }
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
@@ -63,6 +84,11 @@ export const IosInstallBanner: React.FC<IosInstallBannerProps> = ({ userId, hidd
 
     const timer = setTimeout(() => {
       setMounted(true);
+      if (reduceMotion) {
+        translateY.setValue(0);
+        opacity.setValue(1);
+        return;
+      }
       Animated.parallel([
         Animated.timing(translateY, {
           toValue: 0,
@@ -78,7 +104,7 @@ export const IosInstallBanner: React.FC<IosInstallBannerProps> = ({ userId, hidd
     }, SHOW_DELAY_MS);
 
     return () => clearTimeout(timer);
-  }, [eligible, hidden, opacity, translateY]);
+  }, [eligible, hidden, opacity, reduceMotion, translateY]);
 
   if (Platform.OS !== 'web' || !userId || !eligible || !mounted || hidden) {
     return null;
@@ -86,6 +112,12 @@ export const IosInstallBanner: React.FC<IosInstallBannerProps> = ({ userId, hidd
 
   const handleDismiss = () => {
     dismissIosInstallPrompt(userId);
+    if (reduceMotion) {
+      setEligible(false);
+      setMounted(false);
+      setExpanded(false);
+      return;
+    }
     Animated.parallel([
       Animated.timing(translateY, {
         toValue: -24,
@@ -218,7 +250,7 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 420,
-    backgroundColor: 'rgba(19, 19, 22, 0.94)',
+    backgroundColor: 'rgba(19, 19, 22, 0.96)',
     borderRadius: 16,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.12)',
@@ -231,8 +263,8 @@ const styles = StyleSheet.create({
     elevation: 16,
     ...Platform.select({
       web: {
-        backdropFilter: 'blur(20px)',
-        WebkitBackdropFilter: 'blur(20px)',
+        backdropFilter: 'blur(14px)',
+        WebkitBackdropFilter: 'blur(14px)',
       } as any,
     }),
   },

@@ -560,7 +560,7 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
                                 {...({ title: displayName } as any)}
                             >
                                 {avatarUrl ? (
-                                    <Image source={{ uri: avatarUrl }} style={styles.bottomAvatar} />
+                                    <Image source={{ uri: avatarUrl }} style={styles.bottomAvatar} accessibilityLabel={`${displayName} avatar`} />
                                 ) : (
                                     <View style={styles.bottomAvatarFallback}>
                                         <Text style={styles.bottomAvatarInitial}>{initials}</Text>
@@ -682,7 +682,7 @@ export function ResponsiveTabBar({ state, descriptors, navigation }: any) {
                             {...({ title: displayName } as any)}
                         >
                             {avatarUrl ? (
-                                <Image source={{ uri: avatarUrl }} style={styles.bottomAvatar} />
+                                <Image source={{ uri: avatarUrl }} style={styles.bottomAvatar} accessibilityLabel={`${displayName} avatar`} />
                             ) : (
                                 <View style={styles.bottomAvatarFallback}>
                                     <Text style={styles.bottomAvatarInitial}>{initials}</Text>

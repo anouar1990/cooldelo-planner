@@ -246,7 +246,9 @@ export function EnvironmentBanner({
               </View>
               <TouchableOpacity
                 onPress={() => setDetailsOpen(false)}
+                accessibilityRole="button"
                 accessibilityLabel="Close environment details"
+                hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
                 style={styles.closeBtn}
               >
                 <X size={16} color="#A1A1AA" strokeWidth={2.2} />
@@ -422,8 +424,8 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   closeBtn: {
-    width: 30,
-    height: 30,
+    width: 36,
+    height: 36,
     borderRadius: 8,
     backgroundColor: 'rgba(255, 255, 255, 0.06)',
     alignItems: 'center',

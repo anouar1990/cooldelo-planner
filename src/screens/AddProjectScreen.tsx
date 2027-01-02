@@ -147,7 +147,7 @@ export default function AddProjectScreen({ navigation }: any) {
                     {/* Image picker */}
                     <TouchableOpacity style={styles.imagePicker} onPress={pickImage} activeOpacity={0.8}>
                         {imageUri ? (
-                            <Image source={{ uri: imageUri }} style={styles.imagePreview} />
+                            <Image source={{ uri: imageUri }} style={styles.imagePreview} accessibilityLabel="Selected project photo" />
                         ) : (
                             <View style={styles.imagePlaceholder}>
                                 <Camera color={C.sub} size={28} />

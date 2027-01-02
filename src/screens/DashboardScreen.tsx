@@ -820,6 +820,7 @@ export default function DashboardScreen({ navigation }: any) {
                                                         source={{ uri: thumb }}
                                                         style={styles.vaultMiniImg}
                                                         resizeMode="cover"
+                                                        accessibilityLabel="Design vault preview"
                                                     />
                                                 ) : (
                                                     <View style={styles.vaultMiniPlaceholder} />
@@ -887,6 +888,7 @@ export default function DashboardScreen({ navigation }: any) {
                                                 source={{ uri: design.thumbnail_url! }}
                                                 style={styles.designThumb}
                                                 resizeMode="cover"
+                                                accessibilityLabel={design.title || 'Design thumbnail'}
                                             />
                                         </View>
                                         <View style={styles.designMeta}>
